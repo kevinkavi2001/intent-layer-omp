@@ -1,0 +1,216 @@
+# Context-Clean Subagent Delegation
+
+Use this reference only for work with at least two genuinely independent implementation slices. OMP already provides fresh child sessions, batched tasks, background execution, `agent://` artifacts, `history://` transcripts, `hub` follow-ups, optional isolation, and project-defined agents.
+
+## Goals
+
+- Keep detailed implementation context out of the main agent.
+- Preserve one controller for intent, contracts, dependency order, and integration.
+- Gain real parallelism without concurrent edits to shared files.
+- Keep validation evidence concise and recoverable.
+
+## Non-goals
+
+- Mandatory TDD ordering.
+- One commit per subtask.
+- A new progress ledger.
+- A reviewer after every trivial edit.
+- Mandatory worktrees or isolation.
+- Recursive delegation.
+- Automatic MCP, graph, memory, provider, or credential setup.
+
+## Roles
+
+### Main agent
+
+Owns:
+
+- user intent and authorized scope;
+- canonical spec interpretation;
+- top-level decomposition and dependency graph;
+- requirement-matrix closure and exact canonical-source routing;
+- shared APIs, schemas, data contracts, and architecture;
+- file ownership and wave boundaries;
+- result integration and conflict resolution;
+- reviewer selection;
+- phase gate, smoke scenario, and final report.
+
+Never outsource top-level planning to a blank child. If every slice needs one missing interface, define or implement that prerequisite first.
+
+### `intent-layer-builder`
+
+Owns one bounded slice:
+
+- inspect current target and project context;
+- implement named behavior;
+- add or update slice tests;
+- self-review;
+- run focused validation;
+- return concise status.
+
+Does not own shared architecture, product decisions, integration, project-wide docs, or child delegation.
+
+## Delegation gate
+
+Delegate only when all are true:
+
+- two or more slices can start with current information;
+- slices have settled interfaces;
+- write ownership is disjoint inside the wave;
+- each slice has observable acceptance and focused proof;
+- parent can integrate results after the wave.
+
+Keep work inline when:
+
+- only one slice exists;
+- work is tightly sequential;
+- most edits touch one central file;
+- contract design remains unresolved;
+- coordinating agents would exceed implementation complexity.
+
+## Wave construction
+
+1. List work packages and dependencies.
+2. Pull shared prerequisites into main-agent work or a prior single-owner package.
+3. Group ready nodes with disjoint files into one wave.
+4. Cap normal writing wave at 2 to 4 agents. Wider fan-out requires real independent subsystems.
+5. Dispatch one `tasks[]` batch so OMP applies one shared context contract.
+6. Integrate and check wave before dispatching dependents.
+
+Example:
+
+```text
+Main: settle request/response contract
+  -> Wave 1
+       A: server implementation + server tests
+       B: client adapter + client tests
+       C: documentation example in owned docs file
+  -> Main: integrate and run contract check
+  -> Wave 2
+       D: end-to-end behavior using integrated surfaces
+  -> Main: project gate + smoke
+```
+
+## File ownership
+
+A wave must have one writer per file or symbol region. Treat these as shared by default:
+
+- public schemas and interfaces;
+- package manifests and lockfiles;
+- central route, dependency-injection, or plugin registries;
+- generated outputs and generation sources;
+- database schema and migration ordering;
+- progress/checkpoint/phase files;
+- barrel exports or common index files;
+- broad test fixtures.
+
+Main agent can retain them or assign exactly one writer while dependents wait. Never tell several children to "update whatever is needed."
+
+Without configured isolation, parallel writes are safe only on disjoint files. With configured isolation, merge conflicts remain an integration risk; isolation does not make overlapping ownership valid.
+
+## Batch contract
+
+Use shared context once:
+
+```text
+# Goal
+The observable phase or task outcome.
+
+# Constraints
+Project rules, exact canonical references, non-goals, forbidden edits, risk boundaries.
+
+# Contract
+Settled interfaces, ownership map, dependency state, validation expectations.
+```
+
+Use this item shape for every child:
+
+```text
+# Target
+Exact files and symbols. Explicit non-goals.
+
+# Change
+Ordered behavior and implementation requirements. Inputs already settled.
+
+# Acceptance
+Observable result. Required tests and focused validation. Short return contract.
+
+# Traceability
+Only this slice's requirement-matrix rows, exact canonical source locators, required-closure locators, planned target, and verification. Never include the full matrix or unrelated specification sections.
+```
+
+Do not paste source files, the full specification, or unrelated matrix rows. Fresh children re-read named exact canonical sources and closure, then inspect current source and nearest local `AGENTS.md`. Large shared background may be placed in `local://` with or without task batching; reference it instead of duplicating text. Batching shares the task contract, while `local://` is useful for a larger reusable background artifact.
+
+## Child context protocol
+
+Every child must:
+
+1. Read `.omp/AGENTS.md` when present.
+2. Follow named truth owners relevant to its slice.
+3. Read nearest applicable local `AGENTS.md` before editing.
+4. Inspect current target code and tests.
+5. Follow already-configured project capability routing. Use source/configuration for current facts, repository-wide graph intelligence for structural questions, native LSP for point-level language facts, exact search for literals/paths, native tools for mutation/testing/Git/review, and configured durable memory only for historical rationale.
+6. Use only tools present in its own allowlist. A child does not automatically inherit every MCP tool visible to the parent. The parent must verify required child tools or provide a project-approved exact CLI fallback that the worker can run through `bash`.
+7. Never install or configure MCP or memory.
+8. Work only named targets.
+9. Run focused validation.
+10. Return at most 12 lines:
+
+```text
+Status: DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED
+Files changed: <paths or none>
+Validation: <exact command or scenario and result>
+Concerns: <none or concise risk/context request>
+```
+
+### Status semantics
+
+- `DONE`: all slice acceptance met and focused proof passed.
+- `DONE_WITH_CONCERNS`: slice complete, but named integration risk remains.
+- `NEEDS_CONTEXT`: a decision, contract, or ownership answer is missing.
+- `BLOCKED`: tooling, dependency, conflict, or prerequisite prevents completion.
+
+A child must not use `DONE` after skipped or failed required validation.
+
+## Result handling
+
+1. Consume delivered summaries first.
+2. Open `agent://<id>` only for failure, concern, missing evidence, or detailed integration need.
+3. Do not read every `history://` transcript.
+4. Send precise corrections to the same child through `hub`. Same child retains target context and avoids repeated exploration.
+5. If child changed out-of-scope files, do not normalize the drift silently. Reconcile ownership before integration.
+
+## Review routing
+
+Every builder self-reviews. Add specialist review once after integration when risk warrants it:
+
+- General reviewer: public contracts, multi-file behavior, lifecycle, architecture boundaries, migrations, or large blast radius.
+- Security reviewer: authentication, authorization, secrets, sensitive data, crypto, permissions, providers, destructive operations, or trust boundaries.
+- Domain-specific project reviewer: use when repository instructions name one.
+
+Do not automatically run two reviewers after every slice. Reviewers supplement, not replace, parent validation.
+
+## Integration gate
+
+Before claiming completion, main agent must:
+
+- verify outputs respect shared contracts and file ownership;
+- resolve every non-`DONE` status;
+- run integrated automated checks;
+- exercise the real requested behavior or phase smoke scenario;
+- verify phase or task exit criteria;
+- convert every assigned requirement row into observed completion proof during closeout;
+- update canonical delivery owners from observed evidence;
+- reset volatile checkpoint;
+- leave next phase untouched unless user requests it.
+
+## Optional OMP settings
+
+This plugin never changes user configuration. For users who want conservative fan-out, these are optional:
+
+```text
+omp config set task.maxConcurrency 4
+omp config set task.maxRecursionDepth 1
+```
+
+OMP resizes task concurrency during the active session; no restart is required after changing `task.maxConcurrency`. Keep isolation at the user's chosen mode. A Git repository and supported backend are required for isolated execution.

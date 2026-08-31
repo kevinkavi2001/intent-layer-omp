@@ -1,0 +1,20 @@
+node_modules/
+*.log
+coverage/
+__pycache__/
+*.py[cod]
+
+# Local credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+
+# Generated package artifacts
+*.tgz
+
+# Local LLM review reports
+INTENT_LAYER_REVIEW*.md
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db

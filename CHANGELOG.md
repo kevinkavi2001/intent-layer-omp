@@ -1,0 +1,52 @@
+# Changelog
+
+## Unreleased
+
+- Keep fenced phase-checklist examples digest-bearing, consolidate fence parsing, and test temporary skill-resource materialization with its complete script dependency closure.
+- Correct validator and repository-layout documentation, avoid reporting absent sticky-rule candidates as actively shadowed, and harden project-ancestor path containment.
+- Document and runtime-test conservative nested `.omp/` detection, and record the stricter `needs-review` state classification for sticky-rule and changing-status findings.
+
+## 2.2.0 - 2026-08-30
+
+- Generalize active graph, durable-memory, and formatter/linter guidance to provider-neutral capabilities while preserving exact recognized compatibility-marker behavior.
+- Add `/intent-layer-omp:intent-layer-research` for bounded, read-only brownfield current-state analysis with explicit evidence authority and mutation boundaries.
+- Add `/intent-layer-omp:intent-layer-validate-phase-plan`, a normalized plan-digest helper, and a required pre-implementation `PASS`/`PASS_WITH_WARNINGS` gate owned by the phase checklist.
+- Add requirement-closure retrieval, a current-versus-planned implementation matrix, exact canonical re-reading per work package, relevant-row-only delegation, and requirement-level closeout proof.
+- Add structural and behavior coverage for missing closure, orphan requirements/packages, stale symbols, planned-versus-current evidence, stale plan digests, and absent test proof.
+- Make the global plugin command-driven instead of broadly model-selected: ordinary coding no longer matches the skill merely through phase, documentation, `AGENTS.md`, delegation, or context wording.
+- Compress the runtime skill while preserving explicit setup, delivery, recovery, specification-integrity, and delegation routes.
+- Require explicit confirmation before destructive reconciliation of user-authored context or documentation.
+- Add repeatable OMP model routing and skill-on/skill-off behavior evaluation cases through `npm run eval:skill`.
+- Make marketplace-prefixed workflow commands the single supported command surface, restore argument hints, and add live OMP command-discovery verification.
+- Add installation-independent bundled-script execution with absolute target paths and OMP skill-resource fallback.
+- Detect active profile/user `RULES.md` collisions that can shadow project sticky rules, and reject every non-empty nested `.omp/` project boundary.
+- Keep matrix dispositions digest-bearing, distinguish the narrow evidence-only update channels, and require explicit revalidation after any plan reclassification.
+- Honor optional document-owner equivalents, fenced modular-registry examples, nested ignore behavior, and CJK-aware/direct-versus-inclusive source estimates.
+
+## 2.1.0 - 2026-07-24
+
+- Add first-class unified and coordinated modular specification routing compatible with Kavash Spec Kit v3.2.2.
+- Persist non-default canonical roots through `specificationRoot` and rename the Intent Layer owner-set choice to `documentProfile`, while accepting the legacy `profile` field during v2.x.
+- Parse the Kavash modular marker and exact module registry for safe routing, missing-module checks, declared-set protection, and profile-aware detection output.
+- Protect every declared modular file from execution-status drift while no longer treating unrelated files as approved requirements merely because they are named `PRD.md` or `SPECIFICATION.md`.
+- Make progressive loading, phase traceability, recovery, closeout, documentation updates, and amendment guidance work with both specification profiles.
+- Keep modular validation boundaries explicit: Intent Layer checks routing integrity and recommends Kavash's checker when installed instead of recreating it.
+- Add optional derived modular task indexes and report specification profile, file count, and integrity scope.
+
+## 2.0.2 - 2026-07-22
+
+- Align all active, idle, recovery, and implementation checkpoint guidance on the same 11-field schema, with tests that detect future drift.
+- Document native `.omp/AGENTS.md` and `.omp/RULES.md` nearest-ancestor discovery separately from working-directory-scoped project settings.
+- Add a canonical `.omp/intent-layer.json` template and list the optional file in every hierarchy tree.
+- Add controlled per-owner absence waivers for the full profile, including required reasons, protected core owners, conflict checks, and stale-waiver detection.
+- Clarify that provider-generated wiki, documentation, and skill output is supporting material unless deliberately adopted into the canonical owner system.
+
+## 2.0.1 - 2026-07-22
+
+- Correct OMP concurrency and context-file loading guidance; command argument hints were removed at that time.
+- Add `.omp/intent-layer.json` for verified equivalent owners and a genuinely small project profile.
+- Honor repository and nested `.gitignore` rules, using Git when available with a dependency-free fallback.
+- Validate stale backticked paths in canonical delivery documents and reject `alwaysApply` on rule routers.
+- Preserve exact recognized provider community-marker blocks while continuing to validate human root instructions.
+- Add child-tool allowlist and combined-context budget guidance, richer task checkpoint fields, and future benchmark criteria.
+- Remove the redundant builder `eval` tool and clarify the dual role of `docs/AGENTS.md`.

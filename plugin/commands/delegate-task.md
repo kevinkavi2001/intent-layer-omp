@@ -1,0 +1,94 @@
+---
+description: Delegate two or more independent implementation slices while keeping architecture, integration, and final validation in the main agent.
+argument-hint: "<work>"
+---
+
+Delegation request: $ARGUMENTS
+
+Use the installed `intent-layer-omp` skill plus `references/delegation-workflow.md` and `references/evidence-routing.md`.
+
+## Controller contract
+
+Main agent owns top-level scope, project intent, shared contracts, dependency graph, file ownership, integration, review routing, and final validation. Subagents implement bounded slices; they do not decide product behavior or redesign shared architecture.
+
+1. Load only enough project context to control the work.
+   - Read root `.omp/AGENTS.md`, current status, active checkpoint, relevant phase checklist, `docs/AGENTS.md`, and applicable local nodes/rules/scenarios. Resolve the configured specification root; load exact unified ranges through an index when useful or exact modular ranges through the root registry.
+   - Follow repository-configured capabilities through `references/evidence-routing.md`. Repository owners remain authoritative for intent/state. Do not install or configure code-graph, memory, model, credential, telemetry, or external-service systems.
+
+2. Determine whether delegation is valid.
+   - Need at least two genuinely independent runnable slices.
+   - Do not delegate a shared prerequisite every slice needs; complete it in the main agent first.
+   - Do not delegate the top-level plan, architecture interpretation, or integration.
+   - If work is small, sequential, or shares files heavily, implement inline instead.
+   - Never delegate approved-spec edits or amendment authorization.
+
+3. Build dependency waves.
+   - Usually 2 to 4 writing agents per wave.
+   - Assign non-overlapping files or symbols in each wave.
+   - Shared schemas, contracts, registries, lockfiles, central manifests, and integration files remain main-agent-owned unless a wave has exactly one owner and dependents wait.
+   - Start a later wave only after its prerequisites are integrated and validated.
+
+4. Dispatch one batched `task` call per independent wave using `intent-layer-builder`.
+
+Shared `context` must use:
+
+```text
+# Goal
+<phase or task outcome>
+
+# Constraints
+<project rules, exact spec or phase references, non-goals, forbidden edits>
+
+# Contract
+<shared interfaces already settled, ownership boundaries, validation expectations>
+
+# Traceability
+<only the matrix rows used by this wave, with exact canonical source and required-closure locators>
+```
+
+Every task item must use:
+
+```text
+# Target
+<exact files and symbols; explicit non-goals>
+
+# Change
+<ordered behavior and implementation requirements; dependencies already satisfied>
+
+# Acceptance
+<observable result, tests or focused checks, short status contract>
+
+# Traceability
+<only this task's requirement rows and exact canonical closure; never the full matrix or full specification>
+```
+
+Do not paste source files, the full specification, or unrelated matrix rows. Children start fresh, re-read each named exact canonical source/closure, and inspect current workspace, repository context, and nearest local `AGENTS.md` themselves.
+
+5. Require every child to:
+   - work only its named target;
+   - avoid child delegation;
+   - self-review its change;
+   - run focused validation, not an unrelated project-wide suite;
+   - report in at most 12 lines:
+
+```text
+Status: DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED
+Files changed: <paths or none>
+Validation: <exact command or scenario and result>
+Concerns: <none or concise risk/context request>
+```
+
+6. Consume results economically.
+   - Read concise delivered summaries first.
+   - Full output remains at `agent://<id>`; open it only for failures, concerns, or missing evidence.
+   - Do not read every `history://` transcript.
+   - For a correction, use `hub` to send exact feedback to the same agent while it retains detailed context.
+
+7. Integrate and verify.
+   - Check wave outputs against shared contracts and file ownership.
+   - Resolve conflicts centrally.
+   - Run conditional general or security review only when change risk warrants it.
+   - Run integrated tests and a real smoke scenario covering the requested outcome.
+   - Update established phase/progress/checkpoint owners from evidence, preserve immutable spec, then reset checkpoint only when complete.
+
+No mandatory worktrees, commit-per-slice, mandatory TDD, progress ledger, or review subagent after every trivial edit. Use configured isolation when available and useful; without isolation, parallel writes are allowed only on disjoint files.

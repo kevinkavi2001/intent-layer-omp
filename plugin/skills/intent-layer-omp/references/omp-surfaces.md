@@ -1,0 +1,123 @@
+# OMP Intent and Delivery Surfaces
+
+## Discovery facts
+
+- Native project-context discovery walks from the process working directory toward the repository root and stops at the nearest non-empty `.omp/` directory. If that selected directory lacks `AGENTS.md` or `RULES.md`, discovery does not continue upward to find the missing file.
+- At the selected boundary, `.omp/RULES.md` is designed to stay sticky, but OMP deduplicates active rules by basename. A later active `RULES.md` can shadow it.
+- Named rule descriptions are cataloged; bodies load on demand.
+- Skills and commands load on invocation or task match.
+- Project `.omp/agents/*.md`, user agents, and installed plugin agents can supply task workers.
+- Standalone `AGENTS.md` files are a separate ancestor chain: multiple depths may remain active as OMP loads upward from the session working directory.
+- Deeper `<area>/AGENTS.md` nodes can be surfaced through `<dir-context>` pointers. Their bodies are not automatically injected merely because an agent edits below them. A root reminder to read the nearest applicable node is useful defense in depth, not a prerequisite for OMP to discover the pointer.
+- Native OMP project settings are separate from context discovery: they are working-directory scoped, use the current working directory's `.omp/`, and do not search ancestors.
+- Installed plugin commands and agents need not be copied into each target repository.
+
+The active user rule directory comes from `PI_CODING_AGENT_DIR` when set, otherwise from the active named OMP/PI profile, otherwise the default user-agent directory. Check it together with project rules. In particular, project `.omp/rules/RULES.md`, active user `rules/RULES.md`, and active user sticky `RULES.md` can suppress project `.omp/RULES.md` through basename collision.
+
+These facts make a compact root map essential, every nested non-empty `.omp/` unsafe, and deliberate local-node loading necessary. Even a nested directory containing only `intent-layer.json` or `rules/` stops upward discovery. A sticky rule that is shadowed is not a redundant loss: it removes the copy intended to remain near late-session turns even if similar opening context existed.
+
+Nested-boundary validation is deliberately conservative across the repository tree and does not treat `.gitignore` as disabling OMP discovery. A nested `.omp/` under an ignored path can still become active when OMP starts in that subtree, so strict validation continues to report it.
+
+Do not put `alwaysApply: true` on a routing file under `.omp/rules/`. That turns an on-demand router into full every-turn context and defeats progressive disclosure.
+
+## Placement table
+
+| Need | Surface |
+|---|---|
+| Stable repository purpose, map, loading order, global invariants | `.omp/AGENTS.md` |
+| Few mandatory rules that must survive long sessions | `.omp/RULES.md` |
+| Semantic-area ownership and local contracts | `<area>/AGENTS.md` |
+| Optional domain routing summary | `.omp/rules/<name>.md` |
+| Reusable technique | `.omp/skills/<name>/SKILL.md` or installed skill |
+| Explicit user-started workflow | `.omp/commands/<name>.md` or installed plugin command |
+| Bounded task worker | `.omp/agents/<name>.md` or installed plugin agent |
+| Approved desired behavior | Immutable unified file or modular root and declared modules resolved from `specificationRoot` |
+| Spec task/topic navigation | Unified index when useful; modular root registry plus optional derived task index |
+| Phase sequencing and milestone summary | Roadmap/plan owner named by root |
+| Current phase/focus/blockers/latest gate | One status owner named by root |
+| Transient multi-step execution state | One overwriteable checkpoint |
+| Interruption/compaction/handoff recovery | Stable recovery runbook, loaded only when needed |
+| Detailed stable engineering guardrails | On-demand docs rules owner |
+| Durable rationale | Decision/ADR owner |
+| Acceptance/regression flows | Scenario owner linked to spec |
+| Term lookup | Glossary linked to spec |
+| One phase's requirement matrix, validated execution plan, and evidence | One phase implementation checklist |
+| Historical chronology | Archive excluded from routine loading |
+
+## Installed version 2 surfaces
+
+| Surface | Purpose |
+|---|---|
+| `/intent-layer-omp:intent-layer-setup` | Build or reconcile context and complete docs ownership |
+| `/intent-layer-omp:intent-layer-research` | Describe bounded brownfield current state; no planning or mutation |
+| `/intent-layer-omp:intent-layer-phase` | Create one traceable phase implementation checklist; no validation verdict or implementation |
+| `/intent-layer-omp:intent-layer-validate-phase-plan` | Validate requirement closure, current repository reality, and readiness; no implementation authorization |
+| `/intent-layer-omp:intent-layer-implement` | Implement and validate one authorized phase |
+| `/intent-layer-omp:intent-layer-closeout` | Close phase from fresh automated and smoke evidence |
+| `/intent-layer-omp:intent-layer-update-docs` | Update changed canonical owners only |
+| `/intent-layer-omp:intent-layer-recover` | Recover targeted context after interruption/compaction/handoff |
+| `/intent-layer-omp:delegate-task` | Run context-clean independent implementation slices |
+| `intent-layer-builder` | Generic bounded worker for delegated slices |
+| `intent-layer-omp` skill | Shared principles, templates, and validation workflow |
+
+Target projects should route these workflows briefly from `.omp/AGENTS.md`. Do not duplicate full command bodies into project docs.
+
+## Healthy hierarchy
+
+```text
+repo/
+  .omp/
+    AGENTS.md
+    RULES.md
+    intent-layer.json       # optional document profile, spec root, equivalents, or absence waivers
+    rules/                 # only when useful
+  docs/
+    AGENTS.md              # docs ownership and targeted loading
+    SPEC.md                # conventional pre-existing unified root; setup never writes it
+    SPEC_INDEX.md          # optional task/topic router into comprehensive unified spec
+    ROADMAP.md             # sequencing; not current status
+    PROGRESS.md            # current snapshot
+    CURRENT_TASK.md        # overwriteable checkpoint
+    SESSION_START.md       # recovery only
+    RULES.md               # detailed stable guardrails
+    DECISIONS.md           # durable rationale
+    SCENARIOS.md           # accepted verification flows
+    GLOSSARY.md            # term lookup when useful
+    PHASE1_IMPLEMENTATION_CHECKLIST.md  # created immediately before phase 1
+    history/               # excluded from routine loading
+      PROGRESS_ARCHIVE.md
+  src/
+    AGENTS.md              # only when source area has hidden contracts
+  tests/
+    AGENTS.md              # only when test area has distinct rules
+```
+
+Local nodes are semantic, not one per directory. Root explicitly says to read the nearest applicable node before editing.
+
+A modular repository replaces the conventional `docs/SPEC.md` entry with a configured root such as `docs/spec/SPEC.md` and the semantic modules declared by that manifest. The manifest is the canonical ownership registry. Any `docs/SPEC_INDEX.md` remains optional, derived, and non-canonical.
+
+## Anti-patterns
+
+- Nested `.omp/AGENTS.md` used as a directory node.
+- Any project or active user/profile rule named `RULES.md` that shadows the intended project sticky `.omp/RULES.md`.
+- Absolute clone paths.
+- Current phase copied into root, sticky rules, rule summaries, README, and startup docs.
+- Full unified specs, every modular module, or every future phase plan loaded at session start.
+- Pre-creating detailed implementation files for distant phases.
+- Setup, phase, implementation, closeout, recovery, or docs-sync command editing approved specification.
+- Implementation starting without a current `PASS` or `PASS_WITH_WARNINGS` phase-plan verdict and matching digest.
+- Requirement matrix rows that omit required closure, conflate planned targets with current evidence, or have no work/no-change disposition.
+- Delegation mechanics copied into `.omp/RULES.md` or several docs.
+- Several parallel writers editing one shared schema, manifest, registry, or checkpoint.
+- Child agents deciding shared architecture or product behavior.
+- Subagent transcript copied into progress files.
+- Generated directories recommended because of token count.
+- Presence-only audit labeled complete or drift-free.
+- Validator claiming semantic truth from structural checks.
+- Intent Layer setup changing MCP, memory, provider, credential, or external-service configuration.
+
+## Cross-tool and external-system boundary
+
+Preserve other tool context only when the user needs it. Name one canonical owner and make compatibility files short pointers. Never let active files independently own current status or security policy.
+
+This plugin is tool-agnostic beyond OMP. If a repository already provides code-graph intelligence, LSP, search, durable memory, or another capability, project instructions may route future agents to it by capability. Intent Layer setup itself never installs or configures those systems.

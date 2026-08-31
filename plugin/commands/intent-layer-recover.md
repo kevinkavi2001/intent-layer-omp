@@ -1,0 +1,30 @@
+---
+description: Recover exact repository intent and execution state after interruption, compaction, handoff, or unclear workspace state without loading all documentation.
+argument-hint: "[task]"
+---
+
+Recovery context: $ARGUMENTS
+
+Use installed `intent-layer-omp` skill, `references/script-execution.md`, and repository `docs/SESSION_START.md` if present. This is recovery, not routine startup.
+
+1. Confirm process working directory/worktree is intended repository. Ignore hardcoded paths in old notes.
+2. Read root `.omp/AGENTS.md`, then current `docs/PROGRESS.md` or established status owner.
+3. Read `docs/CURRENT_TASK.md` only when active. Verify every named file/symbol and next action against current workspace before trusting it.
+4. Inspect working-tree/repository state with available project tools. Preserve user changes; never discard/overwrite unexpected work.
+5. Read nearest applicable local `AGENTS.md` for affected area.
+6. Load one targeted truth source at a time:
+   - Approved behavior: resolve `specificationRoot`; use an optional index and exact heading range in unified mode, or the root registry and exact declared module heading/requirement IDs in modular mode.
+   - Phase execution: active phase checklist.
+   - Sequence: relevant `ROADMAP.md` phase.
+   - Rationale: matching `DECISIONS.md` entry.
+   - Verification: affected `SCENARIOS.md` flow.
+   - Stable guardrail: affected `docs/RULES.md` section.
+   - Term: matching `GLOSSARY.md` entry.
+   Do not load complete docs set or history archive.
+7. Route current-code questions through `references/evidence-routing.md` when available: source/configuration for present facts, focused tests/runtime proof, native LSP, exact search, and configured repository-wide graph intelligence as supporting evidence; configured durable memory is historical evidence only and never authority over repository owners.
+8. When a phase is active, follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository>` and compare its formal validation status/digest plus specification/repository evidence basis with current reality. A stale or failed plan requires revalidation before implementation. Run the smallest other check that resolves uncertain execution state. Do not claim old validation remains fresh.
+9. Reconcile checkpoint:
+   - If task is active and valid, overwrite stale fields with exact current state and next action.
+   - If completed/abandoned, reset to idle and update progress only if material status changed.
+   - If code/specification conflict exists, preserve every immutable canonical file and classify defect versus amendment need.
+10. Report recovered phase/task, verified next action, observed workspace state, validation run, and blockers. Continue requested work when safe; do not stop merely at recovery summary.

@@ -1,0 +1,45 @@
+---
+description: Implement one explicitly authorized and formally validated phase with bounded traceability, tests, integration, and proof without mutating approved intent.
+argument-hint: "<phase>"
+---
+
+Phase implementation: $ARGUMENTS
+
+Use the installed `intent-layer-omp` skill plus `references/phase-plan-validation.md`, `references/evidence-routing.md`, `references/phased-delivery.md`, `references/spec-integrity.md`, and `references/script-execution.md`. This command authorizes implementation of the named phase only; it does not authorize specification amendment or the next phase.
+
+1. Load targeted context: root map, `PROGRESS.md`, active `CURRENT_TASK.md`, requested phase checklist, relevant roadmap phase, affected decisions/scenarios/glossary/rules, applicable mutable design source, and nearest local `AGENTS.md`.
+2. Enforce the formal readiness gate before any product-code edit.
+   - Follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository> --check`.
+   - Require `PASS` or `PASS_WITH_WARNINGS`, a matching normalized plan digest, no unresolved blocking findings, and still-current specification/repository evidence bases.
+   - Revalidate rather than proceed when canonical scope/version, source structure, contracts, paths, symbols, dependencies, ownership, commands, or plan content changed materially after validation. A commit hash change alone is not a blocker when the named evidence remains current.
+   - A failed, missing, or stale gate blocks implementation. Return the exact next action; do not silently self-validate and continue in the same command.
+3. Verify implementation entry conditions, complete matrix closure, work packages, ownership, validation commands, smoke scenario, and exit criteria. Every in-scope matrix row must map to work or an evidence-backed no-change disposition; every work package must cite rows. In modular mode, every canonical source must include a declared module ID or path plus exact heading or requirement IDs.
+4. Before starting each work package, re-read that package's exact canonical source and the exact sections/IDs in its `Required closure`; do not rely on the matrix summary, a prior model summary, or memory. Then verify its `Current repository evidence` against current source/configuration and focused capability-routed evidence. If a required source, current symbol, or contract is stale, stop or revalidate the affected package rather than improvising.
+5. Overwrite checkpoint using all 11 canonical fields in order: Status, Phase, Work package, Current step, Goal, Scope and non-goals, Working files, Decisions made, Validation completed, Blockers, and Next exact action. Keep under 100 lines.
+6. Own integration centrally.
+   - Main retains phase interpretation, shared schemas/interfaces/migrations, dependency order, central manifests/registries, integration, and final validation.
+   - Complete shared prerequisites before dependent waves.
+   - Keep sequential or tightly coupled work inline.
+7. Delegate only when at least two work packages are genuinely independent.
+   - Follow `/intent-layer-omp:delegate-task` using one batched `task` call per wave and generic `intent-layer-builder`.
+   - Give each builder only the matrix rows and exact canonical closure relevant to its package, plus settled contracts and disjoint target ownership. Do not pass the full specification, full matrix, or unrelated packages.
+   - Children re-read named exact sources, inspect current targets, self-review, run focused proof, and never delegate.
+8. Integrate each wave before dependents. Send corrections to the same child through `hub` while context remains; centralize conflicts and shared-file edits.
+9. Implement phase tests. Each matrix row must identify observable verification. Tests defend behavior, boundary, invariant, transition, precedence, migration, compatibility, or plausible failure; do not add tests for plumbing/source text/incidental defaults.
+10. Review proportionally after integration.
+    - Every child self-reviews.
+    - General reviewer for integrated public-contract, lifecycle, architecture, multi-file, or high-blast-radius risk.
+    - Security reviewer for auth, authorization, secrets, crypto, sensitive storage, permissions, trust boundaries, provider access, or destructive data.
+    - No reviewer fan-out for trivial edits.
+11. Verify the integrated phase: run focused checks during work, the required project/phase automated gate, the real user/operator smoke flow and required failure/recovery path, regression surfaces, and every exit criterion from observed evidence.
+12. Classify discoveries before changing intent.
+    - Code defect: fix to approved behavior.
+    - Harmless internal choice: implement; record only if durable.
+    - Missing/ambiguous/changed requirement: stop affected work and prepare amendment request.
+    - Stale derived doc: fix the derived owner to the configured unified range or owning modular module.
+    - Cosmetic visual choice: update only established design owner when authorized.
+    - Flow, data shown, accessibility, responsive/device constraint, permission, or acceptance change: stop affected work and prepare specification amendment request.
+    Never edit the approved unified specification or any file in an approved modular set during this command.
+13. Update evidence, not history noise. After validation, edit the phase checklist only through digest-safe channels: checkbox state, existing `- Evidence:` values, and rows in the `Completion evidence` table. A matrix disposition or any other plan-bearing field change is a material reclassification: stop, return the plan to validation, and require a fresh explicit implementation invocation after it passes. Never self-validate and continue in this command. Update only material current snapshot in `PROGRESS.md`; do not copy the checklist or validation verdict. Update decisions/scenarios/rules/glossary/roadmap/design owner only if their owned fact changed and the specification still permits it. Keep checkpoint current until all authorized implementation/proof possible in-session is complete.
+14. If every exit criterion has fresh evidence, follow closeout steps and convert every matrix row into requirement-level proof records before resetting checkpoint. If required manual/external proof remains, leave phase explicitly incomplete with exact blocker and next action; `/intent-layer-omp:intent-layer-closeout` completes later.
+15. Report changed files, focused/integrated tests, smoke observation, requirement-row and exit-criteria state, concerns, and approved deferrals. Do not begin the next phase.

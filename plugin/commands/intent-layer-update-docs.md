@@ -1,0 +1,28 @@
+---
+description: Update only canonical documentation owners affected by a meaningful change while preserving immutable approved specification and progressive disclosure.
+argument-hint: "[change]"
+---
+
+Documentation update: $ARGUMENTS
+
+Use installed `intent-layer-omp` skill plus `references/document-system.md`, `references/spec-integrity.md`, `references/script-execution.md`, and repository `docs/AGENTS.md`.
+
+1. Inspect changed source/tests/configuration and identify each changed fact. Resolve its one canonical owner before editing docs.
+2. Treat the approved unified specification or every file in an approved modular set as immutable. This command never performs a spec amendment. If changed implementation conflicts with approved behavior, report code defect or amendment need; do not synchronize canonical requirements to code.
+3. Update only affected owners:
+   - `PROGRESS.md`: material current phase/focus/blocker/capability/latest full-gate evidence.
+   - `CURRENT_TASK.md`: volatile execution checkpoint only; overwrite/reset.
+   - Current phase checklist: item status and exact evidence only after proof.
+   - `DECISIONS.md`: durable accepted rationale only; include amendment ID/version if approved behavior changed separately.
+   - `SCENARIOS.md`: accepted verification flow/test mapping only when source spec supports it.
+   - `ROADMAP.md`: phase scope/order/outcome/exit pointers only when approved delivery sequence changed.
+   - `SPEC_INDEX.md`: optional non-canonical heading/task mapping after separately authorized spec amendment or index drift. In modular mode, use task/topic, module ID, path, heading or requirement IDs, and related owner without repeating the root registry.
+   - `GLOSSARY.md`: term lookup after approved terminology change.
+   - `DESIGN.md` or established design source: mutable cosmetic visual expression only; normative UX changes require a separate authorized spec amendment.
+   - `docs/RULES.md`, root/local `AGENTS.md`, sticky rules, or routers: only stable workflow/architecture/policy/routing facts.
+   - `history/`: old chronology moved out of routine context when needed.
+4. Never copy current status into root map, sticky rules, roadmap, recovery guide, README, scenario catalog, glossary, design source, or any approved specification file.
+5. Never copy full phase checklist into progress, full specification requirements into roadmap/index/scenarios, raw test logs into docs, or tool/memory output into canonical owners.
+6. Search exact superseded names, paths, commands, headings, phases, statuses, and requirement wording across active context.
+7. Following `references/script-execution.md`, run `validate-context.mjs <absolute-repository> --strict` when intent structure or links changed. Semantically compare edited claims against the configured unified file or modular set, source, and tests.
+8. Report owners changed, why each owned fact changed, validation evidence, and any unresolved contradiction. No broad documentation rewrite.

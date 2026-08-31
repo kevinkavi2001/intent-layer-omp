@@ -1,0 +1,35 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "intent-layer-omp",
+  "owner": {
+    "name": "Kav"
+  },
+  "metadata": {
+    "description": "OMP-native immutable-spec context, brownfield research, validated traceable delivery, recovery, and subagent delegation.",
+    "version": "2.2.0"
+  },
+  "plugins": [
+    {
+      "name": "intent-layer-omp",
+      "version": "2.2.0",
+      "description": "Set up OMP context, research brownfield state, validate and deliver traceable phases, recover sessions, and delegate safe slices.",
+      "source": "./plugin",
+      "category": "development",
+      "tags": [
+        "omp",
+        "agents",
+        "context",
+        "progressive-disclosure",
+        "delegation",
+        "brownfield-research",
+        "phased-delivery",
+        "traceability",
+        "spec-first",
+        "modular-spec",
+        "recovery",
+        "validation"
+      ],
+      "license": "MIT"
+    }
+  ]
+}

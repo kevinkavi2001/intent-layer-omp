@@ -1,0 +1,962 @@
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import path from 'node:path';
+
+export const INTENT_LAYER_PLUGIN_NAME = 'intent-layer-omp';
+export const INTENT_LAYER_COMMAND_PREFIX = `/${INTENT_LAYER_PLUGIN_NAME}:`;
+export const INTENT_LAYER_WORKFLOW_COMMAND_NAMES = Object.freeze([
+  'intent-layer-research',
+  'intent-layer-phase',
+  'intent-layer-validate-phase-plan',
+  'intent-layer-implement',
+  'intent-layer-closeout',
+  'intent-layer-update-docs',
+  'intent-layer-recover',
+  'delegate-task',
+]);
+export const INTENT_LAYER_WORKFLOW_COMMANDS = Object.freeze(
+  INTENT_LAYER_WORKFLOW_COMMAND_NAMES.map((name) => `${INTENT_LAYER_COMMAND_PREFIX}${name}`),
+);
+
+export const ROOT_CONTEXT_CANDIDATES = Object.freeze([
+  '.omp/AGENTS.md',
+  '.omp/RULES.md',
+  'AGENTS.md',
+  'CLAUDE.md',
+  '.claude/CLAUDE.md',
+  '.codex/AGENTS.md',
+  '.gemini/GEMINI.md',
+  '.github/copilot-instructions.md',
+]);
+
+export const DEFAULT_DOCUMENT_OWNERS = Object.freeze([
+  'docs/AGENTS.md',
+  'docs/CURRENT_TASK.md',
+  'docs/DECISIONS.md',
+  'docs/PROGRESS.md',
+  'docs/ROADMAP.md',
+  'docs/RULES.md',
+  'docs/SESSION_START.md',
+]);
+
+export const SMALL_PROFILE_REQUIRED_OWNERS = Object.freeze([
+  'docs/CURRENT_TASK.md',
+  'docs/PROGRESS.md',
+  'docs/RULES.md',
+]);
+
+export const OPTIONAL_DOCUMENT_OWNERS = Object.freeze([
+  'docs/DESIGN.md',
+  'docs/GLOSSARY.md',
+  'docs/SCENARIOS.md',
+  'docs/SPEC_INDEX.md',
+]);
+export const EQUIVALENT_DOCUMENT_OWNERS = Object.freeze([
+  ...DEFAULT_DOCUMENT_OWNERS,
+  ...OPTIONAL_DOCUMENT_OWNERS,
+]);
+export const INTENT_LAYER_CONFIG = '.omp/intent-layer.json';
+export const KNOWN_CONFIG_KEYS = new Set([
+  'profile',
+  'documentProfile',
+  'specificationRoot',
+  'documentEquivalents',
+  'ownerAbsenceWaivers',
+]);
+export const DEFAULT_SPECIFICATION_ROOT = 'docs/SPEC.md';
+export const KAVASH_MODULAR_PROFILE_MARKER = '<!-- kavash-spec-profile: modular -->';
+export const KAVASH_MODULE_REGISTRY_HEADING = 'Specification Module Registry';
+export const KAVASH_MODULE_REGISTRY_COLUMNS = Object.freeze([
+  'Module ID',
+  'Path',
+  'Role',
+  'Canonical owner',
+  'Owns',
+  'Depends on',
+]);
+export const KAVASH_MODULE_ROLES = new Set([
+  'foundation',
+  'domain',
+  'cross-cutting',
+  'delivery',
+  'traceability',
+]);
+export const OWNER_ABSENCE_WAIVER_REASON_MIN_LENGTH = 10;
+export const OWNER_ABSENCE_WAIVER_REASON_MAX_LENGTH = 240;
+export const RECOGNIZED_MANAGED_BLOCKS = Object.freeze([
+  Object.freeze({
+    kind: 'community-routing',
+    start: '<!-- gortex:communities:start -->',
+    end: '<!-- gortex:communities:end -->',
+  }),
+]);
+
+export const DEFAULT_IGNORED_DIRS = new Set([
+  '.git',
+  '.gortex',
+  '.next',
+  '.nuxt',
+  '.output',
+  '.parcel-cache',
+  '.svelte-kit',
+  '.turbo',
+  '.vite',
+  '.wxt',
+  '.gradle',
+  '.idea',
+  '.mypy_cache',
+  '.pytest_cache',
+  '.ruff_cache',
+  '.venv',
+  '.zig-cache',
+  '_build',
+  '__pycache__',
+  'build',
+  'coverage',
+  'dist',
+  'logs',
+  'node_modules',
+  'out',
+  'target',
+  'vendor',
+  'zig-out',
+]);
+
+export const DEFAULT_IGNORED_FILES = new Set([
+  'bun.lock',
+  'bun.lockb',
+  'Cargo.lock',
+  'Gemfile.lock',
+  'Package.resolved',
+  'composer.lock',
+  'gradle.lockfile',
+  'mix.lock',
+  'poetry.lock',
+  'uv.lock',
+  'go.sum',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+]);
+
+export const SOURCE_EXTENSIONS = new Set([
+  '.astro',
+  '.bash',
+  '.c',
+  '.cjs',
+  '.cpp',
+  '.cs',
+  '.css',
+  '.clj',
+  '.cljc',
+  '.cljs',
+  '.dart',
+  '.eex',
+  '.ex',
+  '.exs',
+  '.erl',
+  '.fs',
+  '.fsx',
+  '.gql',
+  '.go',
+  '.graphql',
+  '.h',
+  '.hpp',
+  '.gd',
+  '.gleam',
+  '.groovy',
+  '.hcl',
+  '.hrl',
+  '.hs',
+  '.html',
+  '.java',
+  '.js',
+  '.json',
+  '.jsonc',
+  '.jsx',
+  '.kt',
+  '.mdx',
+  '.mjs',
+  '.jl',
+  '.lua',
+  '.m',
+  '.mm',
+  '.nim',
+  '.php',
+  '.prisma',
+  '.proto',
+  '.py',
+  '.r',
+  '.rkt',
+  '.rb',
+  '.rs',
+  '.scss',
+  '.scala',
+  '.sh',
+  '.sql',
+  '.sol',
+  '.svelte',
+  '.swift',
+  '.toml',
+  '.tf',
+  '.ts',
+  '.tsx',
+  '.v',
+  '.vb',
+  '.vue',
+  '.yaml',
+  '.yml',
+  '.zig',
+]);
+
+export function toPosix(value) {
+  return value.split(path.sep).join('/');
+}
+
+export function findProjectRoot(start) {
+  let current = path.resolve(start);
+  let nearestGitignore;
+  while (true) {
+    if (existsSync(path.join(current, '.git'))) return current;
+    if (!nearestGitignore && existsSync(path.join(current, '.gitignore'))) nearestGitignore = current;
+    const parent = path.dirname(current);
+    if (parent === current) return nearestGitignore || path.resolve(start);
+    current = parent;
+  }
+}
+
+function globRegex(pattern) {
+  const anchored = pattern.startsWith('/');
+  let body = pattern.replace(/^\//, '').replace(/\/$/, '');
+  const containsSlash = body.includes('/');
+  let translated = '';
+  for (let index = 0; index < body.length; index += 1) {
+    const character = body[index];
+    if (character === '*' && body[index + 1] === '*') {
+      while (body[index + 1] === '*') index += 1;
+      if (body[index + 1] === '/') {
+        translated += '(?:.*/)?';
+        index += 1;
+      } else {
+        translated += '.*';
+      }
+    } else if (character === '*') {
+      translated += '[^/]*';
+    } else if (character === '?') {
+      translated += '[^/]';
+    } else {
+      translated += character.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+  }
+  const prefix = anchored || containsSlash ? '^' : '(?:^|/)';
+  return new RegExp(`${prefix}${translated}(?:/.*)?$`);
+}
+
+export function readGitignore(projectRoot, scopeRoot = projectRoot) {
+  const rules = [];
+  const ignoreFiles = new Set();
+  const resolvedProjectRoot = path.resolve(projectRoot);
+  const requestedScope = path.resolve(scopeRoot);
+  const resolvedScopeRoot =
+    requestedScope === resolvedProjectRoot || requestedScope.startsWith(`${resolvedProjectRoot}${path.sep}`)
+      ? requestedScope
+      : resolvedProjectRoot;
+
+  function discover(directory) {
+    let entries = [];
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name === '.git' || entry.name === 'node_modules') continue;
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) discover(full);
+      else if (entry.isFile() && entry.name === '.gitignore') ignoreFiles.add(full);
+    }
+  }
+  let current = resolvedScopeRoot;
+  while (true) {
+    const candidate = path.join(current, '.gitignore');
+    if (existsSync(candidate)) ignoreFiles.add(candidate);
+    if (current === resolvedProjectRoot) break;
+    const parent = path.dirname(current);
+    const parentIsInsideProject =
+      parent === resolvedProjectRoot || parent.startsWith(`${resolvedProjectRoot}${path.sep}`);
+    if (parent === current || !parentIsInsideProject) break;
+    current = parent;
+  }
+  discover(resolvedScopeRoot);
+
+  const sortedIgnoreFiles = [...ignoreFiles].sort((left, right) => {
+    const leftDepth = toPosix(path.relative(resolvedProjectRoot, left)).split('/').length;
+    const rightDepth = toPosix(path.relative(resolvedProjectRoot, right)).split('/').length;
+    return leftDepth - rightDepth || left.localeCompare(right);
+  });
+  for (const file of sortedIgnoreFiles) {
+    const base = toPosix(path.relative(resolvedProjectRoot, path.dirname(file)));
+    try {
+      for (const rawLine of readFileSync(file, 'utf8').split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+        const negated = line.startsWith('!');
+        const raw = negated ? line.slice(1) : line;
+        if (!raw) continue;
+        rules.push({ base: base === '.' ? '' : base, negated, regex: globRegex(raw) });
+      }
+    } catch {
+      // Keep the remaining ignore sources usable.
+    }
+  }
+
+  const ignoredPaths = new Set();
+  const git = spawnSync(
+    'git',
+    ['-C', resolvedProjectRoot, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 },
+  );
+  if (git.status === 0) {
+    for (const item of git.stdout.split('\0').filter(Boolean)) ignoredPaths.add(toPosix(item).replace(/^\.\//, ''));
+  }
+  return { rules, ignoredPaths, usedGit: git.status === 0 };
+}
+
+export function isIgnored(relativePath, options = {}) {
+  const normalized = toPosix(relativePath).replace(/^\.\//, '');
+  const segments = normalized.split('/');
+  const ignoredDirs = new Set([...DEFAULT_IGNORED_DIRS, ...(options.extraIgnoredDirs || [])]);
+  if (segments.some((segment) => ignoredDirs.has(segment))) return true;
+  const name = segments.at(-1) || '';
+  if (DEFAULT_IGNORED_FILES.has(name)) return true;
+  if (/\.(?:min|bundle)(?:\.[a-z0-9]+)?$/i.test(name)) return true;
+
+  let ignored = false;
+  const ignoreContext = options.gitignoreRules || { rules: [], ignoredPaths: new Set(), usedGit: false };
+  const ignoredPaths = ignoreContext.ignoredPaths || new Set();
+  if (ignoredPaths.has(normalized) || ignoredPaths.has(`${normalized}/`)) return true;
+  let parentEnd = normalized.lastIndexOf('/');
+  while (parentEnd > 0) {
+    const parent = normalized.slice(0, parentEnd);
+    if (ignoredPaths.has(parent) || ignoredPaths.has(`${parent}/`)) return true;
+    parentEnd = parent.lastIndexOf('/');
+  }
+
+  if (ignoreContext.usedGit) return false;
+  for (const rule of ignoreContext.rules || ignoreContext) {
+    if (rule.base && normalized !== rule.base && !normalized.startsWith(`${rule.base}/`)) continue;
+    const local = rule.base ? normalized.slice(rule.base.length + 1) : normalized;
+    if (rule.regex.test(local)) ignored = !rule.negated;
+  }
+  return ignored;
+}
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function stripRecognizedManagedBlocks(content) {
+  let result = String(content ?? '');
+  for (const block of RECOGNIZED_MANAGED_BLOCKS) {
+    result = result.replace(
+      new RegExp(`${escapeRegex(block.start)}[\\s\\S]*?${escapeRegex(block.end)}`, 'g'),
+      '',
+    );
+  }
+  return result;
+}
+
+export const CHANGING_STATUS_PATTERN =
+  /(?:current\s+phase\s*:\s*(?!\{)|phase\s+\d+\s+(?:is\s+)?(?:complete|not started|in progress)|last reviewed:\s*\d{4}|active\s+blocker\s*:\s*(?!\{))/i;
+export const SPECIFICATION_EXECUTION_HEADING_PATTERN =
+  /^#{1,6}\s+(?:Current\s+(?:Execution|Implementation|Project)\s+(?:Tracking|Status)|Implementation\s+Updates(?:\s+Since\b.*)?|Progress\s+(?:Tracking|Updates)|Completed\s+(?:Work|Tasks)|Recent\s+(?:Changes|Implementation))\s*$/gim;
+export const HARDCODED_ABSOLUTE_PATH_PATTERN =
+  /(?:\b[A-Za-z]:[\\/]|\/(?:Users|home|workspace|tmp|opt|var|mnt)\/)[^\s`"')]+/g;
+const DUPLICATE_CONTEXT_BACKUP_PATTERN = /(?:^|\/)AGENTS[^/]*(?:copy|backup|old|caveman)[^/]*\.md$/i;
+
+export function containsChangingStatus(content) {
+  return CHANGING_STATUS_PATTERN.test(String(content ?? ''));
+}
+
+export function hardcodedAbsolutePaths(content) {
+  HARDCODED_ABSOLUTE_PATH_PATTERN.lastIndex = 0;
+  return String(content ?? '').match(HARDCODED_ABSOLUTE_PATH_PATTERN) || [];
+}
+
+export function specificationExecutionHeadings(content) {
+  const pattern = new RegExp(
+    SPECIFICATION_EXECUTION_HEADING_PATTERN.source,
+    SPECIFICATION_EXECUTION_HEADING_PATTERN.flags,
+  );
+  return [...String(content ?? '').matchAll(pattern)].map((match) => match[0].trim());
+}
+
+export function duplicateContextBackups(relativePaths) {
+  return relativePaths.filter((file) => DUPLICATE_CONTEXT_BACKUP_PATTERN.test(file));
+}
+
+export function nestedOmpBoundaries(target) {
+  const root = path.resolve(target);
+  const boundaries = [];
+  function walk(directory) {
+    let entries = [];
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      if (DEFAULT_IGNORED_DIRS.has(entry.name)) continue;
+      const full = path.join(directory, entry.name);
+      if (entry.name === '.omp') {
+        if (full !== path.join(root, '.omp')) {
+          let children = [];
+          try {
+            children = readdirSync(full);
+          } catch {
+            // An unreadable nested boundary is still operationally unsafe.
+          }
+          if (children.length > 0) boundaries.push(toPosix(path.relative(root, full)));
+        }
+        continue;
+      }
+      walk(full);
+    }
+  }
+  walk(root);
+  return boundaries;
+}
+
+function expandHomePath(value, home) {
+  if (value === '~') return home;
+  if (value.startsWith(`~${path.sep}`) || value.startsWith('~/') || value.startsWith('~\\')) {
+    return path.join(home, value.slice(2));
+  }
+  return value;
+}
+
+export function activeOmpAgentDirectory(environment = process.env, home = homedir()) {
+  const configured = environment.PI_CODING_AGENT_DIR?.trim();
+  if (configured) {
+    return { directory: path.resolve(expandHomePath(configured, home)), source: 'PI_CODING_AGENT_DIR' };
+  }
+  const profile = environment.OMP_PROFILE?.trim() || environment.PI_PROFILE?.trim();
+  if (profile && profile !== 'default') {
+    return { directory: path.join(home, '.omp', 'profiles', profile, 'agent'), source: 'profile' };
+  }
+  return { directory: path.join(home, '.omp', 'agent'), source: 'default' };
+}
+
+function nonEmptyFile(file) {
+  try {
+    return statSync(file).isFile() && readFileSync(file, 'utf8').trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function ompRuleShadowing(target, options = {}) {
+  const activeAgent = options.activeAgent || activeOmpAgentDirectory(options.environment, options.home);
+  const projectSticky = path.join(target, '.omp', 'RULES.md');
+  const projectRegular = path.join(target, '.omp', 'rules', 'RULES.md');
+  const userRegular = path.join(activeAgent.directory, 'rules', 'RULES.md');
+  const userSticky = path.join(activeAgent.directory, 'RULES.md');
+  const findings = [];
+  const projectStickyExists = nonEmptyFile(projectSticky);
+  const userStickyExists = nonEmptyFile(userSticky);
+  if (nonEmptyFile(projectRegular) && (projectStickyExists || userStickyExists)) {
+    findings.push('Project `.omp/rules/RULES.md` shadows an existing sticky RULES candidate; rename the regular rule.');
+  }
+  if (nonEmptyFile(userRegular) && (userStickyExists || projectStickyExists)) {
+    findings.push(`Active user regular rule \`${toPosix(userRegular)}\` shadows sticky RULES candidates.`);
+  }
+  if (userStickyExists && projectStickyExists) {
+    findings.push(`Active user sticky rule \`${toPosix(userSticky)}\` shadows project \`.omp/RULES.md\`.`);
+  }
+  return { ...activeAgent, findings };
+}
+
+export function managedBlockMarkerState(content) {
+  const text = String(content ?? '');
+  const blocks = RECOGNIZED_MANAGED_BLOCKS.map((block) => {
+    const starts = text.split(block.start).length - 1;
+    const ends = text.split(block.end).length - 1;
+    const ordered = starts === 0 || text.indexOf(block.start) < text.indexOf(block.end);
+    return { kind: block.kind, starts, ends, valid: starts === ends && starts <= 1 && ordered };
+  });
+  return { blocks, valid: blocks.every((block) => block.valid) };
+}
+
+export function normalizeRepositoryRelativePath(value) {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  const normalized = value.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  if (
+    !normalized ||
+    normalized === '.' ||
+    normalized.startsWith('/') ||
+    /^[A-Za-z]:\//.test(normalized) ||
+    normalized.split('/').includes('..')
+  ) {
+    return undefined;
+  }
+  return path.posix.normalize(normalized);
+}
+
+export function loadIntentLayerConfig(target) {
+  const configPath = path.join(target, INTENT_LAYER_CONFIG);
+  const result = {
+    documentProfile: 'full',
+    profile: 'full',
+    specificationRoot: DEFAULT_SPECIFICATION_ROOT,
+    specificationRootConfigured: false,
+    documentEquivalents: {},
+    ownerAbsenceWaivers: {},
+    configPath,
+    warnings: [],
+  };
+  if (!existsSync(configPath)) return result;
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(configPath, 'utf8'));
+  } catch (error) {
+    result.warnings.push(`Cannot parse ${INTENT_LAYER_CONFIG}: ${error instanceof Error ? error.message : String(error)}`);
+    return result;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    result.warnings.push(`${INTENT_LAYER_CONFIG} must contain a JSON object.`);
+    return result;
+  }
+  for (const key of Object.keys(parsed)) {
+    if (!KNOWN_CONFIG_KEYS.has(key)) {
+      result.warnings.push(
+        `${INTENT_LAYER_CONFIG} contains unknown key "${key}". Known keys: ${[...KNOWN_CONFIG_KEYS].join(', ')}.`,
+      );
+    }
+  }
+  const legacyProfileValid = parsed.profile === 'full' || parsed.profile === 'small';
+  const documentProfileValid = parsed.documentProfile === 'full' || parsed.documentProfile === 'small';
+  if (parsed.profile !== undefined && !legacyProfileValid) {
+    result.warnings.push(`${INTENT_LAYER_CONFIG} profile must be "full" or "small".`);
+  }
+  if (parsed.documentProfile !== undefined && !documentProfileValid) {
+    result.warnings.push(`${INTENT_LAYER_CONFIG} documentProfile must be "full" or "small".`);
+  }
+  if (legacyProfileValid && documentProfileValid && parsed.profile !== parsed.documentProfile) {
+    result.warnings.push(
+      `${INTENT_LAYER_CONFIG} profile and documentProfile conflict; use documentProfile and keep any legacy profile value identical.`,
+    );
+  }
+  if (documentProfileValid) result.documentProfile = parsed.documentProfile;
+  else if (legacyProfileValid) result.documentProfile = parsed.profile;
+  result.profile = result.documentProfile;
+
+  if (parsed.specificationRoot !== undefined) {
+    result.specificationRootConfigured = true;
+    const normalized = normalizeRepositoryRelativePath(parsed.specificationRoot);
+    if (!normalized || !/\.md$/i.test(normalized)) {
+      result.warnings.push(
+        `${INTENT_LAYER_CONFIG} specificationRoot must be a repository-relative Markdown path that does not traverse outside the repository.`,
+      );
+    } else {
+      result.specificationRoot = normalized;
+    }
+  }
+
+  if (parsed.documentEquivalents !== undefined) {
+    if (!parsed.documentEquivalents || typeof parsed.documentEquivalents !== 'object' || Array.isArray(parsed.documentEquivalents)) {
+      result.warnings.push(`${INTENT_LAYER_CONFIG} documentEquivalents must be an object.`);
+    } else {
+      for (const [owner, replacement] of Object.entries(parsed.documentEquivalents)) {
+        if (!EQUIVALENT_DOCUMENT_OWNERS.includes(owner)) {
+          result.warnings.push(`Unknown document owner in ${INTENT_LAYER_CONFIG}: ${owner}`);
+        } else if (typeof replacement !== 'string' || !replacement.trim()) {
+          result.warnings.push(`Equivalent owner for ${owner} must be a non-empty relative path.`);
+        } else if (!normalizeRepositoryRelativePath(replacement)) {
+          result.warnings.push(`Equivalent owner for ${owner} must stay inside the repository: ${replacement}`);
+        } else {
+          result.documentEquivalents[owner] = normalizeRepositoryRelativePath(replacement);
+        }
+      }
+    }
+  }
+
+  if (parsed.ownerAbsenceWaivers !== undefined) {
+    if (
+      !parsed.ownerAbsenceWaivers ||
+      typeof parsed.ownerAbsenceWaivers !== 'object' ||
+      Array.isArray(parsed.ownerAbsenceWaivers)
+    ) {
+      result.warnings.push(`${INTENT_LAYER_CONFIG} ownerAbsenceWaivers must be an object.`);
+    } else {
+      for (const [owner, rawReason] of Object.entries(parsed.ownerAbsenceWaivers)) {
+        const reason = typeof rawReason === 'string' ? rawReason.trim() : '';
+        if (!DEFAULT_DOCUMENT_OWNERS.includes(owner)) {
+          result.warnings.push(`Unknown default document owner in ${INTENT_LAYER_CONFIG} ownerAbsenceWaivers: ${owner}`);
+        } else if (SMALL_PROFILE_REQUIRED_OWNERS.includes(owner)) {
+          result.warnings.push(`Core document owner cannot be waived: ${owner}`);
+        } else if (Object.hasOwn(result.documentEquivalents, owner)) {
+          result.warnings.push(`Document owner cannot have both an equivalent and an absence waiver: ${owner}`);
+        } else if (
+          reason.length < OWNER_ABSENCE_WAIVER_REASON_MIN_LENGTH ||
+          reason.length > OWNER_ABSENCE_WAIVER_REASON_MAX_LENGTH
+        ) {
+          result.warnings.push(
+            `Absence waiver reason for ${owner} must be ${OWNER_ABSENCE_WAIVER_REASON_MIN_LENGTH}-${OWNER_ABSENCE_WAIVER_REASON_MAX_LENGTH} characters.`,
+          );
+        } else {
+          result.ownerAbsenceWaivers[owner] = reason;
+          if (existsSync(path.join(target, owner))) {
+            result.warnings.push(`Stale absence waiver: ${owner} now exists; remove its ownerAbsenceWaivers entry.`);
+          }
+        }
+      }
+    }
+  }
+  if (result.documentProfile === 'small' && Object.keys(result.ownerAbsenceWaivers).length > 0) {
+    result.warnings.push(
+      `${INTENT_LAYER_CONFIG} ownerAbsenceWaivers are only valid with the full document profile; the small document profile already makes non-core owners conditional.`,
+    );
+  }
+  return result;
+}
+
+export function requiredDocumentOwners(config) {
+  if (config.documentProfile === 'small') return SMALL_PROFILE_REQUIRED_OWNERS;
+  return DEFAULT_DOCUMENT_OWNERS.filter((owner) => !Object.hasOwn(config.ownerAbsenceWaivers, owner));
+}
+
+export function resolvedDocumentOwner(owner, config) {
+  return config.documentEquivalents[owner] || owner;
+}
+
+function markdownTableCells(line) {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) return [];
+  return trimmed
+    .slice(1, -1)
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+function inlineCodeValue(value) {
+  const trimmed = value.trim();
+  return trimmed.startsWith('`') && trimmed.endsWith('`') ? trimmed.slice(1, -1).trim() : trimmed;
+}
+
+function h2Title(line) {
+  const match = String(line ?? '').trim().match(/^##(?!#)\s+(.+?)\s*$/);
+  return match ? match[1].replace(/\s+#+\s*$/, '').trim() : undefined;
+}
+
+export function fencedLineMask(lines) {
+  const mask = Array(lines.length).fill(false);
+  let fenceCharacter;
+  let fenceLength = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].trimStart().match(/^(`{3,}|~{3,})/);
+    if (fenceCharacter) {
+      mask[index] = true;
+      if (match && match[1][0] === fenceCharacter && match[1].length >= fenceLength) {
+        fenceCharacter = undefined;
+        fenceLength = 0;
+      }
+    } else if (match) {
+      mask[index] = true;
+      fenceCharacter = match[1][0];
+      fenceLength = match[1].length;
+    }
+  }
+  return mask;
+}
+
+export function hasKavashModularProfileMarker(content) {
+  const lines = String(content ?? '').split(/\r?\n/);
+  const fenced = fencedLineMask(lines);
+  return lines.some((line, index) => !fenced[index] && line.trim() === KAVASH_MODULAR_PROFILE_MARKER);
+}
+
+export function parseKavashModuleRegistry(rootContent) {
+  const lines = String(rootContent ?? '').split(/\r?\n/);
+  const fenced = fencedLineMask(lines);
+  const visibleLines = lines.map((line, index) => (fenced[index] ? '' : line));
+  const warnings = [];
+  const entries = [];
+  const headingIndex = visibleLines.findIndex(
+    (line) => h2Title(line)?.toLowerCase() === KAVASH_MODULE_REGISTRY_HEADING.toLowerCase(),
+  );
+  if (headingIndex < 0) {
+    warnings.push(`Modular specification root is missing the H2 "${KAVASH_MODULE_REGISTRY_HEADING}".`);
+    return { entries, warnings };
+  }
+
+  let sectionEnd = lines.length;
+  for (let index = headingIndex + 1; index < visibleLines.length; index += 1) {
+    if (h2Title(visibleLines[index]) !== undefined) {
+      sectionEnd = index;
+      break;
+    }
+  }
+  const headerIndex = visibleLines
+    .slice(headingIndex + 1, sectionEnd)
+    .findIndex((line) => markdownTableCells(line).length > 0);
+  if (headerIndex < 0) {
+    warnings.push('Modular specification registry has no Markdown table.');
+    return { entries, warnings };
+  }
+  const absoluteHeaderIndex = headingIndex + 1 + headerIndex;
+  const columns = markdownTableCells(visibleLines[absoluteHeaderIndex]);
+  if (
+    columns.length !== KAVASH_MODULE_REGISTRY_COLUMNS.length ||
+    columns.some(
+      (column, index) => column.toLowerCase() !== KAVASH_MODULE_REGISTRY_COLUMNS[index].toLowerCase(),
+    )
+  ) {
+    warnings.push(
+      `Modular specification registry must use columns: ${KAVASH_MODULE_REGISTRY_COLUMNS.join(' | ')}.`,
+    );
+    return { entries, warnings };
+  }
+  const separator = markdownTableCells(visibleLines[absoluteHeaderIndex + 1] || '');
+  if (
+    separator.length !== columns.length ||
+    separator.some((cell) => !/^:?-{3,}:?$/.test(cell))
+  ) {
+    warnings.push('Modular specification registry is missing a valid separator row.');
+    return { entries, warnings };
+  }
+
+  const seenIds = new Set();
+  const seenPaths = new Set();
+  for (let index = absoluteHeaderIndex + 2; index < sectionEnd; index += 1) {
+    const line = visibleLines[index];
+    if (!line.trim()) continue;
+    const cells = markdownTableCells(line);
+    if (cells.length === 0) break;
+    if (cells.length !== columns.length) {
+      warnings.push(`Malformed modular specification registry row at line ${index + 1}.`);
+      continue;
+    }
+    const moduleId = inlineCodeValue(cells[0]);
+    const manifestPath = inlineCodeValue(cells[1]);
+    const role = inlineCodeValue(cells[2]).toLowerCase();
+    if (!/^[a-z][a-z0-9-]*$/.test(moduleId)) {
+      warnings.push(`Invalid modular specification module ID at line ${index + 1}: ${moduleId || '(empty)'}`);
+      continue;
+    }
+    if (seenIds.has(moduleId)) {
+      warnings.push(`Duplicate modular specification module ID: ${moduleId}`);
+      continue;
+    }
+    if (seenPaths.has(manifestPath)) {
+      warnings.push(`Duplicate modular specification module path: ${manifestPath}`);
+      continue;
+    }
+    if (!KAVASH_MODULE_ROLES.has(role)) {
+      warnings.push(`Unknown modular specification role for ${moduleId}: ${role || '(empty)'}`);
+      continue;
+    }
+    seenIds.add(moduleId);
+    seenPaths.add(manifestPath);
+    entries.push({
+      moduleId,
+      manifestPath,
+      role,
+      canonicalOwner: cells[3],
+      owns: cells[4],
+      dependsOn: cells[5],
+      line: index + 1,
+    });
+  }
+  if (entries.length === 0) warnings.push('Modular specification registry declares no usable modules.');
+  return { entries, warnings };
+}
+
+export function resolveSpecification(target, config = loadIntentLayerConfig(target)) {
+  const rootRelative = config.specificationRoot;
+  const rootAbsolute = path.join(target, ...rootRelative.split('/'));
+  const result = {
+    rootRelative,
+    rootAbsolute,
+    exists: false,
+    specificationProfile: 'missing',
+    modules: [],
+    declaredFiles: [],
+    canonicalFiles: [],
+    warnings: [],
+    integrityScope: 'not-applicable',
+  };
+  if (!existsSync(rootAbsolute)) {
+    if (config.specificationRootConfigured) {
+      result.warnings.push(`Configured specificationRoot does not exist: ${rootRelative}`);
+    }
+    return result;
+  }
+  let rootContent;
+  try {
+    if (!statSync(rootAbsolute).isFile()) {
+      result.warnings.push(`Configured specificationRoot is not a file: ${rootRelative}`);
+      return result;
+    }
+    rootContent = readFileSync(rootAbsolute, 'utf8');
+  } catch (error) {
+    result.warnings.push(
+      `Cannot read specificationRoot ${rootRelative}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return result;
+  }
+
+  result.exists = rootContent.trim().length > 0;
+  if (!result.exists) {
+    result.warnings.push(`Configured specificationRoot is empty: ${rootRelative}`);
+    return result;
+  }
+  let targetReal;
+  let rootReal;
+  try {
+    targetReal = realpathSync(target);
+    rootReal = realpathSync(rootAbsolute);
+  } catch (error) {
+    result.exists = false;
+    result.warnings.push(
+      `Cannot resolve specificationRoot ${rootRelative}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return result;
+  }
+  if (rootReal !== targetReal && !rootReal.startsWith(`${targetReal}${path.sep}`)) {
+    result.exists = false;
+    result.warnings.push(`Configured specificationRoot resolves outside the repository: ${rootRelative}`);
+    return result;
+  }
+  const hasModularMarker = hasKavashModularProfileMarker(rootContent);
+  const declaresModularMetadata =
+    /^\s*\*\*Specification profile:\*\*\s*Coordinated modular specification set\s*$/im.test(rootContent);
+  result.specificationProfile = hasModularMarker ? 'modular' : 'unified';
+  if (!hasModularMarker && declaresModularMetadata) {
+    result.warnings.push(
+      `Specification root declares the coordinated modular profile but lacks the exact ${KAVASH_MODULAR_PROFILE_MARKER} marker.`,
+    );
+  }
+  result.integrityScope =
+    result.specificationProfile === 'modular' ? 'intent-layer-routing-only' : 'intent-layer-unified-structure';
+  result.declaredFiles.push(rootRelative);
+  result.canonicalFiles.push(rootRelative);
+  if (result.specificationProfile !== 'modular') return result;
+
+  const registry = parseKavashModuleRegistry(rootContent);
+  result.warnings.push(...registry.warnings);
+  const rootDirectory = path.dirname(rootAbsolute);
+  const rootDirectoryReal = realpathSync(rootDirectory);
+  const resolvedModulePaths = new Set();
+  for (const entry of registry.entries) {
+    const normalizedManifestPath = normalizeRepositoryRelativePath(entry.manifestPath);
+    if (!normalizedManifestPath || !/\.md$/i.test(normalizedManifestPath)) {
+      result.warnings.push(
+        `Unsafe or non-Markdown modular specification path for ${entry.moduleId}: ${entry.manifestPath}`,
+      );
+      continue;
+    }
+    const moduleAbsolute = path.resolve(rootDirectory, ...normalizedManifestPath.split('/'));
+    const staysUnderRoot =
+      moduleAbsolute.startsWith(`${rootDirectory}${path.sep}`) && moduleAbsolute !== rootAbsolute;
+    if (!staysUnderRoot) {
+      result.warnings.push(
+        `Modular specification path must stay beneath the root manifest directory: ${entry.manifestPath}`,
+      );
+      continue;
+    }
+    const relativePath = toPosix(path.relative(target, moduleAbsolute));
+    if (resolvedModulePaths.has(relativePath)) {
+      result.warnings.push(`Duplicate resolved modular specification module path: ${relativePath}`);
+      continue;
+    }
+    resolvedModulePaths.add(relativePath);
+    const module = { ...entry, relativePath, absolutePath: moduleAbsolute };
+    result.modules.push(module);
+    result.declaredFiles.push(relativePath);
+    if (!existsSync(moduleAbsolute)) {
+      result.warnings.push(`Declared modular specification file does not exist: ${relativePath}`);
+    } else if (!statSync(moduleAbsolute).isFile()) {
+      result.warnings.push(`Declared modular specification path is not a file: ${relativePath}`);
+    } else {
+      const moduleReal = realpathSync(moduleAbsolute);
+      if (!moduleReal.startsWith(`${rootDirectoryReal}${path.sep}`)) {
+        result.warnings.push(`Declared modular specification path resolves outside the root directory: ${relativePath}`);
+      } else {
+        result.canonicalFiles.push(relativePath);
+      }
+    }
+  }
+  return result;
+}
+
+export function walkFiles(root, options = {}) {
+  const absoluteRoot = path.resolve(root);
+  const projectRoot = options.projectRoot || findProjectRoot(absoluteRoot);
+  const gitignoreRules = options.gitignoreRules || readGitignore(projectRoot, absoluteRoot);
+  const files = [];
+
+  function walk(directory, depth) {
+    if (options.maxDepth !== undefined && depth > options.maxDepth) return;
+    let entries = [];
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(directory, entry.name);
+      const projectRelative = toPosix(path.relative(projectRoot, full));
+      if (isIgnored(projectRelative, { gitignoreRules, extraIgnoredDirs: options.extraIgnoredDirs })) continue;
+      if (entry.isDirectory()) walk(full, depth + 1);
+      else if (entry.isFile()) files.push(full);
+    }
+  }
+
+  walk(absoluteRoot, 0);
+  return files;
+}
+
+export function fileSize(file) {
+  try {
+    return statSync(file).size;
+  } catch {
+    return 0;
+  }
+}
+
+export function approximateTokens(bytes) {
+  return Math.round(bytes / 4);
+}
+
+export function approximateTextTokens(content) {
+  let ascii = 0;
+  let nonAscii = 0;
+  for (const character of String(content ?? '')) {
+    if (character.codePointAt(0) <= 0x7f) ascii += 1;
+    else nonAscii += 1;
+  }
+  return Math.round(ascii / 4 + nonAscii);
+}
+
+export function approximateFileTokens(file) {
+  try {
+    return approximateTextTokens(readFileSync(file, 'utf8'));
+  } catch {
+    return approximateTokens(fileSize(file));
+  }
+}
+
+export function formatTokens(tokens) {
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
+  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}k`;
+  return String(tokens);
+}
+
+export function assertDirectory(target) {
+  if (!existsSync(target) || !statSync(target).isDirectory()) {
+    console.error(`Error: directory not found: ${target}`);
+    process.exit(1);
+  }
+}

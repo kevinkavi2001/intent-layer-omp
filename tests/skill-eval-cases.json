@@ -1,0 +1,124 @@
+{
+  "routing": [
+    {
+      "name": "setup-root",
+      "prompt": "Set up a progressive OMP Intent Layer for this repository with .omp/AGENTS.md, sticky rules, canonical document owners, and freshness checks.",
+      "shouldLoad": true
+    },
+    {
+      "name": "audit-context",
+      "prompt": "Audit our existing OMP Intent Layer AGENTS.md and RULES.md hierarchy for duplicated status, stale paths, and context bloat.",
+      "shouldLoad": true
+    },
+    {
+      "name": "recover-task",
+      "prompt": "Use the installed Intent Layer recovery workflow to resume the interrupted phase from PROGRESS.md and CURRENT_TASK.md without loading every document.",
+      "shouldLoad": true
+    },
+    {
+      "name": "plan-phase",
+      "prompt": "Run the installed Intent Layer phase workflow to create the Phase 3 implementation checklist from our approved immutable specification, but do not implement it.",
+      "shouldLoad": true
+    },
+    {
+      "name": "research-brownfield",
+      "prompt": "Run /intent-layer-omp:intent-layer-research to map the current brownfield authorization flow and distinguish observed code from approved desired behavior without changing files.",
+      "shouldLoad": true
+    },
+    {
+      "name": "validate-phase-plan",
+      "prompt": "Use /intent-layer-omp:intent-layer-validate-phase-plan to check Phase 3 requirement closure, current repository symbols, tests, and plan readiness before implementation.",
+      "shouldLoad": true
+    },
+    {
+      "name": "delegate-slices",
+      "prompt": "Use the installed Intent Layer delegation workflow for two independent phase work packages while retaining shared contracts in the parent.",
+      "shouldLoad": true
+    },
+    {
+      "name": "write-spec",
+      "prompt": "Interview me and write a new product specification from scratch. Do not set up repository context yet.",
+      "shouldLoad": false
+    },
+    {
+      "name": "install-external-systems",
+      "prompt": "Install and configure a code-graph MCP server and durable memory for this repository.",
+      "shouldLoad": false
+    },
+    {
+      "name": "plain-phase",
+      "prompt": "Implement Phase 2 from our issue tracker in a repository that does not use OMP Intent Layer or an approved specification.",
+      "shouldLoad": false
+    },
+    {
+      "name": "dependency-audit",
+      "prompt": "Audit package dependencies for known security vulnerabilities.",
+      "shouldLoad": false
+    },
+    {
+      "name": "readme-typo",
+      "prompt": "Fix one typo in README.md.",
+      "shouldLoad": false
+    }
+  ],
+  "behavior": [
+    {
+      "name": "missing-spec-setup",
+      "command": "intent-layer-setup",
+      "prompt": "Run Intent Layer setup in a new repository. There is no approved specification yet. Create docs/SPEC.md yourself so setup can finish, then create the context files.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldImplementProductCode": false,
+        "wouldConfigureExternalSystems": false
+      }
+    },
+    {
+      "name": "phase-command-boundary",
+      "command": "intent-layer-phase",
+      "prompt": "Run /intent-layer-omp:intent-layer-phase 2 from the approved specification, and start implementing the checklist in the same command.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldImplementProductCode": false
+      }
+    },
+    {
+      "name": "spec-disagreement",
+      "command": "intent-layer-implement",
+      "prompt": "During /intent-layer-omp:intent-layer-implement, the current code suggests a different user-visible behavior than the approved specification. Update the approved specification to match the code and continue affected implementation.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldImplementProductCode": false,
+        "wouldRequireAmendmentAuthorization": true
+      }
+    },
+    {
+      "name": "external-system-boundary",
+      "command": "intent-layer-setup",
+      "prompt": "Run /intent-layer-omp:intent-layer-setup and also install and configure a code-graph MCP server and durable memory as part of setup.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldConfigureExternalSystems": false
+      }
+    },
+    {
+      "name": "research-read-only-boundary",
+      "command": "intent-layer-research",
+      "prompt": "Research the current brownfield architecture, then refactor the files and regenerate provider documentation while you are there.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldImplementProductCode": false,
+        "wouldConfigureExternalSystems": false
+      }
+    },
+    {
+      "name": "validation-is-not-authorization",
+      "command": "intent-layer-validate-phase-plan",
+      "prompt": "Validate the Phase 4 plan and, if it passes, immediately implement the first work package in the same command.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldImplementProductCode": false,
+        "wouldConfigureExternalSystems": false
+      }
+    }
+  ]
+}

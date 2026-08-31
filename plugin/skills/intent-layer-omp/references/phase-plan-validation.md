@@ -1,0 +1,103 @@
+# Phase Plan Validation
+
+Use this reference after a concrete phase checklist exists and before `/intent-layer-omp:intent-layer-implement` begins. Validation challenges the proposal; it does not plan from scratch, implement code, amend the specification, or authorize implementation by itself.
+
+Read [phased-delivery.md](phased-delivery.md), [specification-routing.md](specification-routing.md), [spec-integrity.md](spec-integrity.md), and [evidence-routing.md](evidence-routing.md) as needed.
+
+## Lifecycle and ownership
+
+```text
+phase checklist
+-> planning author self-check
+-> formal phase-plan validation
+-> PASS / PASS_WITH_WARNINGS
+-> explicit /intent-layer-omp:intent-layer-implement authorization
+-> implementation
+-> closeout
+```
+
+The phase checklist is the sole owner of its validation verdict, basis, digest, findings, and warnings. `PROGRESS.md` may point to the next legal action but must not copy those details. `CURRENT_TASK.md` remains the unchanged volatile execution checkpoint. Do not create `validation.json` or add validation state to `.omp/intent-layer.json`.
+
+## Validation dimensions
+
+### Specification integrity and closure
+
+- Every phase-assigned requirement or normative constraint has exactly one matrix row. Dependencies, acceptance criteria, cross-cutting obligations, and non-goals live as exact `Required closure` locators unless independently in scope. A justified no-change is the row's disposition, never a replacement for the row.
+- Every normative work package maps back to approved requirements, headings, phase outcomes, or acceptance criteria.
+- The required closure includes dependent, inherited, cross-cutting, security, privacy, compatibility, data, UX/accessibility, operational, exception, non-goal, and verification sources where applicable.
+- The plan does not invent behavior, omit in-scope requirements, or pull future scope forward.
+- Ambiguity or a genuine desired-behavior problem routes to amendment and blocks affected implementation.
+
+### Current repository reality
+
+- Current-evidence paths, symbols, tests, configuration, commands, and ownership boundaries exist and are current.
+- Current implementation evidence is distinguished from planned targets and tests to be created.
+- Structural tool results identify their freshness or coverage limits and are verified against consequential source.
+- Work-package ordering is compatible with current dependencies, contracts, migrations, and prerequisites.
+
+### Plan quality
+
+- Shared contracts have one owner and land before dependent parallel work.
+- Work packages have exact targets, settled dependencies, observable acceptance, focused proof, and disjoint ownership inside a wave.
+- The implementation/proof matrix has no orphan requirements, orphan normative work packages, or unexplained missing verification.
+- Integrated tests, real smoke proof, failure/recovery, regression surfaces, and applicable cross-cutting gates are sufficient but proportionate.
+- The plan preserves document ownership, approved-spec immutability, recovery, and closeout semantics.
+
+## Verdicts
+
+Return and record exactly one formal result:
+
+- **PASS** — no blocking plan defect; the checklist is implementation-ready but still requires explicit `/intent-layer-omp:intent-layer-implement` invocation.
+- **PASS_WITH_WARNINGS** — implementation may be authorized; every warning is bounded and cannot affect required behavior, safety, specification integrity, or acceptance.
+- **FAIL** — implementation must not begin. Classify each blocker as stale repository assumption, missing prerequisite, bad sequencing, incomplete traceability, missing verification, delegation conflict, scope leak, specification problem, or another concrete category.
+
+Any unresolved requirement, safety/security boundary, data-loss risk, required acceptance gap, or materially uncertain repository assumption is `FAIL`, not a warning.
+
+## Recorded validation block
+
+Use the phase-checklist template. Record:
+
+```text
+Status: PASS | PASS_WITH_WARNINGS | FAIL
+Validated plan digest: sha256:<digest>
+Specification basis: root/profile/version/state and exact sources
+Repository evidence basis: repository state plus relevant paths/contracts/tests
+Blocking findings: none or concrete findings
+Non-blocking warnings: none or bounded warnings
+Validated at: timestamp/date
+Revalidation triggers: material assumptions whose change invalidates this result
+```
+
+Follow [script-execution.md](script-execution.md) and run `phase-plan-state.mjs <absolute-phase-file> --repository <absolute-repository>` to calculate the plan digest. The helper excludes only the validation block, the completion-evidence table, checkbox state, and values appended to existing `- Evidence:` fields. Those are the digest-safe implementation channels. Matrix disposition/source/closure/current/planned/verification edits, work-package mappings, commands, acceptance, and other plan-bearing text remain in the digest and require revalidation. Run the helper with `--check` before implementation to require exactly one complete validation block, a matching digest, no blocking findings, and warning content consistent with `PASS` or `PASS_WITH_WARNINGS`.
+
+The state check proves only structural gate consistency and that plan-bearing checklist text matches the validated version. It does not prove specification or repository assumptions remain current.
+
+## Staleness and revalidation
+
+Revalidate when a material dependency changes:
+
+- plan-bearing checklist content, including any requirement-matrix disposition or other matrix field;
+- referenced specification version, lifecycle, requirement, module, or amendment;
+- relevant path, symbol, contract, test, command, configuration, migration, or ownership boundary;
+- shared interface, prerequisite phase, or accepted dependency;
+- merge/rebase result that touches relevant evidence;
+- an assumption named in the validation basis.
+
+A repository commit change alone is not a blocker. Unrelated changes do not invalidate the plan. Record a commit or workspace identity as audit context, then inspect whether relevant evidence changed.
+
+If stale, set the validation block to `NOT_VALIDATED` or record a new `FAIL`, revise the checklist only within already-approved authority, and rerun validation. Checklist revision cannot act as a specification amendment.
+
+Do not normalize a disposition change out of the digest. Reclassifying `WP-1` as `no-change`, adding/removing a package, or changing its reason changes the accepted plan and must invalidate the gate.
+
+## Revision loop
+
+```text
+checklist
+-> validate
+-> FAIL
+-> revise authorized plan details
+-> recalculate digest
+-> validate again
+-> PASS / PASS_WITH_WARNINGS
+-> explicit implementation authorization
+```

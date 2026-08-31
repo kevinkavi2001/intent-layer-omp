@@ -1,0 +1,16 @@
+{
+  "name": "intent-layer-omp-repository",
+  "version": "2.2.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node --test",
+    "test": "node --test",
+    "eval:skill": "node tests/evaluate-skill.mjs",
+    "test:e2e:omp": "node tests/omp-command-e2e.mjs"
+  }
+}

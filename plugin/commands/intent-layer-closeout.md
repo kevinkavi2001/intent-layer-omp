@@ -1,0 +1,28 @@
+---
+description: Close one implemented phase against fresh automated and real smoke evidence, freeze its checklist, and update only current delivery owners.
+argument-hint: "<phase>"
+---
+
+Phase closeout: $ARGUMENTS
+
+Use installed `intent-layer-omp` skill plus `references/phased-delivery.md`, `references/phase-plan-validation.md`, `references/evidence-routing.md`, `references/spec-integrity.md`, and `references/script-execution.md`. This command verifies and closes one phase; it does not implement next phase or amend approved spec.
+
+1. Resolve named phase from argument, `PROGRESS.md`, or active checklist. Read only root map, current status/checkpoint, phase checklist, exact unified or modular specification and roadmap exit-criterion ranges, related decisions/scenarios/rules, nearest local context, and changed source/tests/configuration.
+2. Follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository> --check`. Require the validated normalized plan to remain current; if material plan content or its specification/repository evidence basis is stale, revalidate before closeout. Verify every requirement matrix row has an implemented or evidence-backed no-change disposition and every work package has implementation and observable acceptance evidence. An orphan row, unchecked item, stale command output, unresolved blocker, missing cross-cutting obligation, or unapproved deferral means incomplete.
+3. Run required fresh automated proof:
+   - focused regression checks where still relevant;
+   - type/static/lint checks required by project;
+   - full phase/project test gate;
+   - production build/package/migration validation when applicable.
+4. Exercise required real user/operator smoke scenario, including failure/recovery path and named regression surfaces. If user/manual/external access is required and unavailable, leave exact blocker; do not infer pass.
+5. Review security, privacy, accessibility, UX states, observability, failure handling, migration, compatibility, data preservation, rollback/recovery, and documentation obligations marked applicable.
+6. Resolve deferrals only when explicitly approved with owner, reason, consequence, and future trigger. Never relabel unfinished required work as follow-up.
+7. Preserve approved spec.
+   - Confirm the configured unified file or every file in the approved modular set was not changed for progress, implementation discoveries, or closeout evidence.
+   - If behavior changed without separate authorized amendment, phase cannot close; classify defect/amendment need.
+8. Convert every requirement matrix row into one or more completion-proof records. For each requirement/constraint, record implemented or no-change evidence, automated proof, smoke/manual proof when applicable, result, and date. Record gate proof separately. A package checkbox or passing full suite alone is not requirement closure. Mark checklist items only from observed proof, then add a short note that the completed checklist is historical regression evidence and does not own current status.
+9. Update `PROGRESS.md` with current phase state, fresh gate evidence, remaining blocker, and next safe focus. Move old chronology to history if needed; do not copy checklist.
+10. Update only other owners whose fact changed: durable decisions, accepted scenarios, roadmap sequence, glossary, detailed rules, or optional index. A modular index remains derived and must not replace the root registry. Do not broadly synchronize docs.
+11. Reset `CURRENT_TASK.md` to idle only after all currently authorized work is complete.
+12. Following `references/script-execution.md`, run `validate-context.mjs <absolute-repository> --strict` if context/docs structure changed; exact-search stale phase/status/path wording.
+13. Report closeout verdict, automated proof, smoke observation, exit-criterion result, deferrals/blockers, and owners changed. Do not create or start next phase without user request.
