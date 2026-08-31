@@ -183,17 +183,10 @@ Node.js requirement belongs to plugin tooling only. Target repository may use an
 
 ### Option A: install from GitHub
 
-After this repository is published, replace placeholders:
+Install from the published repository:
 
 ```text
-/marketplace add <GITHUB_OWNER>/<REPOSITORY_NAME>
-/marketplace install intent-layer-omp@intent-layer-omp
-```
-
-Example shape only:
-
-```text
-/marketplace add octocat/intent-layer-omp
+/marketplace add kevinkavi2001/intent-layer-omp
 /marketplace install intent-layer-omp@intent-layer-omp
 ```
 
