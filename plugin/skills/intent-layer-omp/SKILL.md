@@ -33,6 +33,7 @@ The setup command is usually a one-time operation. Current-state research, phase
 - Require phase traceability to close over each in-scope canonical requirement: exact source, required dependencies/acceptance/cross-cutting obligations, current repository evidence, planned target, verification, and work-package or no-change disposition.
 - Delegate only genuinely independent slices. The main agent owns shared contracts, sequencing, integration, and final proof.
 - Route evidence by capability. Current source/configuration own present implementation facts; tests/runtime proof, native LSP, exact search, and configured repository-wide graph intelligence provide focused support; configured durable memory provides historical context only. Repository owners remain authoritative for intent and delivery state.
+- When the same normalized failure class occurs twice, stop silent retries, disclose the failing case, attempts, and new evidence, then read `references/progressive-debugging.md` before another materially different diagnostic or fix.
 - Never install or configure MCP servers, graph indexes, memory, model providers, credentials, telemetry, CI services, or other external systems.
 - Obtain explicit confirmation before deleting, replacing, or destructively consolidating user-authored context or documentation. Preserve unique guidance during merges.
 
@@ -102,8 +103,8 @@ Use the recovery runbook only after interruption, compaction, handoff, or unclea
 | `/intent-layer-omp:intent-layer-research <question>` | Describe bounded brownfield current state from evidence; no planning or mutation | `references/current-state-research.md`, `references/evidence-routing.md` |
 | `/intent-layer-omp:intent-layer-phase <phase>` | Create one traceable candidate phase checklist and stop before formal validation or coding | `references/phased-delivery.md`, phase template in `references/templates.md` |
 | `/intent-layer-omp:intent-layer-validate-phase-plan <phase>` | Validate required closure, matrix completeness, repository reality, and plan digest; stop before coding | `references/phase-plan-validation.md`, `references/evidence-routing.md` |
-| `/intent-layer-omp:intent-layer-implement <phase>` | Implement only the authorized phase; test and integrate observable behavior | `references/phased-delivery.md` |
-| `/intent-layer-omp:intent-layer-closeout <phase>` | Re-run required gates and real smoke proof; freeze evidence only when complete | `references/phased-delivery.md` |
+| `/intent-layer-omp:intent-layer-implement <phase>` | Implement only the authorized phase; test and integrate observable behavior | `references/phased-delivery.md`; `references/progressive-debugging.md` only for uncertain or repeated failures |
+| `/intent-layer-omp:intent-layer-closeout <phase>` | Re-run required gates and real smoke proof; freeze evidence only when complete | `references/phased-delivery.md`; `references/progressive-debugging.md` only for uncertain or repeated failures |
 | `/intent-layer-omp:intent-layer-update-docs` | Update only owners whose facts changed; never broadly synchronize docs | `references/staleness-controls.md` |
 | `/intent-layer-omp:intent-layer-recover` | Reconstruct current state from small owners, verify it, then continue safe work | `references/staleness-controls.md` |
 | `/intent-layer-omp:delegate-task` | Dispatch at least two independent slices with disjoint ownership | `references/delegation-workflow.md` |
@@ -170,6 +171,7 @@ Use `scripts/estimate-tokens.mjs` only for repository source-volume hints; it do
 - `references/templates.md` — load when creating or reconciling target files.
 - `references/omp-surfaces.md` — load when verifying OMP discovery or placement.
 - `references/phased-delivery.md` — load for phase planning, implementation, or closeout.
+- `references/progressive-debugging.md` — load only for uncertain, cross-component, high-risk, or repeated implementation/closeout failures.
 - `references/delegation-workflow.md` — load before delegated implementation.
 - `references/staleness-controls.md` — load for documentation sync, recovery, or freshness policy.
 - `references/capture-protocol.md` — load when evidence cannot reveal hidden contracts.
@@ -184,3 +186,4 @@ Use `scripts/estimate-tokens.mjs` only for repository source-volume hints; it do
 ## Attribution
 
 OMP-native adaptation of Crafter Station's MIT-licensed Intent Layer skill. Delegation concepts are adapted for OMP from Superpowers' MIT-licensed subagent-driven development workflow. Approved-spec lifecycle and amendment boundaries follow Kavash Spec Kit's canonical specification-integrity workflow.
+Runtime observation, progressive diagnosis, and repeated-failure disclosure concepts are adapted from Fablize's MIT-licensed verification and investigation procedures, with proportional Intent Layer triggers.

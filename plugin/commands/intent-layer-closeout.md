@@ -14,7 +14,8 @@ Use installed `intent-layer-omp` skill plus `references/phased-delivery.md`, `re
    - type/static/lint checks required by project;
    - full phase/project test gate;
    - production build/package/migration validation when applicable.
-4. Exercise required real user/operator smoke scenario, including failure/recovery path and named regression surfaces. If user/manual/external access is required and unavailable, leave exact blocker; do not infer pass.
+4. Exercise required real user/operator smoke scenario, including failure/recovery path and named regression surfaces. Follow `references/phased-delivery.md` for conditional runtime observation and the core repeated-failure guard; do not duplicate either procedure in the phase checklist. If user/manual/external access is required and unavailable, leave exact blocker; do not infer pass.
+   - Read `references/progressive-debugging.md` only when a failure's cause is uncertain, the first evidence-backed fix fails, or the same normalized failure class occurs twice.
 5. Review security, privacy, accessibility, UX states, observability, failure handling, migration, compatibility, data preservation, rollback/recovery, and documentation obligations marked applicable.
 6. Resolve deferrals only when explicitly approved with owner, reason, consequence, and future trigger. Never relabel unfinished required work as follow-up.
 7. Preserve approved spec.

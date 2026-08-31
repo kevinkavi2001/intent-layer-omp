@@ -26,12 +26,13 @@ Use the installed `intent-layer-omp` skill plus `references/phase-plan-validatio
    - Children re-read named exact sources, inspect current targets, self-review, run focused proof, and never delegate.
 8. Integrate each wave before dependents. Send corrections to the same child through `hub` while context remains; centralize conflicts and shared-file edits.
 9. Implement phase tests. Each matrix row must identify observable verification. Tests defend behavior, boundary, invariant, transition, precedence, migration, compatibility, or plausible failure; do not add tests for plumbing/source text/incidental defaults.
+   - Read `references/progressive-debugging.md` only when a failure's cause is uncertain, the first evidence-backed fix fails, or the same normalized failure class occurs twice. Direct failures follow the shortest reproduce-fix-verify path without a hypothesis quota.
 10. Review proportionally after integration.
     - Every child self-reviews.
     - General reviewer for integrated public-contract, lifecycle, architecture, multi-file, or high-blast-radius risk.
     - Security reviewer for auth, authorization, secrets, crypto, sensitive storage, permissions, trust boundaries, provider access, or destructive data.
     - No reviewer fan-out for trivial edits.
-11. Verify the integrated phase: run focused checks during work, the required project/phase automated gate, the real user/operator smoke flow and required failure/recovery path, regression surfaces, and every exit criterion from observed evidence.
+11. Verify the integrated phase: run focused checks during work, the required project/phase automated gate, the real user/operator smoke flow and required failure/recovery path, regression surfaces, and every exit criterion from observed evidence. Follow `references/phased-delivery.md` for conditional runtime observation and the core repeated-failure guard; do not duplicate either procedure in the phase checklist.
 12. Classify discoveries before changing intent.
     - Code defect: fix to approved behavior.
     - Harmless internal choice: implement; record only if durable.

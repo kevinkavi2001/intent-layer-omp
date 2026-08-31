@@ -611,6 +611,41 @@ test('requires closure, current-reality validation, exact re-reading, bounded de
   assert.match(closeout, /passing full suite alone is not requirement closure/i);
 });
 
+test('uses proportional runtime observation, progressive debugging, and a repeated-failure circuit breaker', () => {
+  const skill = readFileSync(path.join(skillRoot, 'SKILL.md'), 'utf8');
+  const phasedDelivery = readFileSync(path.join(skillRoot, 'references', 'phased-delivery.md'), 'utf8');
+  const debugging = readFileSync(path.join(skillRoot, 'references', 'progressive-debugging.md'), 'utf8');
+  const implement = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-implement.md'), 'utf8');
+  const closeout = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-closeout.md'), 'utf8');
+  const builder = readFileSync(path.join(pluginRoot, 'agents', 'intent-layer-builder.md'), 'utf8');
+
+  assert.match(phasedDelivery, /natural execution environment/i);
+  assert.match(phasedDelivery, /inspect the actual output/i);
+  assert.match(phasedDelivery, /One clean observation is sufficient/i);
+  assert.match(phasedDelivery, /Re-run or re-render only after changing the artifact/i);
+
+  assert.match(debugging, /Do not load it for a direct failure/i);
+  assert.match(debugging, /at most two competing hypotheses/i);
+  assert.match(debugging, /maximum of three hypotheses/i);
+  assert.match(debugging, /same normalized failure class occurs twice/i);
+  assert.match(debugging, /Do not automatically spawn agents/i);
+  assert.match(debugging, /Do not create a persistent investigation document/i);
+
+  assert.match(skill, /same normalized failure class occurs twice/i);
+  assert.match(skill, /references\/progressive-debugging\.md/);
+  assert.match(implement, /Read `references\/progressive-debugging\.md` only when/i);
+  assert.match(closeout, /Read `references\/progressive-debugging\.md` only when/i);
+  assert.doesNotMatch(implement.match(/^Use the installed .*$/m)?.[0] ?? '', /progressive-debugging/);
+  assert.doesNotMatch(closeout.match(/^Use installed .*$/m)?.[0] ?? '', /progressive-debugging/);
+
+  assert.match(builder, /one clean observation/i);
+  assert.match(builder, /same normalized failure class occurs twice/i);
+  for (const content of [implement, closeout]) assert.match(content, /core repeated-failure guard/i);
+  assert.match(builder, /at most two competing hypotheses/i);
+  assert.match(builder, /maximum of three/i);
+  assert.match(builder, /materially different evidence-gathering step/i);
+});
+
 test('phase plan digest blocks stale plan content but permits implementation evidence updates', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'intent-layer-phase-state-'));
   const file = path.join(root, 'PHASE1_IMPLEMENTATION_CHECKLIST.md');

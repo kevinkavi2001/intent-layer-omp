@@ -155,6 +155,12 @@ For the phase, name:
 
 Do not require TDD ordering unless project policy requires it. Tests still must exist for newly introduced phase behavior.
 
+### Runtime observation for observable artifacts
+
+When correctness only appears at runtime—such as a UI, SVG, chart, animation, game, or observable script—run it in its natural execution environment and inspect the actual output and errors yourself. An uninspected capture is not proof.
+
+One clean observation is sufficient. Re-run or re-render only after changing the artifact. Pure prose, configuration, or logic with appropriate behavioral tests needs no rendering.
+
 ## 5. Formal validation and implementation gate
 
 `/intent-layer-omp:intent-layer-phase` creates or reconciles the phase checklist and stops with `NOT_VALIDATED`. `/intent-layer-omp:intent-layer-validate-phase-plan` separately checks canonical closure, matrix completeness, current repository reality, and execution quality, then records `PASS`, `PASS_WITH_WARNINGS`, or `FAIL` plus a normalized plan digest. `/intent-layer-omp:intent-layer-implement` is separate user authorization. `/intent-layer-omp:intent-layer-closeout` is separate evidence-based completion when implementation spans sessions or manual proof remains.

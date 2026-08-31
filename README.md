@@ -148,6 +148,8 @@ The validator checks matrix completeness, orphan requirements/work packages, cur
 
 The main agent first requires a current passing plan verdict and matching digest. It re-reads every package's exact canonical source and required closure, owns shared contracts/integration/final proof, and may give a subagent only the relevant matrix rows when at least two slices are genuinely independent.
 
+Implementation proof is proportional. Renderable or executable artifacts are run in their natural environment and directly observed once, then rechecked only after a change. Direct failures use the shortest reproduce-fix-verify path; uncertain or repeated failures conditionally load progressive debugging, and the same normalized failure class occurring twice stops silent retries and forces disclosure plus a materially different diagnostic or replan.
+
 ### Step 7: close Phase 1
 
 If implementation and all required proof complete in the same session, the implementation command can perform closeout. If manual smoke or another proof remains, run:
@@ -586,6 +588,7 @@ The suite verifies packaging metadata, command discovery, script materialization
 - OMP-native adaptation of [Crafter Station Intent Layer](https://github.com/crafter-station/skills/tree/main/context-engineering/intent-layer), MIT licensed.
 - Delegation concepts adapted from [Superpowers subagent-driven development](https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md), MIT licensed.
 - Approved-spec lifecycle and amendment boundary follows Kavash Spec Kit's canonical specification integrity workflow.
+- Runtime observation, progressive diagnosis, and repeated-failure disclosure concepts adapted from [Fablize](https://github.com/fivetaku/fablize), MIT licensed, with proportional Intent Layer activation.
 
 ## License
 
