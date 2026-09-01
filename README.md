@@ -1,4 +1,4 @@
-# Intent Layer OMP 2.2.0
+# Intent Layer OMP 2.3.0
 
 Intent Layer OMP sets up and maintains a clean, progressively loaded repository context for [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi).
 
@@ -32,7 +32,9 @@ Coding agents need durable project intent, but putting everything in one `AGENTS
 
 Intent Layer gives each fact one owner and teaches OMP to load only the owner needed for the current task.
 
-Version 2.2.0 adds provider-neutral brownfield research, a required requirement-closure matrix, formal plan validation against current repository reality, requirement-level completion proof, and hardened OMP command/script/context integration. Unified specifications and Kavash-compatible coordinated modular specification sets remain first-class routing profiles.
+Version 2.3.0 adds proportional runtime observation, progressive debugging for uncertain or high-risk failures, and a repeated-failure circuit breaker. It also hardens fenced phase validation, nested `.omp/` detection, sticky-rule reporting, and project-ancestor path checks.
+
+Version 2.2.0 added provider-neutral brownfield research, a required requirement-closure matrix, formal plan validation against current repository reality, requirement-level completion proof, and hardened OMP command/script/context integration. Unified specifications and Kavash-compatible coordinated modular specification sets remain first-class routing profiles.
 
 ## Important boundaries
 

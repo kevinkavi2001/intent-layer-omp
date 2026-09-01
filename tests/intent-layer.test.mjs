@@ -398,21 +398,25 @@ function checkpointFieldsFromBlock(content, marker) {
     .filter(Boolean);
 }
 
-test('ships version 2.2 with unified and modular specification support', () => {
+test('ships version 2.3 with unified and modular specification support', () => {
   const repositoryPackage = JSON.parse(readFileSync(path.join(repositoryRoot, 'package.json'), 'utf8'));
   const pluginPackage = JSON.parse(readFileSync(path.join(pluginRoot, 'package.json'), 'utf8'));
   const marketplace = JSON.parse(readFileSync(path.join(repositoryRoot, '.omp-plugin', 'marketplace.json'), 'utf8'));
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
+  const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.2.0');
-  assert.equal(pluginPackage.version, '2.2.0');
+  assert.equal(repositoryPackage.version, '2.3.0');
+  assert.equal(pluginPackage.version, '2.3.0');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.2.0');
-  assert.equal(marketplace.plugins[0].version, '2.2.0');
+  assert.equal(marketplace.metadata.version, '2.3.0');
+  assert.equal(marketplace.plugins[0].version, '2.3.0');
   assert.equal(marketplace.plugins[0].source, './plugin');
   assert.equal(Object.hasOwn(pluginPackage, 'omp'), false);
   assert.equal(Object.hasOwn(pluginPackage, 'pi'), false);
   assert.equal(repositoryPackage.scripts['test:e2e:omp'], 'node tests/omp-command-e2e.mjs');
+  assert.match(readme, /^# Intent Layer OMP 2\.3\.0$/m);
+  assert.match(readme, /Version 2\.3\.0 adds proportional runtime observation/i);
+  assert.match(changelog, /^## Unreleased\r?\n\r?\n## 2\.3\.0 - 2026-09-01$/m);
   assert.match(readme, /Marketplace installation is the supported distribution contract/i);
   assert.match(readme, /tests\/omp-command-e2e\.mjs/);
   assert.match(readme, /`RULES\.md` basename collisions that shadow an existing sticky rule/i);

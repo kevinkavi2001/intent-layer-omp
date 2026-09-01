@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.3.0 - 2026-09-01
+
 - Add proportionally triggered runtime observation for renderable/executable artifacts, progressive hypothesis-based debugging only for uncertain or high-risk failures, and a two-occurrence repeated-failure circuit breaker without automatic agent or document fan-out.
 - Keep fenced phase-checklist examples digest-bearing, consolidate fence parsing, and test temporary skill-resource materialization with its complete script dependency closure.
 - Correct validator and repository-layout documentation, avoid reporting absent sticky-rule candidates as actively shadowed, and harden project-ancestor path containment.
