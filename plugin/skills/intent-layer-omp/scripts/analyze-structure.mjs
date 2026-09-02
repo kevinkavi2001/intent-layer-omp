@@ -17,7 +17,12 @@ import {
 } from './common.mjs';
 
 const target = path.resolve(process.argv[2] || '.');
-const maxDepth = Number(process.argv[3] || 3);
+const maxDepthArgument = process.argv[3] || '3';
+const maxDepth = Number(maxDepthArgument);
+if (!Number.isInteger(maxDepth) || maxDepth < 0) {
+  console.error(`Depth must be a non-negative integer: ${maxDepthArgument}`);
+  process.exit(2);
+}
 assertDirectory(target);
 
 const projectRoot = findProjectRoot(target);
@@ -83,7 +88,7 @@ function listDirectories(directory, depth = 0, output = []) {
   } catch {
     return output;
   }
-  if (depth > 0) output.push(directory);
+  output.push(directory);
   for (const entry of entries) {
     const full = path.join(directory, entry.name);
     if (entry.isDirectory() && !ignored(full)) listDirectories(full, depth + 1, output);

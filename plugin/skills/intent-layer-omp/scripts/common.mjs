@@ -6,6 +6,8 @@ import path from 'node:path';
 export const INTENT_LAYER_PLUGIN_NAME = 'intent-layer-omp';
 export const INTENT_LAYER_COMMAND_PREFIX = `/${INTENT_LAYER_PLUGIN_NAME}:`;
 export const INTENT_LAYER_WORKFLOW_COMMAND_NAMES = Object.freeze([
+  'delegate-task',
+  'intent-layer-setup',
   'intent-layer-research',
   'intent-layer-phase',
   'intent-layer-validate-phase-plan',
@@ -13,7 +15,6 @@ export const INTENT_LAYER_WORKFLOW_COMMAND_NAMES = Object.freeze([
   'intent-layer-closeout',
   'intent-layer-update-docs',
   'intent-layer-recover',
-  'delegate-task',
 ]);
 export const INTENT_LAYER_WORKFLOW_COMMANDS = Object.freeze(
   INTENT_LAYER_WORKFLOW_COMMAND_NAMES.map((name) => `${INTENT_LAYER_COMMAND_PREFIX}${name}`),
@@ -122,6 +123,7 @@ export const DEFAULT_IGNORED_DIRS = new Set([
   'vendor',
   'zig-out',
 ]);
+export const DEPENDENCY_OWNED_DIRS = new Set(['node_modules', 'vendor']);
 
 export const DEFAULT_IGNORED_FILES = new Set([
   'bun.lock',
@@ -245,6 +247,24 @@ function globRegex(pattern) {
       translated += '[^/]*';
     } else if (character === '?') {
       translated += '[^/]';
+    } else if (character === '[') {
+      let closing = index + 1;
+      if (body[closing] === '!' || body[closing] === '^') closing += 1;
+      if (body[closing] === ']') closing += 1;
+      while (closing < body.length && body[closing] !== ']') closing += 1;
+      if (closing >= body.length) {
+        translated += '\\[';
+      } else {
+        let characterClass = body.slice(index + 1, closing);
+        const negated = characterClass.startsWith('!') || characterClass.startsWith('^');
+        if (negated) characterClass = characterClass.slice(1);
+        characterClass = characterClass.replace(/\\/g, '\\\\');
+        translated += `[${negated ? '^' : ''}${characterClass}]`;
+        index = closing;
+      }
+    } else if (character === '\\' && index + 1 < body.length) {
+      index += 1;
+      translated += body[index].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     } else {
       translated += character.replace(/[.+^${}()|[\]\\]/g, '\\$&');
     }
@@ -300,9 +320,10 @@ export function readGitignore(projectRoot, scopeRoot = projectRoot) {
     try {
       for (const rawLine of readFileSync(file, 'utf8').split(/\r?\n/)) {
         const line = rawLine.trim();
-        if (!line || line.startsWith('#')) continue;
-        const negated = line.startsWith('!');
-        const raw = negated ? line.slice(1) : line;
+        if (!line || (line.startsWith('#') && !line.startsWith('\\#'))) continue;
+        const escapedPrefix = line.startsWith('\\!') || line.startsWith('\\#');
+        const negated = !escapedPrefix && line.startsWith('!');
+        const raw = escapedPrefix ? line.slice(1) : negated ? line.slice(1) : line;
         if (!raw) continue;
         rules.push({ base: base === '.' ? '' : base, negated, regex: globRegex(raw) });
       }
@@ -408,7 +429,7 @@ export function nestedOmpBoundaries(target) {
     }
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
-      if (DEFAULT_IGNORED_DIRS.has(entry.name)) continue;
+      if (entry.name === '.git' || DEPENDENCY_OWNED_DIRS.has(entry.name)) continue;
       const full = path.join(directory, entry.name);
       if (entry.name === '.omp') {
         if (full !== path.join(root, '.omp')) {
@@ -645,9 +666,13 @@ function inlineCodeValue(value) {
   return trimmed.startsWith('`') && trimmed.endsWith('`') ? trimmed.slice(1, -1).trim() : trimmed;
 }
 
-function h2Title(line) {
-  const match = String(line ?? '').trim().match(/^##(?!#)\s+(.+?)\s*$/);
-  return match ? match[1].replace(/\s+#+\s*$/, '').trim() : undefined;
+export function markdownH2Title(line) {
+  const match = String(line ?? '').match(/^ {0,3}##(?!#)[ \t]+(.+?)[ \t]*$/);
+  return match ? match[1].replace(/[ \t]+#+[ \t]*$/, '').trim() : undefined;
+}
+
+export function normalizedMarkdownH2Title(line) {
+  return markdownH2Title(line)?.replace(/^\d+\.[ \t]+/, '').trim().toLowerCase();
 }
 
 export function fencedLineMask(lines) {
@@ -655,7 +680,7 @@ export function fencedLineMask(lines) {
   let fenceCharacter;
   let fenceLength = 0;
   for (let index = 0; index < lines.length; index += 1) {
-    const match = lines[index].trimStart().match(/^(`{3,}|~{3,})/);
+    const match = lines[index].match(/^ {0,3}(`{3,}|~{3,})/);
     if (fenceCharacter) {
       mask[index] = true;
       if (match && match[1][0] === fenceCharacter && match[1].length >= fenceLength) {
@@ -671,6 +696,12 @@ export function fencedLineMask(lines) {
   return mask;
 }
 
+export function withoutFencedBlocks(content) {
+  const lines = String(content ?? '').replace(/\r\n/g, '\n').split('\n');
+  const fenced = fencedLineMask(lines);
+  return lines.map((line, index) => (fenced[index] ? '' : line)).join('\n');
+}
+
 export function hasKavashModularProfileMarker(content) {
   const lines = String(content ?? '').split(/\r?\n/);
   const fenced = fencedLineMask(lines);
@@ -684,7 +715,7 @@ export function parseKavashModuleRegistry(rootContent) {
   const warnings = [];
   const entries = [];
   const headingIndex = visibleLines.findIndex(
-    (line) => h2Title(line)?.toLowerCase() === KAVASH_MODULE_REGISTRY_HEADING.toLowerCase(),
+    (line) => markdownH2Title(line)?.toLowerCase() === KAVASH_MODULE_REGISTRY_HEADING.toLowerCase(),
   );
   if (headingIndex < 0) {
     warnings.push(`Modular specification root is missing the H2 "${KAVASH_MODULE_REGISTRY_HEADING}".`);
@@ -693,7 +724,7 @@ export function parseKavashModuleRegistry(rootContent) {
 
   let sectionEnd = lines.length;
   for (let index = headingIndex + 1; index < visibleLines.length; index += 1) {
-    if (h2Title(visibleLines[index]) !== undefined) {
+    if (markdownH2Title(visibleLines[index]) !== undefined) {
       sectionEnd = index;
       break;
     }

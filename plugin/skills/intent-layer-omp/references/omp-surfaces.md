@@ -14,9 +14,9 @@
 
 The active user rule directory comes from `PI_CODING_AGENT_DIR` when set, otherwise from the active named OMP/PI profile, otherwise the default user-agent directory. Check it together with project rules. In particular, project `.omp/rules/RULES.md`, active user `rules/RULES.md`, and active user sticky `RULES.md` can suppress project `.omp/RULES.md` through basename collision.
 
-These facts make a compact root map essential, every nested non-empty `.omp/` unsafe, and deliberate local-node loading necessary. Even a nested directory containing only `intent-layer.json` or `rules/` stops upward discovery. A sticky rule that is shadowed is not a redundant loss: it removes the copy intended to remain near late-session turns even if similar opening context existed.
+These facts make a compact root map essential, every project-owned nested non-empty `.omp/` unsafe, and deliberate local-node loading necessary. Even a nested directory containing only `intent-layer.json` or `rules/` stops upward discovery. A sticky rule that is shadowed is not a redundant loss: it removes the copy intended to remain near late-session turns even if similar opening context existed.
 
-Nested-boundary validation is deliberately conservative across the repository tree and does not treat `.gitignore` as disabling OMP discovery. A nested `.omp/` under an ignored path can still become active when OMP starts in that subtree, so strict validation continues to report it.
+Nested-boundary validation is deliberately conservative across the project-owned repository tree and does not treat `.gitignore` as disabling OMP discovery. A nested `.omp/` under an ignored first-party or generated path can still become active when OMP starts in that subtree, so strict validation continues to report it. The audit skips third-party `node_modules/` and `vendor/` trees: their dependency-owned boundaries are not host-project findings, and users should not start host-project OMP work from inside those dependencies.
 
 Do not put `alwaysApply: true` on a routing file under `.omp/rules/`. That turns an on-demand router into full every-turn context and defeats progressive disclosure.
 

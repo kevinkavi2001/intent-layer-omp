@@ -14,6 +14,7 @@ __pycache__/
 
 # Local LLM review reports
 INTENT_LAYER_REVIEW*.md
+INTENT_LAYER_OMP_REVIEW*.md
 
 # Operating-system metadata
 .DS_Store

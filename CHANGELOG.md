@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Make phase matrix/work-package parsing fence-aware, close ignored-boundary, fallback-ignore, empty-root, heading, and validator false-positive gaps, and add regression coverage for the protected behavior.
+- Align proportional-debugging and current repeated-failure-guard guidance, document phase-discovery and fallback-ignore limits, verify complete validator and phase-state helper materialization plus live builder-agent discovery, and prevent unit-fixture temp-directory leaks.
+- Keep the required workflow route contract aligned by routing setup in both the root template and setup procedure; refine Make/Just freshness checks to reject missing explicit targets or recipes with positional arguments without treating ordinary prose as commands; and exclude third-party `node_modules/` and `vendor/` trees from host-owned boundary findings while retaining ignored project-output checks.
+
 ## 2.3.0 - 2026-09-01
 
 - Add proportionally triggered runtime observation for renderable/executable artifacts, progressive hypothesis-based debugging only for uncertain or high-risk failures, and a two-occurrence repeated-failure circuit breaker without automatic agent or document fan-out.

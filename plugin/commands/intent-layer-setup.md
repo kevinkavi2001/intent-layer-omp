@@ -78,6 +78,7 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    In unified mode, derive roadmap/index/scenario/glossary pointers from exact headings or requirement IDs. In modular mode, cite module ID or repository-relative path plus exact heading or requirement IDs. The root manifest already owns the module registry; any separate task index is derived and non-canonical and must not repeat that registry. Keep progress current-only, checkpoint overwriteable, recovery stable, history non-routine, and detailed rules on demand. Preserve an established design system, mockups, or equivalent owner; never create `DESIGN.md` merely because a project has a UI. Normative flows, data shown, accessibility, responsive/device constraints, permissions, and acceptance remain in the owning specification file.
 
 7. Route workflows once in root.
+   - `/intent-layer-omp:intent-layer-setup` for future setup audits or deliberate reconciliation
    - `/intent-layer-omp:intent-layer-research`
    - `/intent-layer-omp:intent-layer-phase`
    - `/intent-layer-omp:intent-layer-validate-phase-plan`

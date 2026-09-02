@@ -3,7 +3,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fencedLineMask } from './common.mjs';
+import {
+  fencedLineMask,
+  normalizedMarkdownH2Title,
+  withoutFencedBlocks,
+} from './common.mjs';
 
 function parseArguments(argv) {
   let fileArgument;
@@ -50,12 +54,6 @@ function parseArguments(argv) {
   };
 }
 
-function headingTitle(line) {
-  const match = line.match(/^##(?!#)\s+(.+?)\s*$/);
-  if (!match) return undefined;
-  return match[1].replace(/^\d+\.\s+/, '').replace(/\s+#+\s*$/, '').trim().toLowerCase();
-}
-
 export function validationBlocks(content) {
   const lines = String(content ?? '').replace(/\r\n/g, '\n').split('\n');
   const fenced = fencedLineMask(lines);
@@ -68,7 +66,7 @@ export function validationBlocks(content) {
       if (inside) collected.push(line);
       continue;
     }
-    const title = headingTitle(line);
+    const title = normalizedMarkdownH2Title(line);
     if (title !== undefined) {
       if (inside) blocks.push(collected.join('\n'));
       inside = title === 'phase plan validation';
@@ -93,7 +91,7 @@ export function normalizedPlanContent(content) {
   for (let index = 0; index < lines.length; index += 1) {
     const rawLine = lines[index];
     if (!fenced[index]) {
-      const title = headingTitle(rawLine);
+      const title = normalizedMarkdownH2Title(rawLine);
       if (title !== undefined) {
         excluded = title === 'phase plan validation' || title === 'completion evidence';
         if (excluded) continue;
@@ -112,12 +110,6 @@ export function planDigest(content) {
   return `sha256:${createHash('sha256').update(normalizedPlanContent(content), 'utf8').digest('hex')}`;
 }
 
-function withoutFencedBlocks(content) {
-  const lines = String(content ?? '').replace(/\r\n/g, '\n').split('\n');
-  const fenced = fencedLineMask(lines);
-  return lines.map((line, index) => (fenced[index] ? '' : line)).join('\n');
-}
-
 export function validationField(block, name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return withoutFencedBlocks(block).match(new RegExp(`^${escaped}:\\s*(.*?)\\s*$`, 'im'))?.[1];
@@ -127,7 +119,7 @@ export function nearValidationHeadings(content) {
   return withoutFencedBlocks(content)
     .replace(/\r\n/g, '\n')
     .split('\n')
-    .map(headingTitle)
+    .map(normalizedMarkdownH2Title)
     .filter((title) => title?.startsWith('phase plan validation') && title !== 'phase plan validation');
 }
 

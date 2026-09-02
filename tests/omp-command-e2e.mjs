@@ -4,21 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
+import { INTENT_LAYER_WORKFLOW_COMMAND_NAMES } from '../plugin/skills/intent-layer-omp/scripts/common.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const pluginRoot = path.join(repositoryRoot, 'plugin');
 const pluginVersion = JSON.parse(readFileSync(path.join(pluginRoot, 'package.json'), 'utf8')).version;
-const commandNames = [
-  'delegate-task',
-  'intent-layer-setup',
-  'intent-layer-research',
-  'intent-layer-phase',
-  'intent-layer-validate-phase-plan',
-  'intent-layer-implement',
-  'intent-layer-closeout',
-  'intent-layer-update-docs',
-  'intent-layer-recover',
-];
+const commandNames = [...INTENT_LAYER_WORKFLOW_COMMAND_NAMES];
 
 async function runLocalRpcCommand(cwd, environment, commandName) {
   const process = spawn('omp', ['--mode', 'rpc', '--no-session', '--no-tools', '--cwd', cwd], {
@@ -151,7 +142,7 @@ const isolatedEnvironment = {
 };
 child = spawn(
   'omp',
-  ['--mode', 'rpc', '--no-session', '--no-tools', '--no-rules', '--cwd', root],
+  ['--mode', 'rpc', '--no-session', '--tools=task', '--no-rules', '--cwd', root],
   {
     cwd: root,
     env: isolatedEnvironment,
@@ -170,20 +161,24 @@ child.stderr.on('data', (chunk) => {
   stderr += chunk;
 });
 
-const response = await new Promise((resolve, reject) => {
+const responses = await new Promise((resolve, reject) => {
   const timeout = setTimeout(() => {
     child.kill();
-    reject(new Error(`Timed out waiting for OMP command discovery.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
+    reject(new Error(`Timed out waiting for OMP command/agent discovery.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
   }, 20_000);
+  const received = new Map();
 
   const inspect = () => {
     for (const line of stdout.split(/\r?\n/)) {
       if (!line.trim()) continue;
       try {
         const frame = JSON.parse(line);
-        if (frame.id === 'intent-layer-commands') {
+        if (frame.id === 'intent-layer-commands' || frame.id === 'intent-layer-state') {
+          received.set(frame.id, frame);
+        }
+        if (received.size === 2) {
           clearTimeout(timeout);
-          resolve(frame);
+          resolve(received);
           return;
         }
       } catch {
@@ -205,6 +200,7 @@ const response = await new Promise((resolve, reject) => {
   });
 
   child.stdin.write(`${JSON.stringify({ id: 'intent-layer-commands', type: 'get_available_commands' })}\n`);
+  child.stdin.write(`${JSON.stringify({ id: 'intent-layer-state', type: 'get_state' })}\n`);
 });
 
 const exitPromise = child.exitCode !== null ? Promise.resolve(child.exitCode) : new Promise((resolve) => child.once('exit', resolve));
@@ -219,6 +215,8 @@ if (!exitedGracefully) {
 }
 
 try {
+  const response = responses.get('intent-layer-commands');
+  const stateResponse = responses.get('intent-layer-state');
   const commands = response.commands ?? response.data?.commands ?? response.result?.commands ?? [];
   const availableNames = commands.map((command) => (typeof command === 'string' ? command : command.name));
   assert.ok(availableNames.includes('skill:intent-layer-omp'), 'Marketplace session did not discover the Intent Layer skill.');
@@ -229,6 +227,14 @@ try {
     );
     assert.equal(availableNames.includes(name), false, `Unexpected bare command alias: ${name}`);
   }
+  const tools = stateResponse.dumpTools ?? stateResponse.data?.dumpTools ?? stateResponse.result?.dumpTools ?? [];
+  const taskTool = tools.find((tool) => tool.name === 'task');
+  assert.ok(taskTool, `OMP state did not expose the task tool. State: ${JSON.stringify(stateResponse).slice(0, 2000)}`);
+  assert.match(
+    taskTool.description ?? '',
+    /intent-layer-builder/,
+    'Marketplace session did not register intent-layer-builder in task-agent discovery.',
+  );
 
   const contextProject = path.join(root, 'context-project');
   const contextChild = path.join(contextProject, 'packages', 'api');
@@ -246,7 +252,7 @@ try {
       "    description: 'Inspect native OMP boundary behavior without invoking a model',",
       '    handler: async (_args, ctx) => {',
       '      const prompt = JSON.stringify(ctx.getSystemPrompt());',
-      "      ctx.ui.notify(`INTENT_LAYER_OMP_BOUNDARY root=${prompt.includes('ROOT_STICKY_RULE_MARKER_7D3E')} child=${prompt.includes('CHILD_STICKY_RULE_MARKER_2B61')}`, 'info');",
+      "      ctx.ui.notify(`INTENT_LAYER_OMP_BOUNDARY root=${prompt.includes('ROOT_STICKY_RULE_MARKER_7D3E')} context=${prompt.includes('CHILD_CONTEXT_MARKER_A94C')} child=${prompt.includes('CHILD_STICKY_RULE_MARKER_2B61')}`, 'info');",
       '    },',
       '  });',
       '}',
@@ -255,14 +261,14 @@ try {
   );
 
   const missingChildSticky = await runLocalRpcCommand(contextChild, isolatedEnvironment, 'intent-layer-boundary-probe');
-  assert.equal(missingChildSticky, 'INTENT_LAYER_OMP_BOUNDARY root=false child=false');
+  assert.equal(missingChildSticky, 'INTENT_LAYER_OMP_BOUNDARY root=false context=true child=false');
 
   writeFileSync(path.join(contextChild, '.omp', 'RULES.md'), 'CHILD_STICKY_RULE_MARKER_2B61\n');
   const childSticky = await runLocalRpcCommand(contextChild, isolatedEnvironment, 'intent-layer-boundary-probe');
-  assert.equal(childSticky, 'INTENT_LAYER_OMP_BOUNDARY root=false child=true');
+  assert.equal(childSticky, 'INTENT_LAYER_OMP_BOUNDARY root=false context=true child=true');
 
   console.log(
-    `OMP ${versionProbe.stdout.trim()} discovered the skill and all ${commandNames.length} namespaced Intent Layer commands; native nested-boundary behavior matched the documented contract.`,
+    `OMP ${versionProbe.stdout.trim()} discovered the skill, intent-layer-builder agent, and all ${commandNames.length} namespaced Intent Layer commands; native nested-boundary behavior matched the documented contract.`,
   );
 } finally {
   cleanup();

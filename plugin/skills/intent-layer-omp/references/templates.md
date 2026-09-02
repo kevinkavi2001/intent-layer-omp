@@ -74,6 +74,7 @@ The configured unified file or every file in the approved modular set is immutab
 
 ## Workflow routing
 
+- `/intent-layer-omp:intent-layer-setup [canonical-specification-root]` sets up or reconciles Intent Layer surfaces and remains routed for future audits.
 - `/intent-layer-omp:intent-layer-research <question>` describes current brownfield implementation without planning or mutation.
 - `/intent-layer-omp:intent-layer-phase <phase>` creates one phase checklist; no implementation.
 - `/intent-layer-omp:intent-layer-validate-phase-plan <phase>` validates checklist readiness; no implementation authorization.

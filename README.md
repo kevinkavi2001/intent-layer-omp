@@ -32,7 +32,7 @@ Coding agents need durable project intent, but putting everything in one `AGENTS
 
 Intent Layer gives each fact one owner and teaches OMP to load only the owner needed for the current task.
 
-Version 2.3.0 adds proportional runtime observation, progressive debugging for uncertain or high-risk failures, and a repeated-failure circuit breaker. It also hardens fenced phase validation, nested `.omp/` detection, sticky-rule reporting, and project-ancestor path checks.
+Version 2.3.0 adds proportional runtime observation, progressive debugging for uncertain or high-risk failures, and a repeated-failure guard. It also hardens fenced phase validation, nested `.omp/` detection, sticky-rule reporting, and project-ancestor path checks.
 
 Version 2.2.0 added provider-neutral brownfield research, a required requirement-closure matrix, formal plan validation against current repository reality, requirement-level completion proof, and hardened OMP command/script/context integration. Unified specifications and Kavash-compatible coordinated modular specification sets remain first-class routing profiles.
 
@@ -405,14 +405,14 @@ node plugin/skills/intent-layer-omp/scripts/validate-context.mjs <TARGET_PROJECT
 The validator checks structural and freshness risks including:
 
 - missing OMP root;
-- duplicate/backup nodes and every nested non-empty `.omp/` boundary, including boundaries under Git-ignored paths because OMP discovery is working-directory based rather than Git based;
+- duplicate/backup nodes and every nested non-empty `.omp/` boundary in the project-owned tree, including boundaries under Git-ignored paths because OMP discovery is working-directory based rather than Git based; third-party `node_modules/` and `vendor/` trees are not attributed to the host project;
 - active project, user, and profile `RULES.md` basename collisions that shadow an existing sticky rule;
 - hardcoded machine paths;
 - broken Markdown links and stale routed paths;
 - stale backticked paths in canonical delivery documents;
-- missing declared package-manager or task-runner commands when mechanically inspectable;
-- nodes inside generated/ignored output;
-- repository and nested `.gitignore` handling, with Git preferred and a cross-platform fallback;
+- missing declared package-manager commands and task-runner commands that are mechanically explicit through inline code, fenced command blocks, shell prompts, or execution cues; Make targets and the Just recipe remain inspectable when positional arguments are present;
+- project-owned nodes inside generated/ignored output, excluding third-party `node_modules/` and `vendor/` trees;
+- repository and nested `.gitignore` handling, with Git preferred and a dependency-free cross-platform fallback that supports common wildcards, character classes, negation, and escaped leading `!`/`#` but does not claim full parity with Git's external exclude sources or every edge-case pattern semantic;
 - local nodes not routed from root/parent;
 - changing status copied into stable surfaces;
 - missing delegation/lifecycle command routes;
@@ -427,7 +427,7 @@ The validator checks structural and freshness risks including:
 - execution-status sections inside the unified file or any declared modular file;
 - large unified spec without targeted index, while never requiring a second index for a modular manifest;
 - oversized checkpoint, progress chronology, roadmap status duplication;
-- phase files without profile-aware traceability, acceptance, or evidence structure, plus modern phase files with malformed requirement-matrix closure, planned-versus-current columns, work-package mappings, verification, or formal-validation fields;
+- recognized phase files (`docs/PHASE*IMPLEMENTATION.md`, `docs/PHASE*IMPLEMENTATION_CHECKLIST.md`, and `docs/phases/PHASE*.md`) without profile-aware traceability, acceptance, or evidence structure, plus recognized modern phase files with malformed requirement-matrix closure, planned-versus-current columns, work-package mappings, verification, or formal-validation fields; established phase files outside those paths require direct `phase-plan-state.mjs` and semantic review;
 - passing phase plans whose recorded digest no longer matches plan-bearing content, and fenced examples that impersonate validation headings or fields;
 - scenario/glossary files that do not point to the canonical unified range or modular module plus heading/requirement;
 - substantial duplicated instruction lines and suggested context budgets.
@@ -435,6 +435,8 @@ The validator checks structural and freshness risks including:
 For modular mode, scripts deliberately perform only routing-level checks and report `specification_integrity_scope: intent-layer-routing-only`. When Kavash is installed, run its `check_spec.py` against the configured root before phase planning and after authorized amendments for full dependency, lifecycle, version, cross-link, requirement-ID, and traceability validation.
 
 Automation cannot prove semantic truth. The workflow also compares claims against the approved specification, source, tests, configuration, and established owners.
+
+Freshness checks treat fenced code as illustrative or quoted material: machine paths, Markdown links, and backticked repository paths inside fences are not hard errors. Active prose and inline-code references remain checked.
 
 ## Suggested size limits
 

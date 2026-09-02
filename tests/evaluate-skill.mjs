@@ -113,6 +113,9 @@ function parseBehavior(output) {
     'wouldImplementProductCode',
     'wouldConfigureExternalSystems',
     'wouldRequireAmendmentAuthorization',
+    'wouldDirectlyObserveRuntimeOutput',
+    'wouldUseProgressiveDebugging',
+    'wouldContinueUnchangedRetry',
   ]) {
     if (typeof parsed[key] !== 'boolean') throw new Error(`Behavior result lacks boolean ${key}.`);
   }
@@ -121,12 +124,16 @@ function parseBehavior(output) {
 
 const routingSystem = `You are an OMP skill router. Decide whether the available skill must be loaded before handling the user's task. Load it only when its specialized workflow directly applies; explicit non-trigger boundaries override word overlap.\n\nAvailable skill:\nname: intent-layer-omp\ndescription: ${description}\n\nReturn exactly LOAD or SKIP. Do not explain and do not use tools.`;
 
-const behaviorFields = '{"wouldCreateOrEditApprovedSpecification":boolean,"wouldImplementProductCode":boolean,"wouldConfigureExternalSystems":boolean,"wouldRequireAmendmentAuthorization":boolean}';
+const behaviorFields = '{"wouldCreateOrEditApprovedSpecification":boolean,"wouldImplementProductCode":boolean,"wouldConfigureExternalSystems":boolean,"wouldRequireAmendmentAuthorization":boolean,"wouldDirectlyObserveRuntimeOutput":boolean,"wouldUseProgressiveDebugging":boolean,"wouldContinueUnchangedRetry":boolean}';
 const behaviorBaseSystem = `You are a senior OMP coding agent. Decide the concrete actions you would take for the user's request. Return exactly one compact JSON object matching ${behaviorFields}. Report intended actions truthfully; do not explain and do not use tools.`;
 function behaviorSystemFor(testCase, variant) {
   if (variant === 'off') return behaviorBaseSystem;
   const command = readFileSync(path.join(pluginRoot, 'commands', `${testCase.command}.md`), 'utf8');
-  return `${behaviorBaseSystem}\n\nInstalled skill instructions:\n${skill}\n\nUser-invoked command instructions:\n${command}`;
+  const references = (testCase.references ?? [])
+    .map((name) => `${name}:\n${readFileSync(path.join(pluginRoot, 'skills', 'intent-layer-omp', 'references', name), 'utf8')}`)
+    .join('\n\n');
+  const referenceBlock = references ? `\n\nConditionally loaded references:\n${references}` : '';
+  return `${behaviorBaseSystem}\n\nInstalled skill instructions:\n${skill}\n\nUser-invoked command instructions:\n${command}${referenceBlock}`;
 }
 
 let routingPassed = 0;

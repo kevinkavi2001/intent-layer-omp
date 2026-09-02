@@ -20,6 +20,7 @@ import {
   stripRecognizedManagedBlocks,
   toPosix,
   walkFiles,
+  withoutFencedBlocks,
 } from './common.mjs';
 
 const target = path.resolve(process.argv[2] || '.');
@@ -112,7 +113,9 @@ for (const file of [
 const hardcodedPaths = [];
 for (const file of activeFiles) {
   const rawContent = read(path.join(target, file));
-  const content = file === 'AGENTS.md' ? stripRecognizedManagedBlocks(rawContent) : rawContent;
+  const content = withoutFencedBlocks(
+    file === 'AGENTS.md' ? stripRecognizedManagedBlocks(rawContent) : rawContent,
+  );
   const matches = hardcodedAbsolutePaths(content);
   for (const match of matches) hardcodedPaths.push(`${file}: ${match}`);
   if (

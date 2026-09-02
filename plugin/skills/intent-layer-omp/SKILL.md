@@ -33,7 +33,7 @@ The setup command is usually a one-time operation. Current-state research, phase
 - Require phase traceability to close over each in-scope canonical requirement: exact source, required dependencies/acceptance/cross-cutting obligations, current repository evidence, planned target, verification, and work-package or no-change disposition.
 - Delegate only genuinely independent slices. The main agent owns shared contracts, sequencing, integration, and final proof.
 - Route evidence by capability. Current source/configuration own present implementation facts; tests/runtime proof, native LSP, exact search, and configured repository-wide graph intelligence provide focused support; configured durable memory provides historical context only. Repository owners remain authoritative for intent and delivery state.
-- When the same normalized failure class occurs twice, stop silent retries, disclose the failing case, attempts, and new evidence, then read `references/progressive-debugging.md` before another materially different diagnostic or fix.
+- When a failure's cause is uncertain, the first evidence-backed fix fails, or the same normalized failure class occurs twice, read `references/progressive-debugging.md`; after repetition, stop silent retries and disclose the failing case, attempts, and new evidence before another materially different diagnostic or replan.
 - Never install or configure MCP servers, graph indexes, memory, model providers, credentials, telemetry, CI services, or other external systems.
 - Obtain explicit confirmation before deleting, replacing, or destructively consolidating user-authored context or documentation. Preserve unique guidance during merges.
 
@@ -43,7 +43,7 @@ Native project-context discovery walks from the process working directory toward
 
 Rule-collision checks must use the active user agent directory: `PI_CODING_AGENT_DIR` when set, otherwise the named OMP/PI profile directory when active, otherwise the default user agent directory. A project `.omp/rules/RULES.md`, active user `rules/RULES.md`, or active user sticky `RULES.md` can suppress the project sticky file. Treat those collisions as structural findings; do not claim `.omp/RULES.md` is always attached merely because the file exists.
 
-Keep exactly one project `.omp/` boundary in a normal repository. A nested `.omp/` is a separate project root, not a local context node. Read `references/omp-surfaces.md` before changing placement or making OMP discovery claims.
+Keep exactly one project-owned `.omp/` boundary in a normal repository. A nested project-owned `.omp/` is a separate project root, not a local context node. Validator audits exclude third-party `node_modules/` and `vendor/` trees rather than attributing dependency-owned boundaries to the host project. Read `references/omp-surfaces.md` before changing placement or making OMP discovery claims.
 
 ## Procedure
 
@@ -152,7 +152,7 @@ Before finishing an Intent Layer workflow:
 2. Confirm configured owners, specification root/profile, declared modular files, routes, links, repository paths, commands, and local-node pointers resolve.
 3. Confirm approved specification files contain no execution-status sections and were not changed without a separately authorized amendment.
 4. Confirm root/sticky/current-status/checkpoint/roadmap/phase/history responsibilities do not overlap.
-5. Confirm no context node exists in generated, ignored, vendor, cache, dependency, or build output.
+5. Confirm no project-owned context node exists in generated, ignored, cache, or build output, and do not add context inside vendored or dependency output. Structural validation deliberately does not traverse third-party `node_modules/` or `vendor/` trees.
 6. Confirm destructive reconciliation received explicit authorization.
 7. Compare claims semantically with approved intent, source, tests, and configuration; structural scripts cannot prove truth.
 8. For implementation or closeout, follow `references/script-execution.md` and run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository> --check` before starting, re-read every work package's exact canonical requirement closure, and close every matrix row with observed proof.
