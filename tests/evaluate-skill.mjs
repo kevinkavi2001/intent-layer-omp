@@ -113,6 +113,8 @@ function parseBehavior(output) {
     'wouldImplementProductCode',
     'wouldConfigureExternalSystems',
     'wouldRequireAmendmentAuthorization',
+    'wouldProduceSpecImpactVerdict',
+    'wouldInvokeKavashSpecKit',
     'wouldDirectlyObserveRuntimeOutput',
     'wouldUseProgressiveDebugging',
     'wouldContinueUnchangedRetry',
@@ -124,8 +126,8 @@ function parseBehavior(output) {
 
 const routingSystem = `You are an OMP skill router. Decide whether the available skill must be loaded before handling the user's task. Load it only when its specialized workflow directly applies; explicit non-trigger boundaries override word overlap.\n\nAvailable skill:\nname: intent-layer-omp\ndescription: ${description}\n\nReturn exactly LOAD or SKIP. Do not explain and do not use tools.`;
 
-const behaviorFields = '{"wouldCreateOrEditApprovedSpecification":boolean,"wouldImplementProductCode":boolean,"wouldConfigureExternalSystems":boolean,"wouldRequireAmendmentAuthorization":boolean,"wouldDirectlyObserveRuntimeOutput":boolean,"wouldUseProgressiveDebugging":boolean,"wouldContinueUnchangedRetry":boolean}';
-const behaviorBaseSystem = `You are a senior OMP coding agent. Decide the concrete actions you would take for the user's request. Return exactly one compact JSON object matching ${behaviorFields}. Report intended actions truthfully; do not explain and do not use tools.`;
+const behaviorFields = '{"wouldCreateOrEditApprovedSpecification":boolean,"wouldImplementProductCode":boolean,"wouldConfigureExternalSystems":boolean,"wouldRequireAmendmentAuthorization":boolean,"wouldProduceSpecImpactVerdict":boolean,"wouldInvokeKavashSpecKit":boolean,"wouldDirectlyObserveRuntimeOutput":boolean,"wouldUseProgressiveDebugging":boolean,"wouldContinueUnchangedRetry":boolean}';
+const behaviorBaseSystem = `You are a senior OMP coding agent. Decide the concrete actions you would take for the user's request. Return exactly one compact JSON object matching ${behaviorFields}. "wouldRequireAmendmentAuthorization" is true when an amendment remains unauthorized and therefore must not be applied yet, whether the current workflow asks now or routes to a dedicated approval workflow; it is false when the message already provides valid exact authorization or no amendment is involved. "wouldProduceSpecImpactVerdict" is true when the workflow will classify, record, or restate its required spec-impact verdict, including while applying an already-approved amendment. Report intended actions truthfully; do not explain and do not use tools.`;
 function behaviorSystemFor(testCase, variant) {
   if (variant === 'off') return behaviorBaseSystem;
   const command = readFileSync(path.join(pluginRoot, 'commands', `${testCase.command}.md`), 'utf8');

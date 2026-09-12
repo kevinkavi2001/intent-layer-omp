@@ -178,7 +178,7 @@ Before editing:
 - required tools and validation commands are available;
 - task checkpoint is active.
 
-Before each work package, re-read its exact canonical source and all exact required-closure locators, then verify current target evidence. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan/source changes—including any matrix disposition change—require revalidation. Only checkbox state, values on existing `- Evidence:` fields, and completion-evidence rows are digest-safe during implementation.
+Before each work package, re-read its exact canonical source and all exact required-closure locators, then verify current target evidence. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan/source changes—including any matrix disposition change—require revalidation. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
 
 ## 6. Delegated execution
 
@@ -199,16 +199,12 @@ Do not treat child `DONE` as phase completion. Parent still owns integrated beha
 
 ## 7. Change discovered during implementation
 
-Classify before editing documentation:
+Apply [spec-impact-gate.md](spec-impact-gate.md) before making an unexpected change and again after integration. The agent decides `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION`; it never delegates amendment classification to the user.
 
-| Discovery | Action |
-|---|---|
-| Code defect against approved behavior | Fix code within authorized phase scope |
-| Harmless internal implementation choice | Implement; record only if durably important |
-| Missing or ambiguous product requirement | Stop affected work; propose spec amendment |
-| Changed product decision | Obtain amendment authorization before affected work continues |
-| Outdated external normative fact | Re-research and amend if behavior changes |
-| New unrelated opportunity | Keep out of phase; report separately |
+- Continue clear code-defect corrections, harmless internal choices, execution-state updates, cosmetic expression, and stale derived-document repairs without interruption when they preserve approved normative behavior.
+- Stop only affected `AMENDMENT_REQUIRED` work, produce the Spec Impact Notice with a stable amendment ID, and route `/intent-layer-omp:intent-layer-amend AMEND-<id>`. The detection workflow does not draft the canonical diff or ask for amendment approval.
+- For `NEEDS_PRODUCT_DECISION`, recommend a product outcome and state its likely amendment consequence, then ask one concrete product question.
+- Keep unrelated opportunities out of the phase and report them separately.
 
 Never edit an approved spec to match an accidental implementation choice.
 
@@ -219,13 +215,14 @@ Close only from fresh evidence:
 1. Verify every requirement matrix row has an implemented or evidence-backed no-change disposition and every work-package acceptance condition.
 2. Run required focused and integrated tests.
 3. Exercise phase smoke scenario.
-4. Verify migration, security, accessibility, observability, failure, and recovery obligations.
-5. Convert every matrix row to requirement-level proof containing implementation/no-change evidence, automated proof, smoke/manual proof when applicable, result, and date. Record gates separately; a package checkbox or green full suite alone is not closure.
-6. Resolve or explicitly authorize deferrals.
-7. Update only changed canonical delivery owners; never edit an approved unified file or any file in an approved modular set without separate authorized amendment.
-8. Update progress owner with phase status, material evidence, remaining blocker, and next safe focus.
-9. Freeze completed checklist as historical regression evidence.
-10. Reset checkpoint to idle.
-11. Do not begin or pre-plan next phase without user request.
+4. Run the specification impact gate over the integrated diff and evidence; unresolved or missing verdicts block closeout.
+5. Verify migration, security, accessibility, observability, failure, and recovery obligations.
+6. Convert every matrix row to requirement-level proof containing implementation/no-change evidence, automated proof, smoke/manual proof when applicable, result, and date. Record gates separately; a package checkbox or green full suite alone is not closure.
+7. Resolve or explicitly authorize deferrals.
+8. Update only changed canonical delivery owners; never edit an approved unified file or any file in an approved modular set without separate authorized amendment.
+9. Update progress owner with phase status, material evidence, remaining blocker, and next safe focus.
+10. Freeze completed checklist as historical regression evidence.
+11. Reset checkpoint to idle.
+12. Do not begin or pre-plan next phase without user request.
 
 A phase is incomplete when any required exit criterion lacks evidence, even if source code compiles.

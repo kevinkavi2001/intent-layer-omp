@@ -5,7 +5,7 @@ argument-hint: "[canonical-specification-root]"
 
 Setup context: $ARGUMENTS
 
-Use installed `intent-layer-omp` skill plus `references/document-system.md`, `references/specification-routing.md`, `references/spec-integrity.md`, `references/script-execution.md`, and `references/templates.md`. This command creates repository guidance and delivery structure; it never implements product features or creates, selects, migrates, or writes the product specification.
+Use installed `intent-layer-omp` skill plus `references/document-system.md`, `references/specification-routing.md`, `references/spec-impact-gate.md`, `references/spec-integrity.md`, `references/script-execution.md`, and `references/templates.md`. This command creates repository guidance and delivery structure; it never implements product features or creates, selects, migrates, or writes the product specification.
 
 Hard boundary: if no approved specification exists, do not create `docs/SPEC.md` or any replacement specification. Report the missing prerequisite and continue only non-conflicting context setup when safe.
 
@@ -48,8 +48,8 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    - Obtain explicit confirmation before deleting, replacing, or destructively consolidating user-authored context or documentation. Preserve unique guidance during merges.
 
 5. Build or reconcile OMP context.
-   - `.omp/AGENTS.md`: stable purpose, targeted loading order, canonical-owner table, map, invariants, tool boundaries, workflow routes, validation.
-   - `.omp/RULES.md`: short non-negotiables intended to remain sticky, including immutable approved specification files; no workflow mechanics. Verify that no active `RULES.md` basename collision shadows it.
+   - `.omp/AGENTS.md`: stable purpose, targeted loading order, canonical-owner table, map, invariants, tool boundaries, workflow routes, validation, and a compact instruction that the agent—not the user—decides spec impact and routes amendment cases.
+   - `.omp/RULES.md`: short non-negotiables intended to remain sticky, including immutable approved specification files and the compact `NO_AMENDMENT`/`AMENDMENT_REQUIRED`/`NEEDS_PRODUCT_DECISION` gate; no detailed workflow mechanics. Verify that no active `RULES.md` basename collision shadows it.
    - `<area>/AGENTS.md`: local ownership, entry points, contracts, edit order, focused checks.
    - `.omp/rules/*.md`: optional short on-demand routers; never duplicate requirements/status.
    - Never set `alwaysApply: true` on a router; that loads its full body every turn.
@@ -83,6 +83,7 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    - `/intent-layer-omp:intent-layer-phase`
    - `/intent-layer-omp:intent-layer-validate-phase-plan`
    - `/intent-layer-omp:intent-layer-implement`
+   - `/intent-layer-omp:intent-layer-amend`
    - `/intent-layer-omp:intent-layer-closeout`
    - `/intent-layer-omp:intent-layer-update-docs`
    - `/intent-layer-omp:intent-layer-recover`

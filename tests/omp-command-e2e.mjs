@@ -137,6 +137,14 @@ writeFileSync(
 const isolatedEnvironment = {
   ...process.env,
   USERPROFILE: root,
+  HOME: root,
+  PI_CONFIG_DIR: '.omp',
+  OMP_PROFILE: '',
+  PI_PROFILE: '',
+  XDG_DATA_HOME: path.join(root, 'xdg-data'),
+  XDG_STATE_HOME: path.join(root, 'xdg-state'),
+  XDG_CACHE_HOME: path.join(root, 'xdg-cache'),
+  XDG_CONFIG_HOME: path.join(root, 'xdg-config'),
   PI_CODING_AGENT_DIR: agentDirectory,
   OPENAI_API_KEY: 'intent-layer-command-discovery-placeholder',
 };

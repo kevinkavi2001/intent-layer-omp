@@ -9,6 +9,7 @@ import {
   formatTokens,
   isIgnored,
   loadIntentLayerConfig,
+  parseRepositoryArguments,
   readGitignore,
   resolveSpecification,
   ROOT_CONTEXT_CANDIDATES,
@@ -16,13 +17,7 @@ import {
   toPosix,
 } from './common.mjs';
 
-const target = path.resolve(process.argv[2] || '.');
-const maxDepthArgument = process.argv[3] || '3';
-const maxDepth = Number(maxDepthArgument);
-if (!Number.isInteger(maxDepth) || maxDepth < 0) {
-  console.error(`Depth must be a non-negative integer: ${maxDepthArgument}`);
-  process.exit(2);
-}
+const { target, depth: maxDepth } = parseRepositoryArguments(process.argv.slice(2), 'analyze-structure.mjs', { allowDepth: true });
 assertDirectory(target);
 
 const projectRoot = findProjectRoot(target);

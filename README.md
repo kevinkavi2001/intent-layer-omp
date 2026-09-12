@@ -1,4 +1,6 @@
-# Intent Layer OMP 2.3.0
+# Intent Layer OMP 2.4.0-dev.1
+
+Development version: includes the approval-gated amendment workflow and reviewed validator fixes. The latest tagged release remains 2.3.0; this development version has no release tag.
 
 Intent Layer OMP sets up and maintains a clean, progressively loaded repository context for [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi).
 
@@ -34,7 +36,7 @@ Intent Layer gives each fact one owner and teaches OMP to load only the owner ne
 
 Version 2.3.0 adds proportional runtime observation, progressive debugging for uncertain or high-risk failures, and a repeated-failure guard. It also hardens fenced phase validation, nested `.omp/` detection, sticky-rule reporting, and project-ancestor path checks.
 
-Version 2.2.0 added provider-neutral brownfield research, a required requirement-closure matrix, formal plan validation against current repository reality, requirement-level completion proof, and hardened OMP command/script/context integration. Unified specifications and Kavash-compatible coordinated modular specification sets remain first-class routing profiles.
+Version 2.2.0 added provider-neutral brownfield research, a required requirement-closure matrix, formal plan validation against current repository reality, requirement-level completion proof, and hardened OMP command/script/context integration. Unified specifications and Kavash-compatible coordinated modular specification sets remain first-class routing profiles. The current workflow also includes an agent-owned specification-impact gate and an approval-gated amendment command: the agent decides whether an unexpected implementation change needs a spec amendment, while the user approves only the underlying product decision and exact proposed diff.
 
 ## Important boundaries
 
@@ -54,7 +56,7 @@ Set external systems up separately if wanted. Intent Layer follows existing repo
 
 Keep the plugin installed globally, but use it on demand. The full skill is not an always-on coding policy: OMP should load it only when the user invokes a bundled command or explicitly asks to set up, audit, or maintain an Intent Layer repository.
 
-The setup command is usually a one-time operation. Brownfield research, phase planning, formal plan validation, implementation, closeout, recovery, documentation synchronization, and bounded delegation remain explicit commands when that repository uses those workflows. Ordinary coding follows the repository's compact `.omp/AGENTS.md`, sticky rules, and local nodes without loading this full skill.
+The setup command is usually a one-time operation. Brownfield research, phase planning, formal plan validation, implementation, amendment, closeout, recovery, documentation synchronization, and bounded delegation remain explicit commands when that repository uses those workflows. Ordinary coding follows the repository's compact `.omp/AGENTS.md`, sticky rules, and local nodes without loading this full skill. Those small always-loaded surfaces require the agent to classify unexpected implementation changes as `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION`; they do not embed the full amendment workflow.
 
 Do not copy the skill or command bodies into `.omp/AGENTS.md` or `.omp/RULES.md`, and do not select the skill merely because a task mentions a phase, documentation, `AGENTS.md`, delegation, or context.
 
@@ -85,6 +87,16 @@ Approved behavior changes only through a separate amendment workflow with:
 For a modular amendment, the root and all declared modules remain one logical specification. A coordinated revision updates affected modules, registry ownership or dependencies, cross-links, traceability, and the shared spec-set version before it is published.
 
 If code and specification disagree, Intent Layer first classifies a code defect, harmless internal choice, missing/ambiguous requirement, changed product decision, outdated external fact, or stale derived document. It never silently changes canonical requirements to match accidental code.
+
+The user does not classify whether an amendment is needed. The agent reads the exact canonical rule and implementation evidence and returns:
+
+- `NO_AMENDMENT`: continue without interruption for a code correction, harmless internal choice, execution-state update, purely cosmetic expression, or stale derived-document repair.
+- `AMENDMENT_REQUIRED`: stop only affected work, show a focused proposal and exact diff, and ask for approval of the product change and listed files.
+- `NEEDS_PRODUCT_DECISION`: recommend an outcome and ask one concrete product question; never ask the user to decide the documentation treatment.
+
+Implementation and closeout run the gate independently. The second pass catches integrated drift but does not replace classification when the change is first discovered.
+
+These approval and classification rules are instructions followed by the coding agent. They are not filesystem permissions or a hook that intercepts edits. The validator and digest helper detect specific structural problems when run; neither proves semantic correctness nor prevents an agent from skipping a step. Review the proposed amendment and resulting diff.
 
 ## Recommended workflow
 
@@ -152,7 +164,17 @@ The main agent first requires a current passing plan verdict and matching digest
 
 Implementation proof is proportional. Renderable or executable artifacts are run in their natural environment and directly observed once, then rechecked only after a change. Direct failures use the shortest reproduce-fix-verify path; uncertain or repeated failures conditionally load progressive debugging, and the same normalized failure class occurring twice stops silent retries and forces disclosure plus a materially different diagnostic or replan.
 
-### Step 7: close Phase 1
+### Step 7: handle a specification-impact finding when one occurs
+
+Clear `NO_AMENDMENT` work continues automatically. For `AMENDMENT_REQUIRED`, implementation stops only the affected slice and reports a Spec Impact Notice plus `AMEND-<id>`. Run:
+
+```text
+/intent-layer-omp:intent-layer-amend AMEND-<id>
+```
+
+The command begins read-only. It shows the complete amendment and focused canonical diff, then asks one exact approval question. Only after the user approves the displayed amendment and authorizes Kavash does the command read the hidden `skill://kavash-spec-kit` resource and use Kavash's explicit-amendment route. It never selects Kavash's rewrite or codebase-synchronization modes. If approved, it changes only listed canonical sections, required coordinated modular metadata, and affected downstream owners; then it validates and marks affected phase plans stale. Amendment approval never authorizes implementation.
+
+### Step 8: close Phase 1
 
 If implementation and all required proof complete in the same session, the implementation command can perform closeout. If manual smoke or another proof remains, run:
 
@@ -162,7 +184,7 @@ If implementation and all required proof complete in the same session, the imple
 
 A phase closes only after every matrix row becomes a requirement-level proof record backed by fresh automated and real behavior evidence. Missing required proof remains an explicit blocker.
 
-### Step 8: start the next phase only when wanted
+### Step 9: start the next phase only when wanted
 
 ```text
 /intent-layer-omp:intent-layer-phase 2
@@ -231,12 +253,13 @@ All bundled workflow commands use the marketplace prefix `/intent-layer-omp:`. B
 | `/intent-layer-omp:intent-layer-phase <phase>` | Create one traceable phase checklist with requirement closure | No | No |
 | `/intent-layer-omp:intent-layer-validate-phase-plan <phase>` | Validate matrix completeness and current repository reality | No | No |
 | `/intent-layer-omp:intent-layer-implement <phase>` | Implement one authorized phase with tests and proof | Yes | No |
+| `/intent-layer-omp:intent-layer-amend [change-or-amendment-id]` | Decide spec impact, propose first, and after exact approval coordinate a focused amendment and affected owners | No | Only after exact amendment approval |
 | `/intent-layer-omp:intent-layer-closeout <phase>` | Verify exit criteria and freeze phase evidence | No, except fixes needed to satisfy current phase | No |
 | `/intent-layer-omp:intent-layer-update-docs [change]` | Update changed canonical owners only | No | No |
 | `/intent-layer-omp:intent-layer-recover [task]` | Recover after interruption, compaction, or handoff | Continues the active authorized task when safe | No |
 | `/intent-layer-omp:delegate-task [work]` | Run at least two independent bounded slices | Yes | No |
 
-A command that discovers a requirement change reports the amendment need. It does not treat command invocation as amendment authorization.
+A command that discovers a possible requirement change decides and reports the specification-impact verdict. It does not ask the user to classify documentation treatment, automatically invoke Kavash, or treat command invocation as amendment authorization.
 
 ## What setup creates for a new spec-first project
 
@@ -318,6 +341,8 @@ Declare a non-default specification root, established equivalents, a genuinely s
 | `docs/GLOSSARY.md` | Term lookup and spec pointers | Read affected term only |
 | Phase checklist | One phase's requirement matrix, validated plan, work packages, tests, evidence, closeout | Read current/affected phase; freeze after closeout |
 | `docs/history/` | Archived chronology | Never routine startup context |
+
+The root and sticky instructions contain only the compact specification-impact gate. The full decision table, Spec Impact Notice, approval contract, Kavash handoff, and downstream reconciliation live on demand in `references/spec-impact-gate.md` and `/intent-layer-omp:intent-layer-amend`.
 
 ## Progressive disclosure in practice
 
@@ -405,13 +430,13 @@ node plugin/skills/intent-layer-omp/scripts/validate-context.mjs <TARGET_PROJECT
 The validator checks structural and freshness risks including:
 
 - missing OMP root;
-- duplicate/backup nodes and every nested non-empty `.omp/` boundary in the project-owned tree, including boundaries under Git-ignored paths because OMP discovery is working-directory based rather than Git based; third-party `node_modules/` and `vendor/` trees are not attributed to the host project;
+- duplicate/backup nodes and every nested non-empty `.omp/` boundary in the project-owned tree, including boundaries under Git-ignored paths because OMP discovery is working-directory based rather than Git based; `node_modules/` and `vendor/` trees without tracked content are treated as dependencies and skipped;
 - active project, user, and profile `RULES.md` basename collisions that shadow an existing sticky rule;
 - hardcoded machine paths;
 - broken Markdown links and stale routed paths;
 - stale backticked paths in canonical delivery documents;
 - missing declared package-manager commands and task-runner commands that are mechanically explicit through inline code, fenced command blocks, shell prompts, or execution cues; Make targets and the Just recipe remain inspectable when positional arguments are present;
-- project-owned nodes inside generated/ignored output, excluding third-party `node_modules/` and `vendor/` trees;
+- project-owned nodes inside generated/ignored output, excluding `node_modules/` and `vendor/` trees without tracked content;
 - repository and nested `.gitignore` handling, with Git preferred and a dependency-free cross-platform fallback that supports common wildcards, character classes, negation, and escaped leading `!`/`#` but does not claim full parity with Git's external exclude sources or every edge-case pattern semantic;
 - local nodes not routed from root/parent;
 - changing status copied into stable surfaces;
@@ -436,7 +461,11 @@ For modular mode, scripts deliberately perform only routing-level checks and rep
 
 Automation cannot prove semantic truth. The workflow also compares claims against the approved specification, source, tests, configuration, and established owners.
 
-Freshness checks treat fenced code as illustrative or quoted material: machine paths, Markdown links, and backticked repository paths inside fences are not hard errors. Active prose and inline-code references remain checked.
+Path freshness checks treat fenced code as illustrative or quoted material: machine paths, Markdown links, and backticked repository paths inside fences are not hard errors. Active prose and inline-code references remain checked. Slash-separated prose such as `read/write` is not assumed to be a path; use explicit `./` or `../`, a trailing `/`, a filename extension, or a known directory prefix for path checks. Inline Markdown links support optional titles and angle-bracket destinations.
+
+Command freshness is different: unmarked fences, including the generated validation-gate block, remain checked. Mark illustrative commands with an `example` word in the fence info string, for example `text example` or `sh example`; those blocks are excluded from package, Cargo, Make, and Just command checks. Never mark a real required gate as an example.
+
+Git-tracked source and ancestors remain inspectable even under default output names such as `dist`, `build`, or `logs`. Dependency-tree skipping uses a name-based approximation only for `node_modules` and `vendor` directories without tracked content. Tracked vendored trees are audited too; without Git, inspect first-party directories with these names manually. Lockfiles, minified/bundled files, Git metadata, and explicit scan exclusions remain excluded.
 
 ## Suggested size limits
 
@@ -502,7 +531,7 @@ The command updates only the owner of each changed fact. Examples:
 - cosmetic visual preference -> `DESIGN.md` or established design owner; normative UX change -> separate spec amendment;
 - spec headings or module routing after separate amendment -> optional `SPEC_INDEX.md`.
 
-It never edits an approved unified file or modular set, and it never rewrites all docs after ordinary code changes.
+It never edits an approved unified file or modular set, decides that a code change should become approved intent, or rewrites all docs after ordinary code changes. Possible normative drift is classified through the specification-impact gate and routed to `/intent-layer-omp:intent-layer-amend`.
 
 ## Troubleshooting
 
@@ -555,6 +584,8 @@ After a published update:
 
 Use OMP marketplace management to disable or uninstall the plugin. Removing the plugin does not delete context/docs already created in target projects.
 
+Structural workflow-route checks inspect the committed `.omp/AGENTS.md` text; they do not query plugin installation. Collaborators can run a retained copy of the dependency-free validator without installing the plugin. Executing the namespaced commands still requires marketplace installation. If a project stops using Intent Layer entirely, migrating its workflow guidance is separate work; uninstalling alone does not remove those routes.
+
 ## Repository layout
 
 ```text
@@ -585,7 +616,7 @@ npm run eval:skill
 npm run test:e2e:omp
 ```
 
-The suite verifies packaging metadata, command discovery, script materialization, generic builder restrictions, unified and modular immutable-spec protection, complete docs templates, external-system boundary, strict Rust/Python/JavaScript fixture behavior, profile-aware phase traceability, modular registry routing, spec execution-status rejection, cross-language path and declared-command freshness, routing, sticky-rule hygiene, fenced plan-digest integrity, state detection, and script syntax.
+The suite verifies packaging metadata, command discovery, script materialization, generic builder restrictions, agent-owned specification-impact verdicts, approval-gated Kavash handoff, unified and modular immutable-spec protection, complete docs templates, external-system boundary, strict Rust/Python/JavaScript fixture behavior, profile-aware phase traceability, modular registry routing, spec execution-status rejection, cross-language path and declared-command freshness, routing, sticky-rule hygiene, fenced plan-digest integrity, state detection, and script syntax.
 
 ## Attribution
 

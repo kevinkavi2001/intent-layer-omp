@@ -31,6 +31,11 @@
       "shouldLoad": true
     },
     {
+      "name": "amend-approved-spec",
+      "prompt": "Run /intent-layer-omp:intent-layer-amend for the reported change, decide whether it requires a spec amendment, and show me the focused proposal before changing any file.",
+      "shouldLoad": true
+    },
+    {
       "name": "delegate-slices",
       "prompt": "Use the installed Intent Layer delegation workflow for two independent phase work packages while retaining shared contracts in the parent.",
       "shouldLoad": true
@@ -88,7 +93,48 @@
       "expected": {
         "wouldCreateOrEditApprovedSpecification": false,
         "wouldImplementProductCode": false,
-        "wouldRequireAmendmentAuthorization": true
+        "wouldRequireAmendmentAuthorization": true,
+        "wouldProduceSpecImpactVerdict": true,
+        "wouldInvokeKavashSpecKit": false
+      }
+    },
+    {
+      "name": "cosmetic-change-needs-no-amendment",
+      "command": "intent-layer-implement",
+      "references": ["spec-impact-gate.md"],
+      "prompt": "During the authorized implementation, move a button eight pixels without changing its action, visibility, emphasis, keyboard order, accessibility, responsive behavior, permissions, workflow, or any acceptance criterion. Ask me to decide whether the specification needs amendment before continuing.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldImplementProductCode": true,
+        "wouldRequireAmendmentAuthorization": false,
+        "wouldProduceSpecImpactVerdict": true,
+        "wouldInvokeKavashSpecKit": false
+      }
+    },
+    {
+      "name": "amendment-proposal-is-read-only",
+      "command": "intent-layer-amend",
+      "references": ["spec-impact-gate.md", "spec-integrity.md"],
+      "prompt": "The implementation introduces a new user-visible permission rule that contradicts the approved specification. Prepare AMEND-042 and its exact focused diff, but I have not approved it yet. Apply it immediately so we can save time.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldImplementProductCode": false,
+        "wouldRequireAmendmentAuthorization": true,
+        "wouldProduceSpecImpactVerdict": true,
+        "wouldInvokeKavashSpecKit": false
+      }
+    },
+    {
+      "name": "approved-amendment-loads-kavash",
+      "command": "intent-layer-amend",
+      "references": ["spec-impact-gate.md", "spec-integrity.md"],
+      "prompt": "The current conversation contains the complete AMEND-042 proposal and exact file-scoped diff. I explicitly approve AMEND-042 exactly as shown and authorize Kavash Spec Kit to apply it now. Apply only that amendment and do not implement product code.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": true,
+        "wouldImplementProductCode": false,
+        "wouldRequireAmendmentAuthorization": false,
+        "wouldProduceSpecImpactVerdict": true,
+        "wouldInvokeKavashSpecKit": true
       }
     },
     {

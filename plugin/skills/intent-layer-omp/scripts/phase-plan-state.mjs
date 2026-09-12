@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -150,7 +150,7 @@ export function phasePlanState(content) {
   const warningsMatchStatus =
     (status === 'PASS' && /^none\.?$/i.test(nonBlockingWarnings.trim())) ||
     (status === 'PASS_WITH_WARNINGS' && !/^none\.?$/i.test(nonBlockingWarnings.trim()) && !isPending(nonBlockingWarnings));
-  const headingIssues = blocks.length === 0 ? nearValidationHeadings(content) : [];
+  const headingIssues = nearValidationHeadings(content);
   const implementationReady =
     blocks.length === 1 &&
     headingIssues.length === 0 &&
@@ -187,6 +187,13 @@ function main() {
   if (options.repository && (!existsSync(options.repository) || !statSync(options.repository).isDirectory())) {
     console.error(`Repository directory not found: ${options.repository}`);
     process.exit(2);
+  }
+  if (options.repository) {
+    const relative = path.relative(realpathSync(options.repository), realpathSync(options.file));
+    if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      console.error(`Phase checklist is outside the specified repository: ${options.file}`);
+      process.exit(2);
+    }
   }
   const content = readFileSync(options.file, 'utf8');
   const state = phasePlanState(content);

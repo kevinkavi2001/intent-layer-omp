@@ -12,6 +12,7 @@ import {
   nestedOmpBoundaries,
   ompRuleShadowing,
   OPTIONAL_DOCUMENT_OWNERS,
+  parseRepositoryArguments,
   requiredDocumentOwners,
   resolveSpecification,
   resolvedDocumentOwner,
@@ -23,7 +24,7 @@ import {
   withoutFencedBlocks,
 } from './common.mjs';
 
-const target = path.resolve(process.argv[2] || '.');
+const { target } = parseRepositoryArguments(process.argv.slice(2), 'detect-state.mjs');
 assertDirectory(target);
 const projectRoot = findProjectRoot(target);
 
@@ -50,7 +51,7 @@ const specification = resolveSpecification(target, intentConfig);
 const rootFiles = ROOT_CONTEXT_CANDIDATES.filter(nonEmpty);
 const childAgents = allFiles
   .map(relative)
-  .filter((file) => file.endsWith('/AGENTS.md') && !file.startsWith('.omp/') && file !== 'AGENTS.md');
+  .filter((file) => file.endsWith('/AGENTS.md') && !file.startsWith('.omp/') && file !== '.codex/AGENTS.md');
 const activeFiles = allFiles
   .map(relative)
   .filter(

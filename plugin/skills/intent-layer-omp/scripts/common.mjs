@@ -12,6 +12,7 @@ export const INTENT_LAYER_WORKFLOW_COMMAND_NAMES = Object.freeze([
   'intent-layer-phase',
   'intent-layer-validate-phase-plan',
   'intent-layer-implement',
+  'intent-layer-amend',
   'intent-layer-closeout',
   'intent-layer-update-docs',
   'intent-layer-recover',
@@ -26,7 +27,6 @@ export const ROOT_CONTEXT_CANDIDATES = Object.freeze([
   'AGENTS.md',
   'CLAUDE.md',
   '.claude/CLAUDE.md',
-  '.codex/AGENTS.md',
   '.gemini/GEMINI.md',
   '.github/copilot-instructions.md',
 ]);
@@ -341,20 +341,46 @@ export function readGitignore(projectRoot, scopeRoot = projectRoot) {
   if (git.status === 0) {
     for (const item of git.stdout.split('\0').filter(Boolean)) ignoredPaths.add(toPosix(item).replace(/^\.\//, ''));
   }
-  return { rules, ignoredPaths, usedGit: git.status === 0 };
+  const trackedPaths = new Set();
+  const trackedDirectories = new Set();
+  if (git.status === 0) {
+    const tracked = spawnSync('git', ['-C', resolvedProjectRoot, 'ls-files', '--cached', '-z'],
+      { encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
+    if (tracked.status === 0) {
+      for (const item of tracked.stdout.split('\0').filter(Boolean)) {
+        const normalized = toPosix(item);
+        trackedPaths.add(normalized);
+        const segments = normalized.split('/');
+        for (let end = 1; end < segments.length; end += 1) trackedDirectories.add(segments.slice(0, end).join('/'));
+      }
+    }
+  }
+  return { rules, ignoredPaths, trackedPaths, trackedDirectories, usedGit: git.status === 0 };
+}
+
+export function isTrackedPath(relativePath, ignoreContext) {
+  const normalized = toPosix(relativePath).replace(/^\.\//, '').replace(/\/$/, '');
+  return Boolean(ignoreContext?.trackedPaths?.has(normalized) || ignoreContext?.trackedDirectories?.has(normalized));
+}
+
+export function isDependencyOwnedPath(relativePath, ignoreContext) {
+  const segments = toPosix(relativePath).split('/');
+  return segments.some((segment, index) => DEPENDENCY_OWNED_DIRS.has(segment) &&
+    !isTrackedPath(segments.slice(0, index + 1).join('/'), ignoreContext));
 }
 
 export function isIgnored(relativePath, options = {}) {
   const normalized = toPosix(relativePath).replace(/^\.\//, '');
   const segments = normalized.split('/');
-  const ignoredDirs = new Set([...DEFAULT_IGNORED_DIRS, ...(options.extraIgnoredDirs || [])]);
-  if (segments.some((segment) => ignoredDirs.has(segment))) return true;
+  const ignoreContext = options.gitignoreRules || { rules: [], ignoredPaths: new Set(), usedGit: false };
+  const extraIgnoredDirs = new Set(options.extraIgnoredDirs || []);
+  if (segments.some((segment) => segment === '.git' || extraIgnoredDirs.has(segment))) return true;
+  if (!isTrackedPath(normalized, ignoreContext) && segments.some((segment) => DEFAULT_IGNORED_DIRS.has(segment))) return true;
   const name = segments.at(-1) || '';
   if (DEFAULT_IGNORED_FILES.has(name)) return true;
   if (/\.(?:min|bundle)(?:\.[a-z0-9]+)?$/i.test(name)) return true;
 
   let ignored = false;
-  const ignoreContext = options.gitignoreRules || { rules: [], ignoredPaths: new Set(), usedGit: false };
   const ignoredPaths = ignoreContext.ignoredPaths || new Set();
   if (ignoredPaths.has(normalized) || ignoredPaths.has(`${normalized}/`)) return true;
   let parentEnd = normalized.lastIndexOf('/');
@@ -417,8 +443,10 @@ export function duplicateContextBackups(relativePaths) {
   return relativePaths.filter((file) => DUPLICATE_CONTEXT_BACKUP_PATTERN.test(file));
 }
 
-export function nestedOmpBoundaries(target) {
+export function nestedOmpBoundaries(target, options = {}) {
   const root = path.resolve(target);
+  const projectRoot = options.projectRoot || findProjectRoot(root);
+  const ignoreContext = options.gitignoreRules || readGitignore(projectRoot, root);
   const boundaries = [];
   function walk(directory) {
     let entries = [];
@@ -429,8 +457,8 @@ export function nestedOmpBoundaries(target) {
     }
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
-      if (entry.name === '.git' || DEPENDENCY_OWNED_DIRS.has(entry.name)) continue;
       const full = path.join(directory, entry.name);
+      if (entry.name === '.git' || isDependencyOwnedPath(path.relative(projectRoot, full), ignoreContext)) continue;
       if (entry.name === '.omp') {
         if (full !== path.join(root, '.omp')) {
           let children = [];
@@ -459,15 +487,45 @@ function expandHomePath(value, home) {
 }
 
 export function activeOmpAgentDirectory(environment = process.env, home = homedir()) {
-  const configured = environment.PI_CODING_AGENT_DIR?.trim();
-  if (configured) {
+  const configRoot = path.join(home, environment.PI_CONFIG_DIR || '.omp');
+  const profile = (environment.OMP_PROFILE !== undefined ? environment.OMP_PROFILE : environment.PI_PROFILE)?.trim();
+  if (profile && profile !== 'default') {
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(profile) || profile.endsWith('.') ||
+        /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\..*)?$/i.test(profile)) {
+      throw new Error(`Invalid OMP profile: ${profile}`);
+    }
+    return { directory: path.join(configRoot, 'profiles', profile, 'agent'), source: 'profile' };
+  }
+  const configured = environment.PI_CODING_AGENT_DIR;
+  const legacyProfile = environment.PI_PROFILE?.trim();
+  const inheritedProfileDirectory = legacyProfile && legacyProfile !== 'default' &&
+    configured === path.join(configRoot, 'profiles', legacyProfile, 'agent');
+  if (configured && !inheritedProfileDirectory) {
     return { directory: path.resolve(expandHomePath(configured, home)), source: 'PI_CODING_AGENT_DIR' };
   }
-  const profile = environment.OMP_PROFILE?.trim() || environment.PI_PROFILE?.trim();
-  if (profile && profile !== 'default') {
-    return { directory: path.join(home, '.omp', 'profiles', profile, 'agent'), source: 'profile' };
+  return { directory: path.join(configRoot, 'agent'), source: 'default' };
+}
+
+export function parseRepositoryArguments(argv, scriptName, { allowDepth = false } = {}) {
+  const usage = `Usage: node ${scriptName} [repository-path]${allowDepth ? ' [depth]' : ''}`;
+  const positional = [];
+  for (const argument of argv) {
+    if (argument === '-h' || argument === '--help') {
+      console.log(usage);
+      process.exit(0);
+    }
+    if (argument.startsWith('-') || positional.length >= (allowDepth ? 2 : 1)) {
+      console.error(`Unexpected argument: ${argument}\n${usage}`);
+      process.exit(2);
+    }
+    positional.push(argument);
   }
-  return { directory: path.join(home, '.omp', 'agent'), source: 'default' };
+  const depth = Number(positional[1] ?? 3);
+  if (allowDepth && (!Number.isInteger(depth) || depth < 0)) {
+    console.error(`Depth must be a non-negative integer: ${positional[1]}`);
+    process.exit(2);
+  }
+  return { target: path.resolve(positional[0] || '.'), depth };
 }
 
 function nonEmptyFile(file) {

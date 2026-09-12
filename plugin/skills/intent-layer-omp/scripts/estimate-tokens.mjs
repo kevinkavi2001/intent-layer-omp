@@ -6,11 +6,12 @@ import {
   fileSize,
   findProjectRoot,
   formatTokens,
+  parseRepositoryArguments,
   SOURCE_EXTENSIONS,
   walkFiles,
 } from './common.mjs';
 
-const target = path.resolve(process.argv[2] || '.');
+const { target } = parseRepositoryArguments(process.argv.slice(2), 'estimate-tokens.mjs');
 assertDirectory(target);
 const projectRoot = findProjectRoot(target);
 const files = walkFiles(target, { projectRoot, extraIgnoredDirs: new Set(['.omp']) }).filter((file) =>

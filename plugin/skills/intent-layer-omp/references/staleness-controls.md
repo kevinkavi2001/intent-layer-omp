@@ -53,7 +53,7 @@ A phase file may own:
 
 The progress owner points to the current phase and summarizes state. It must not duplicate the requirement matrix, formal validation block, work-package checklists, or evidence rows.
 
-Before implementation, follow [script-execution.md](script-execution.md), run `phase-plan-state.mjs <absolute-phase-file> --repository <absolute-repository> --check`, and semantically verify that the specification and repository evidence bases are still current. Revalidate after material canonical scope/version, source structure, contract, path, symbol, dependency, ownership, command, matrix disposition, or other normalized plan-content change. A repository commit change alone is not sufficient reason when named evidence remains current. Only checkbox state, values on existing `- Evidence:` fields, and completion-evidence rows are digest-safe implementation updates.
+Before implementation, follow [script-execution.md](script-execution.md), run `phase-plan-state.mjs <absolute-phase-file> --repository <absolute-repository> --check`, and semantically verify that the specification and repository evidence bases are still current. Revalidate after material canonical scope/version, source structure, contract, path, symbol, dependency, ownership, command, matrix disposition, or other normalized plan-content change. A repository commit change alone is not sufficient reason when named evidence remains current. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
 
 ## Delegation freshness
 

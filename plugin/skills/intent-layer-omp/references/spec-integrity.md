@@ -1,6 +1,6 @@
 # Approved Specification Integrity
 
-This reference mirrors the state-versus-motion and amendment conditions used by Kavash Spec Kit. Apply it whenever Intent Layer reads, indexes, plans from, audits, or proposes a change to a canonical specification.
+This reference mirrors the state-versus-motion and amendment conditions used by Kavash Spec Kit. Apply it whenever Intent Layer reads, indexes, plans from, audits, or proposes a change to a canonical specification. Use `references/spec-impact-gate.md` for the operational evidence review, agent-owned verdict, user-facing Spec Impact Notice, and approval-gated Kavash handoff.
 
 ## Lifecycle states
 

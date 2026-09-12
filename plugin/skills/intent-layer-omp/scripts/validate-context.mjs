@@ -7,7 +7,6 @@ import {
   containsChangingStatus,
   DEFAULT_DOCUMENT_OWNERS,
   DEFAULT_IGNORED_DIRS,
-  DEPENDENCY_OWNED_DIRS,
   duplicateContextBackups,
   fencedLineMask,
   fileSize,
@@ -18,6 +17,7 @@ import {
   managedBlockMarkerState,
   INTENT_LAYER_CONFIG,
   isIgnored,
+  isDependencyOwnedPath,
   loadIntentLayerConfig,
   nestedOmpBoundaries,
   normalizedMarkdownH2Title,
@@ -86,7 +86,7 @@ function readSurface(relativePath) {
 function hasExactSpecificationLocator(content) {
   return (
     /\bheadings?\b[^`\n]{0,24}`[^`\n]+`/i.test(content) ||
-    /\brequirement(?:\s+IDs?)?\b[^\n]{0,40}\b[A-Z][A-Z0-9]{1,15}-\d+\b/.test(content)
+    /\brequirement(?:\s+IDs?)?\b[^\n]{0,40}\b[A-Z][A-Z0-9_]{1,15}-\d+\b/.test(content)
   );
 }
 
@@ -118,7 +118,7 @@ function matrixRows(section) {
 
 const allFiles = walkFiles(target, { projectRoot });
 const allRelative = allFiles.map(relative);
-const localAgents = allRelative.filter((file) => file.endsWith('/AGENTS.md') && !file.startsWith('.omp/'));
+const localAgents = allRelative.filter((file) => file.endsWith('/AGENTS.md') && !file.startsWith('.omp/') && file !== '.codex/AGENTS.md');
 const phaseFiles = allRelative.filter((file) =>
   /^docs\/(?:PHASE[^/]*IMPLEMENTATION(?:_CHECKLIST)?|phases\/PHASE[^/]*)\.md$/i.test(file),
 );
@@ -135,7 +135,8 @@ const routingSurfaces = allRelative.filter(
     file === 'AGENTS.md' ||
     localAgents.includes(file) ||
     file.startsWith('.omp/rules/') ||
-    file.startsWith('.omp/commands/'),
+    file.startsWith('.omp/commands/') ||
+    file.startsWith('.omp/agents/'),
 );
 const active = [...new Set([...routingSurfaces, ...deliveryFiles])];
 
@@ -225,8 +226,32 @@ if (!markerState.valid) {
 const duplicateBackups = duplicateContextBackups(allRelative);
 for (const file of duplicateBackups) errors.push(`Duplicate or backup context node: ${file}`);
 
-const nestedOmp = nestedOmpBoundaries(target);
+const nestedOmp = nestedOmpBoundaries(target, { projectRoot, gitignoreRules });
 for (const directory of nestedOmp) errors.push(`Nested non-empty OMP project boundary: ${directory}/`);
+
+function markdownLinkDestinations(content) {
+  const destinations = [];
+  for (const match of content.matchAll(/\]\([ \t]*/g)) {
+    const start = match.index + match[0].length;
+    let end = start;
+    if (content[start] === '<') {
+      end = content.indexOf('>', start + 1);
+      if (end === -1) continue;
+      destinations.push(content.slice(start + 1, end));
+      continue;
+    }
+    let depth = 0;
+    for (; end < content.length; end += 1) {
+      const char = content[end];
+      if (char === '\\' && end + 1 < content.length) { end += 1; continue; }
+      if (char === '(') depth += 1;
+      else if (char === ')') { if (depth === 0) break; depth -= 1; }
+      else if (/\s/.test(char) && depth === 0) break;
+    }
+    if (depth === 0 && end > start) destinations.push(content.slice(start, end).replace(/\\([\\()])/g, '$1'));
+  }
+  return destinations;
+}
 
 for (const file of active) {
   const content = readSurface(file);
@@ -234,12 +259,14 @@ for (const file of active) {
   for (const match of hardcodedAbsolutePaths(inspectableContent))
     errors.push(`Hardcoded absolute path in ${file}: ${match}`);
 
-  const markdownLinks = [...inspectableContent.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)].map((match) => match[1].trim());
+  const markdownLinks = markdownLinkDestinations(inspectableContent);
   for (const link of markdownLinks) {
     if (!link || link.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
     const withoutAnchor = link.split('#')[0];
     if (!withoutAnchor || /[{}<>]/.test(withoutAnchor)) continue;
-    const resolved = path.resolve(path.dirname(path.join(target, file)), withoutAnchor);
+    let decoded = withoutAnchor;
+    try { decoded = decodeURIComponent(withoutAnchor); } catch { /* Keep literal malformed escapes inspectable. */ }
+    const resolved = path.resolve(path.dirname(path.join(target, file)), decoded);
     if (!existsSync(resolved)) errors.push(`Broken relative Markdown link in ${file}: ${link}`);
   }
 
@@ -249,15 +276,17 @@ for (const file of active) {
     if (!withoutAnchor || /\s|[*?{}<>$|]/.test(withoutAnchor)) continue;
     if (/^[a-z][a-z0-9+.-]*:/i.test(withoutAnchor)) continue;
     if (/^\/[a-z][a-z0-9:_-]*$/i.test(withoutAnchor)) continue;
+    const contextDirectory = path.dirname(path.join(target, file));
+    const firstSegment = withoutAnchor.replace(/^\.\//, '').split('/')[0];
+    const knownDirectory = [target, contextDirectory].some((base) => existsSync(path.join(base, firstSegment)));
     const looksLikePath =
       withoutAnchor.startsWith('./') ||
       withoutAnchor.startsWith('../') ||
-      withoutAnchor.includes('/') ||
+      withoutAnchor.endsWith('/') ||
+      (withoutAnchor.includes('/') && (knownDirectory || /\.[a-z][a-z0-9_-]*$/i.test(withoutAnchor))) ||
       looksLikeRootProjectFile(withoutAnchor);
     if (!looksLikePath) continue;
-    const firstSegment = withoutAnchor.replace(/^\.\//, '').split('/')[0];
     if (generatedRoots.has(firstSegment)) continue;
-    const contextDirectory = path.dirname(path.join(target, file));
     const candidates =
       withoutAnchor.startsWith('./') || withoutAnchor.startsWith('../')
         ? [path.resolve(contextDirectory, withoutAnchor)]
@@ -289,17 +318,35 @@ for (const file of active) {
   }
 }
 
+function commandContent(content) {
+  let fence;
+  let example = false;
+  return String(content).split(/\r?\n/).map((line) => {
+    if (!fence) {
+      const opening = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (!opening) return line;
+      fence = opening[1];
+      example = /(?:^|\s)example(?:\s|$)/i.test(opening[2]);
+      return example ? '' : line;
+    }
+    const closing = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}[ \\t]*$`).test(line);
+    const result = example ? '' : line;
+    if (closing) { fence = undefined; example = false; }
+    return result;
+  }).join('\n');
+}
+
 function commandReferences(pattern) {
   const references = [];
   for (const file of active) {
-    const content = readSurface(file);
+    const content = commandContent(readSurface(file));
     for (const match of content.matchAll(pattern)) references.push({ file, name: match[1] });
   }
   return references;
 }
 
 function mechanicallyExplicitCommandTexts(content) {
-  const lines = String(content ?? '').replace(/\r\n/g, '\n').split('\n');
+  const lines = commandContent(content ?? '').split('\n');
   const fenced = fencedLineMask(lines);
   const candidates = new Set();
   const add = (value) => {
@@ -418,14 +465,24 @@ if (justReferences.length > 0 && !justFile) {
   }
 }
 
-const cargoReferenced = active.some((file) => /\bcargo\s+(?:build|check|clippy|doc|fmt|run|test)\b/.test(read(path.join(target, file))));
+const cargoReferenced = active.some((file) => /\bcargo\s+(?:build|check|clippy|doc|fmt|run|test)\b/.test(commandContent(readSurface(file))));
 if (cargoReferenced && !existsSync(path.join(target, 'Cargo.toml'))) {
   errors.push('Cargo command is referenced, but no root `Cargo.toml` exists.');
 }
 
-for (const file of active.filter((item) => item.startsWith('.omp/rules/') || item.startsWith('.omp/commands/'))) {
+for (const file of active.filter((item) => item.startsWith('.omp/rules/') || item.startsWith('.omp/commands/') || item.startsWith('.omp/agents/'))) {
   const content = readSurface(file);
   const frontmatter = content.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:[ \t]*\r?\n|$)/)?.[1] || '';
+  if (file.startsWith('.omp/agents/')) {
+    for (const field of ['name', 'description']) {
+      const value = frontmatter.match(new RegExp(`^${field}:[ \\t]*(.*)$`, 'mi'))?.[1]?.trim();
+      const blockScalar = value && /^[>|][-+]?\d?$/.test(value);
+      const hasBlockValue = blockScalar && new RegExp(`^${field}:[^\\n]*\\n(?:[ \\t]*\\n)*[ \\t]+\\S`, 'mi').test(frontmatter);
+      if (!value || /^(?:''|""|null|~)$/i.test(value) || value.startsWith('#') || (blockScalar && !hasBlockValue)) {
+        warnings.push(`Project agent lacks a nonempty frontmatter ${field}: ${file}`);
+      }
+    }
+  }
   if (!/^\s*description\s*:/mi.test(frontmatter)) {
     warnings.push(`On-demand surface lacks a frontmatter description: ${file}`);
   }
@@ -456,16 +513,13 @@ function findGeneratedNodes(directory) {
     return;
   }
   for (const entry of entries) {
-    if (entry.name === '.git' || DEPENDENCY_OWNED_DIRS.has(entry.name)) continue;
     const full = path.join(directory, entry.name);
+    if (entry.name === '.git' || isDependencyOwnedPath(path.relative(projectRoot, full), gitignoreRules)) continue;
     if (entry.isDirectory()) findGeneratedNodes(full);
     else if (entry.isFile() && entry.name === 'AGENTS.md') {
       const rel = relative(full);
       const projectRelative = toPosix(path.relative(projectRoot, full));
-      if (
-        rel.split('/').some((segment) => DEFAULT_IGNORED_DIRS.has(segment)) ||
-        isIgnored(projectRelative, { gitignoreRules })
-      ) {
+      if (isIgnored(projectRelative, { gitignoreRules })) {
         errors.push(`Context node is inside generated or ignored output: ${rel}`);
       }
     }
@@ -522,7 +576,7 @@ if (hasSpecFirstSystem) {
   if (!rootContent.includes(specification.rootRelative)) {
     warnings.push(`Root context does not route the canonical specification root: ${specification.rootRelative}`);
   }
-  if (!/(?:immutable|read-only).{0,100}(?:spec|SPEC)|(?:spec|SPEC).{0,100}(?:immutable|read-only)/s.test(rootContent)) {
+  if (!/(?:immutable|read-only).{0,100}spec|spec.{0,100}(?:immutable|read-only)/is.test(rootContent)) {
     warnings.push('Root context does not clearly protect the approved specification as immutable/read-only.');
   }
   if (!/(?:authorized|approved).{0,60}amendment|amendment.{0,60}(?:authorized|approved)/i.test(rootContent + rulesContent)) {
@@ -530,7 +584,7 @@ if (hasSpecFirstSystem) {
   }
 
   for (const route of INTENT_LAYER_WORKFLOW_COMMANDS) {
-    if (!rootContent.includes(route)) warnings.push(`Root context does not route installed workflow: ${route}`);
+    if (!rootContent.includes(route)) warnings.push(`Root context does not route required Intent Layer workflow: ${route}`);
   }
   const specificationIndexOwner = resolvedDocumentOwner('docs/SPEC_INDEX.md', intentConfig);
   if (existsSync(path.join(target, specificationIndexOwner)) && !rootContent.includes(specificationIndexOwner)) {
@@ -588,6 +642,9 @@ for (const phaseFile of phaseFiles) {
   const visibleContent = withoutFencedBlocks(content);
   const planState = phasePlanState(content);
   const validation = planState.blocks[0];
+  if (planState.blocks.length > 1) {
+    warnings.push(`Phase checklist must contain exactly one formal validation block: ${phaseFile}`);
+  }
   if (planState.headingIssues.length > 0) {
     warnings.push(`Phase plan validation heading must be the exact H2 "Phase plan validation": ${phaseFile}`);
   }
@@ -642,8 +699,12 @@ for (const phaseFile of phaseFiles) {
     }
     const workPackageSections = [...visibleContent.matchAll(/^ {0,3}###\s+(WP-[A-Z0-9._-]+)(?::|\s|$)([\s\S]*?)(?=^ {0,3}###\s+|^ {0,3}##\s+|(?![\s\S]))/gim)];
     const workPackageRows = new Map();
+    const workPackageIds = new Set();
     const matrixEntriesByLabel = new Map(matrixEntries.map((entry) => [entry.label, entry]));
     for (const match of workPackageSections) {
+      const packageId = match[1].toUpperCase();
+      if (workPackageIds.has(packageId)) warnings.push(`Phase checklist has duplicate work-package ID (${match[1]}): ${phaseFile}`);
+      workPackageIds.add(packageId);
       const mapping = match[2].match(/^\s*-\s+Requirement rows:\s*(\S.*)$/im)?.[1]?.trim();
       if (!mapping) {
         warnings.push(`Phase work package has no requirement-row mapping (${match[1]}): ${phaseFile}`);

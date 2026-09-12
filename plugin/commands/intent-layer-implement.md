@@ -5,7 +5,7 @@ argument-hint: "<phase>"
 
 Phase implementation: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill plus `references/phase-plan-validation.md`, `references/evidence-routing.md`, `references/phased-delivery.md`, `references/spec-integrity.md`, and `references/script-execution.md`. This command authorizes implementation of the named phase only; it does not authorize specification amendment or the next phase.
+Use the installed `intent-layer-omp` skill plus `references/phase-plan-validation.md`, `references/evidence-routing.md`, `references/phased-delivery.md`, `references/spec-impact-gate.md`, `references/spec-integrity.md`, and `references/script-execution.md`. This command authorizes implementation of the named phase only; it does not authorize specification amendment or the next phase.
 
 1. Load targeted context: root map, `PROGRESS.md`, active `CURRENT_TASK.md`, requested phase checklist, relevant roadmap phase, affected decisions/scenarios/glossary/rules, applicable mutable design source, and nearest local `AGENTS.md`.
 2. Enforce the formal readiness gate before any product-code edit.
@@ -33,14 +33,12 @@ Use the installed `intent-layer-omp` skill plus `references/phase-plan-validatio
     - Security reviewer for auth, authorization, secrets, crypto, sensitive storage, permissions, trust boundaries, provider access, or destructive data.
     - No reviewer fan-out for trivial edits.
 11. Verify the integrated phase: run focused checks during work, the required project/phase automated gate, the real user/operator smoke flow and required failure/recovery path, regression surfaces, and every exit criterion from observed evidence. Follow `references/phased-delivery.md` for conditional runtime observation and the core repeated-failure guard; do not duplicate either procedure in the phase checklist.
-12. Classify discoveries before changing intent.
-    - Code defect: fix to approved behavior.
-    - Harmless internal choice: implement; record only if durable.
-    - Missing/ambiguous/changed requirement: stop affected work and prepare amendment request.
-    - Stale derived doc: fix the derived owner to the configured unified range or owning modular module.
-    - Cosmetic visual choice: update only established design owner when authorized.
-    - Flow, data shown, accessibility, responsive/device constraint, permission, or acceptance change: stop affected work and prepare specification amendment request.
-    Never edit the approved unified specification or any file in an approved modular set during this command.
+12. Apply the specification impact gate before making any unexpected change and again after integration.
+    - The agent—not the user—must decide and report `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION` under `references/spec-impact-gate.md`.
+    - For clear `NO_AMENDMENT`, continue without interrupting the user: fix a code defect to approved behavior, implement a harmless internal choice, update an established cosmetic design owner when authorized, or repair a stale derived owner as applicable.
+    - For `AMENDMENT_REQUIRED`, stop only affected work and produce the complete Spec Impact Notice with a stable `AMEND-<id>` and affected canonical locators. Do not draft or apply the canonical diff, ask for amendment approval, load Kavash, or edit canonical intent in this command. Route the user to `/intent-layer-omp:intent-layer-amend AMEND-<id>`.
+    - For `NEEDS_PRODUCT_DECISION`, state the recommended product outcome and likely amendment consequence, then ask one concrete product question. Never ask the user to decide whether a spec amendment is needed.
+    - Never edit the approved unified specification or any file in an approved modular set during this command.
 13. Update evidence, not history noise. After validation, edit the phase checklist only through digest-safe channels: checkbox state, existing `- Evidence:` values, and rows in the `Completion evidence` table. A matrix disposition or any other plan-bearing field change is a material reclassification: stop, return the plan to validation, and require a fresh explicit implementation invocation after it passes. Never self-validate and continue in this command. Update only material current snapshot in `PROGRESS.md`; do not copy the checklist or validation verdict. Update decisions/scenarios/rules/glossary/roadmap/design owner only if their owned fact changed and the specification still permits it. Keep checkpoint current until all authorized implementation/proof possible in-session is complete.
-14. If every exit criterion has fresh evidence, follow closeout steps and convert every matrix row into requirement-level proof records before resetting checkpoint. If required manual/external proof remains, leave phase explicitly incomplete with exact blocker and next action; `/intent-layer-omp:intent-layer-closeout` completes later.
+14. If every exit criterion has fresh evidence, follow closeout steps and convert every matrix row into requirement-level proof records before resetting checkpoint. Closeout also permits a short archive note inside `Completion evidence`, which is excluded from the digest; never use that section to alter planned requirements. If required manual/external proof remains, leave phase explicitly incomplete with exact blocker and next action; `/intent-layer-omp:intent-layer-closeout` completes later.
 15. Report changed files, focused/integrated tests, smoke observation, requirement-row and exit-criteria state, concerns, and approved deferrals. Do not begin the next phase.

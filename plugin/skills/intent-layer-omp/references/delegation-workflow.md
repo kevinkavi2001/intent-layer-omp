@@ -150,7 +150,7 @@ Every child must:
 3. Read nearest applicable local `AGENTS.md` before editing.
 4. Inspect current target code and tests.
 5. Follow already-configured project capability routing. Use source/configuration for current facts, repository-wide graph intelligence for structural questions, native LSP for point-level language facts, exact search for literals/paths, native tools for mutation/testing/Git/review, and configured durable memory only for historical rationale.
-6. Use only tools present in its own allowlist. A child does not automatically inherit every MCP tool visible to the parent. The parent must verify required child tools or provide a project-approved exact CLI fallback that the worker can run through `bash`.
+6. Use only tools actually available in its child session. A child does not automatically inherit every MCP tool visible to the parent, and OMP's `task.enableLsp` setting can disable `lsp` despite the allowlist. The parent must verify required child tools or provide a project-approved exact CLI/search fallback that the worker can run through `bash`; otherwise retain capability-dependent work in the parent or report the blocker.
 7. Never install or configure MCP or memory.
 8. Work only named targets.
 9. Run focused validation.
@@ -205,6 +205,8 @@ Before claiming completion, main agent must:
 - leave next phase untouched unless user requests it.
 
 ## Optional OMP settings
+
+OMP's `task.enableLsp` defaults to `false`. A builder allowlist containing `lsp` is necessary but insufficient: parent LSP availability and this setting also gate child LSP. Users who want it may set `task.enableLsp` to `true`; the plugin must not change it automatically. Verify the effective child capability before assigning a slice that requires LSP.
 
 This plugin never changes user configuration. For users who want conservative fan-out, these are optional:
 

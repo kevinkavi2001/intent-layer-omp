@@ -49,6 +49,8 @@ Do not load complete documentation set for routine work.
 
 The configured unified file or every file in the approved modular set is immutable during ordinary setup, planning, implementation, closeout, recovery, and documentation sync. Change canonical requirements only through explicitly authorized specification amendment.
 
+For any unexpected implementation change, the agent compares the exact change with approved intent and decides `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION`. Continue clear non-amendment work without asking the user to classify it. Stop only affected amendment work, recommend the product outcome when uncertain, and route an exact proposal through `/intent-layer-omp:intent-layer-amend`.
+
 ## Repository map
 
 | Area | Responsibility | Local context |
@@ -79,6 +81,7 @@ The configured unified file or every file in the approved modular set is immutab
 - `/intent-layer-omp:intent-layer-phase <phase>` creates one phase checklist; no implementation.
 - `/intent-layer-omp:intent-layer-validate-phase-plan <phase>` validates checklist readiness; no implementation authorization.
 - `/intent-layer-omp:intent-layer-implement <phase>` implements authorized phase work with tests.
+- `/intent-layer-omp:intent-layer-amend [change-or-amendment-id]` decides spec impact, proposes first, and applies only an exactly approved amendment; it never implements product code.
 - `/intent-layer-omp:intent-layer-closeout <phase>` verifies exit criteria and freezes evidence.
 - `/intent-layer-omp:intent-layer-update-docs` updates changed canonical owners only.
 - `/intent-layer-omp:intent-layer-recover` restores interrupted session context.
@@ -103,6 +106,7 @@ Keep root preferably under 2,000 approximate tokens. Detailed command bodies sta
 - Before editing, read nearest applicable local `AGENTS.md` and active checkpoint when present.
 - Preserve {most critical trust/data/compatibility boundary}.
 - Treat the configured approved unified file or every file in the approved modular set as immutable outside explicitly authorized amendment.
+- For an unexpected change, compare exact implementation evidence with approved intent. Continue clear `NO_AMENDMENT` work; for `AMENDMENT_REQUIRED` or `NEEDS_PRODUCT_DECISION`, stop only affected work and route `/intent-layer-omp:intent-layer-amend` without asking the user to classify spec impact.
 - Do not edit generated output, expose secrets, add future-phase scope, or perform unrelated refactors.
 - Never suppress configured checks or weaken or delete tests merely to make validation pass; fix the cause or report a verified configuration or contract conflict.
 - Run targeted validation after edits and required full gate before phase closeout or release.
@@ -110,7 +114,7 @@ Keep root preferably under 2,000 approximate tokens. Detailed command bodies sta
 
 Keep preferably under 700 approximate tokens. Do not place delegation mechanics, current status, architecture manual, full tool policy, or copied spec text here.
 
-After creating or reconciling this file, run strict validation and resolve every reported `RULES.md` basename collision. Check the active user directory selected by `PI_CODING_AGENT_DIR`, a named OMP/PI profile, or the default. A project `.omp/rules/RULES.md`, active user `rules/RULES.md`, or active user sticky `RULES.md` can shadow this project sticky surface.
+After creating or reconciling this file, run strict validation and resolve every reported `RULES.md` basename collision. Resolve the active user directory using the profile/config-root precedence in `references/omp-surfaces.md`. A project `.omp/rules/RULES.md`, active user `rules/RULES.md`, or active user sticky `RULES.md` can shadow this project sticky surface.
 
 ## Optional `.omp/intent-layer.json`
 
@@ -196,6 +200,7 @@ This file has two intentional roles: it is the semantic local `AGENTS.md` node f
 
 - One changing fact, one owner. Link instead of copying.
 - The configured unified file or approved modular set changes only through explicitly authorized amendment defined by Intent Layer spec-integrity rules or installed Kavash Spec Kit.
+- The agent decides specification impact from evidence; it does not ask the user whether an amendment is required. Route approved-impact proposals through `/intent-layer-omp:intent-layer-amend`.
 - `SPEC_INDEX.md`, roadmap, scenarios, and glossary cannot contradict or redefine the specification. A modular index must not repeat the root registry.
 - The configured unified file or owning modular module owns normative UX behavior; `DESIGN.md` or established design source owns only mutable visual expression and cannot redefine flows, data shown, accessibility, permissions, supported devices, or acceptance criteria.
 - Update `PROGRESS.md` only for material phase/focus/blocker/capability/latest-gate change.
@@ -445,6 +450,7 @@ Stable detailed guardrails. Product behavior belongs in the configured unified f
 
 - One changing fact, one owner.
 - Approved specification files change only through authorized amendment.
+- For unexpected behavior, the agent decides `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION`; only the affected latter cases stop.
 - Update `DECISIONS.md` only for durable decisions.
 - Search exact stale wording after rename, status change, contract change, or amendment.
 - Do not turn progress/checkpoint files into chat logs.
@@ -716,7 +722,7 @@ Non-blocking warnings: pending
 Validated at: pending
 Revalidation triggers: canonical scope/version change; material source, contract, path, symbol, dependency, ownership, command, or plan-content change
 
-Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Only checkbox state, values on existing `- Evidence:` fields, and completion-evidence rows are digest-safe implementation updates.
+Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
 
 ## Completion evidence
 
@@ -727,7 +733,7 @@ During closeout, convert every requirement matrix row into one or more proof row
 | {initially empty} | | | | | |
 ````
 
-After closeout, add a short archive note: completed checklist is historical regression evidence and does not own current status.
+After closeout, add a short archive note inside `Completion evidence`: completed checklist is historical regression evidence and does not own current status. Keep it in that section so a later closeout check does not invalidate the plan digest.
 
 ## Optional `.omp/rules/<domain>.md` router
 

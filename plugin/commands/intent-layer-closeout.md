@@ -5,7 +5,7 @@ argument-hint: "<phase>"
 
 Phase closeout: $ARGUMENTS
 
-Use installed `intent-layer-omp` skill plus `references/phased-delivery.md`, `references/phase-plan-validation.md`, `references/evidence-routing.md`, `references/spec-integrity.md`, and `references/script-execution.md`. This command verifies and closes one phase; it does not implement next phase or amend approved spec.
+Use installed `intent-layer-omp` skill plus `references/phased-delivery.md`, `references/phase-plan-validation.md`, `references/evidence-routing.md`, `references/spec-impact-gate.md`, `references/spec-integrity.md`, and `references/script-execution.md`. This command verifies and closes one phase; it does not implement next phase or amend approved spec.
 
 1. Resolve named phase from argument, `PROGRESS.md`, or active checklist. Read only root map, current status/checkpoint, phase checklist, exact unified or modular specification and roadmap exit-criterion ranges, related decisions/scenarios/rules, nearest local context, and changed source/tests/configuration.
 2. Follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository> --check`. Require the validated normalized plan to remain current; if material plan content or its specification/repository evidence basis is stale, revalidate before closeout. Verify every requirement matrix row has an implemented or evidence-backed no-change disposition and every work package has implementation and observable acceptance evidence. An orphan row, unchecked item, stale command output, unresolved blocker, missing cross-cutting obligation, or unapproved deferral means incomplete.
@@ -18,10 +18,12 @@ Use installed `intent-layer-omp` skill plus `references/phased-delivery.md`, `re
    - Read `references/progressive-debugging.md` only when a failure's cause is uncertain, the first evidence-backed fix fails, or the same normalized failure class occurs twice.
 5. Review security, privacy, accessibility, UX states, observability, failure handling, migration, compatibility, data preservation, rollback/recovery, and documentation obligations marked applicable.
 6. Resolve deferrals only when explicitly approved with owner, reason, consequence, and future trigger. Never relabel unfinished required work as follow-up.
-7. Preserve approved spec.
+7. Run the specification impact gate as a closeout backstop over the integrated diff and evidence.
+   - The agent—not the user—must decide and report `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION` under `references/spec-impact-gate.md`.
    - Confirm the configured unified file or every file in the approved modular set was not changed for progress, implementation discoveries, or closeout evidence.
-   - If behavior changed without separate authorized amendment, phase cannot close; classify defect/amendment need.
-8. Convert every requirement matrix row into one or more completion-proof records. For each requirement/constraint, record implemented or no-change evidence, automated proof, smoke/manual proof when applicable, result, and date. Record gate proof separately. A package checkbox or passing full suite alone is not requirement closure. Mark checklist items only from observed proof, then add a short note that the completed checklist is historical regression evidence and does not own current status.
+   - An unresolved or missing verdict blocks closeout. For `AMENDMENT_REQUIRED`, produce the Spec Impact Notice, stop affected closeout, and route `/intent-layer-omp:intent-layer-amend AMEND-<id>`. For `NEEDS_PRODUCT_DECISION`, recommend an outcome and ask one product question, never an amendment-classification question.
+   - If a separate authorized amendment occurred, require the affected phase plan to have been reconciled and formally revalidated against the amended canonical version before closeout.
+8. Convert every requirement matrix row into one or more completion-proof records. For each requirement/constraint, record implemented or no-change evidence, automated proof, smoke/manual proof when applicable, result, and date. Record gate proof separately. A package checkbox or passing full suite alone is not requirement closure. Mark checklist items only from observed proof, then add a short archive note inside `Completion evidence` that the completed checklist is historical regression evidence and does not own current status.
 9. Update `PROGRESS.md` with current phase state, fresh gate evidence, remaining blocker, and next safe focus. Move old chronology to history if needed; do not copy checklist.
 10. Update only other owners whose fact changed: durable decisions, accepted scenarios, roadmap sequence, glossary, detailed rules, or optional index. A modular index remains derived and must not replace the root registry. Do not broadly synchronize docs.
 11. Reset `CURRENT_TASK.md` to idle only after all currently authorized work is complete.

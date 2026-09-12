@@ -6,12 +6,12 @@
   },
   "metadata": {
     "description": "OMP-native immutable-spec context, brownfield research, validated traceable delivery, recovery, and subagent delegation.",
-    "version": "2.3.0"
+    "version": "2.4.0-dev.1"
   },
   "plugins": [
     {
       "name": "intent-layer-omp",
-      "version": "2.3.0",
+      "version": "2.4.0-dev.1",
       "description": "Set up OMP context, research brownfield state, validate and deliver traceable phases, recover sessions, and delegate safe slices.",
       "source": "./plugin",
       "category": "development",
