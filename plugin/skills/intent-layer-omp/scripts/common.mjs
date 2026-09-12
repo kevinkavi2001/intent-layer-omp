@@ -488,22 +488,24 @@ function expandHomePath(value, home) {
 
 export function activeOmpAgentDirectory(environment = process.env, home = homedir()) {
   const configRoot = path.join(home, environment.PI_CONFIG_DIR || '.omp');
+  const warnings = [];
   const profile = (environment.OMP_PROFILE !== undefined ? environment.OMP_PROFILE : environment.PI_PROFILE)?.trim();
   if (profile && profile !== 'default') {
     if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(profile) || profile.endsWith('.') ||
         /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\..*)?$/i.test(profile)) {
-      throw new Error(`Invalid OMP profile: ${profile}`);
+      warnings.push(`Invalid OMP profile: ${JSON.stringify(profile)}; using default-profile directory resolution. Correct OMP_PROFILE/PI_PROFILE and rerun to verify active-user rule checks.`);
+    } else {
+      return { directory: path.join(configRoot, 'profiles', profile, 'agent'), source: 'profile', warnings };
     }
-    return { directory: path.join(configRoot, 'profiles', profile, 'agent'), source: 'profile' };
   }
   const configured = environment.PI_CODING_AGENT_DIR;
   const legacyProfile = environment.PI_PROFILE?.trim();
   const inheritedProfileDirectory = legacyProfile && legacyProfile !== 'default' &&
     configured === path.join(configRoot, 'profiles', legacyProfile, 'agent');
   if (configured && !inheritedProfileDirectory) {
-    return { directory: path.resolve(expandHomePath(configured, home)), source: 'PI_CODING_AGENT_DIR' };
+    return { directory: path.resolve(expandHomePath(configured, home)), source: 'PI_CODING_AGENT_DIR', warnings };
   }
-  return { directory: path.join(configRoot, 'agent'), source: 'default' };
+  return { directory: path.join(configRoot, 'agent'), source: 'default', warnings };
 }
 
 export function parseRepositoryArguments(argv, scriptName, { allowDepth = false } = {}) {
@@ -554,7 +556,7 @@ export function ompRuleShadowing(target, options = {}) {
   if (userStickyExists && projectStickyExists) {
     findings.push(`Active user sticky rule \`${toPosix(userSticky)}\` shadows project \`.omp/RULES.md\`.`);
   }
-  return { ...activeAgent, findings };
+  return { ...activeAgent, warnings: activeAgent.warnings || [], findings };
 }
 
 export function managedBlockMarkerState(content) {

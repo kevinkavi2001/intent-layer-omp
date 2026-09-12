@@ -116,7 +116,7 @@ function matrixRows(section) {
     .filter((cells) => cells[0] !== 'Requirement/constraint');
 }
 
-const allFiles = walkFiles(target, { projectRoot });
+const allFiles = walkFiles(target, { projectRoot, gitignoreRules });
 const allRelative = allFiles.map(relative);
 const localAgents = allRelative.filter((file) => file.endsWith('/AGENTS.md') && !file.startsWith('.omp/') && file !== '.codex/AGENTS.md');
 const phaseFiles = allRelative.filter((file) =>
@@ -531,6 +531,7 @@ const rootContent = read(path.join(target, '.omp/AGENTS.md'));
 const rulesContent = read(path.join(target, '.omp/RULES.md'));
 const ruleShadowing = ompRuleShadowing(target);
 warnings.push(...ruleShadowing.findings);
+warnings.push(...ruleShadowing.warnings);
 const hasSpecFirstSystem = specification.exists;
 
 for (const [defaultOwner, equivalentOwner] of Object.entries(intentConfig.documentEquivalents)) {

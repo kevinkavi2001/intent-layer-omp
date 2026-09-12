@@ -13,6 +13,7 @@ import {
   ompRuleShadowing,
   OPTIONAL_DOCUMENT_OWNERS,
   parseRepositoryArguments,
+  readGitignore,
   requiredDocumentOwners,
   resolveSpecification,
   resolvedDocumentOwner,
@@ -45,7 +46,8 @@ function nonEmpty(relativePath) {
   return existsSync(file) && read(file).trim().length > 0;
 }
 
-const allFiles = walkFiles(target, { projectRoot });
+const gitignoreRules = readGitignore(projectRoot, target);
+const allFiles = walkFiles(target, { projectRoot, gitignoreRules });
 const intentConfig = loadIntentLayerConfig(target);
 const specification = resolveSpecification(target, intentConfig);
 const rootFiles = ROOT_CONTEXT_CANDIDATES.filter(nonEmpty);
@@ -64,7 +66,7 @@ const activeFiles = allFiles
 
 const compatibilityRoots = rootFiles.filter((file) => !['.omp/AGENTS.md', '.omp/RULES.md', 'AGENTS.md'].includes(file));
 const duplicateBackups = duplicateContextBackups(allFiles.map(relative));
-const nestedOmpFiles = nestedOmpBoundaries(target);
+const nestedOmpFiles = nestedOmpBoundaries(target, { projectRoot, gitignoreRules });
 const ruleShadowing = ompRuleShadowing(target);
 const statusWarnings = [];
 const resolvedOwners = DEFAULT_DOCUMENT_OWNERS.map((owner) => resolvedDocumentOwner(owner, intentConfig));
@@ -137,6 +139,7 @@ const mechanicalIssues =
   intentConfig.warnings.length +
   specification.warnings.length +
   ruleShadowing.findings.length +
+  ruleShadowing.warnings.length +
   statusWarnings.length;
 let state = 'none';
 let action = 'Create one compact `.omp/AGENTS.md` root map after identifying canonical truth owners.';
@@ -197,6 +200,7 @@ for (const [owner, reason] of Object.entries(intentConfig.ownerAbsenceWaivers)) 
 }
 for (const warning of intentConfig.warnings) console.log(`config_warning: ${warning}`);
 for (const warning of specification.warnings) console.log(`specification_warning: ${warning}`);
+for (const warning of ruleShadowing.warnings) console.log(`omp_profile_warning: ${warning}`);
 console.log(`document_owners_present: ${documentOwnersPresent.length}`);
 for (const file of documentOwnersPresent) console.log(`  - ${file}`);
 console.log(`missing_spec_first_document_owners: ${missingDocumentOwners.length}`);

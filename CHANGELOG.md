@@ -4,6 +4,8 @@
 
 Development package version: `2.4.0-dev.1`. This identifies the current development contents separately from tagged release `2.3.0`.
 
+- Warn and fall back to default-profile directory resolution for malformed OMP profile environment values instead of crashing context helpers; retain strict-validation failure and state-review diagnostics. Reuse one Git ignore/tracking snapshot per detection or validation run.
+
 - Fix review-confirmed Markdown and command-example false positives, Kavash underscore-ID routing, profile/config-directory resolution, tracked output/vendor traversal, duplicate phase structures, local-agent metadata checks, helper CLI consistency and checklist containment. Require raw script materialization, document child LSP gating and prompt-level enforcement, align digest/closeout guidance, and isolate live discovery across Windows and POSIX environments.
 - Add an agent-owned specification-impact gate with `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, and `NEEDS_PRODUCT_DECISION` verdicts; add an approval-gated amendment command that loads hidden Kavash only after explicit authorization, applies focused canonical changes, reconciles only affected downstream owners, invalidates affected phase plans, and rechecks drift at closeout.
 - Make phase matrix/work-package parsing fence-aware, close ignored-boundary, fallback-ignore, empty-root, heading, and validator false-positive gaps, and add regression coverage for the protected behavior.

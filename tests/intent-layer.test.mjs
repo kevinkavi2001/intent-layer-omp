@@ -1393,6 +1393,51 @@ test('resolves active OMP agent directory from override and named profiles', () 
     path.join(fakeHome, '.omp', 'agent'));
 });
 
+test('malformed OMP profiles warn and use default-profile directory resolution', () => {
+  const fakeHome = path.join(tmpdir(), 'intent-layer-fake-home');
+  const configured = path.join(fakeHome, 'custom-agent');
+  for (const profile of ['Bad Name', '../escape', 'review.', 'con', 'a'.repeat(65)]) {
+    for (const variable of ['OMP_PROFILE', 'PI_PROFILE']) {
+      const resolved = activeOmpAgentDirectory({ [variable]: profile, PI_CONFIG_DIR: 'custom' }, fakeHome);
+      assert.equal(resolved.directory, path.join(fakeHome, 'custom', 'agent'));
+      assert.equal(resolved.source, 'default');
+      assert.equal(resolved.warnings.length, 1);
+      assert.match(resolved.warnings[0], /Invalid OMP profile.*default-profile directory resolution/);
+    }
+  }
+  const override = activeOmpAgentDirectory({ OMP_PROFILE: 'Bad Name', PI_PROFILE: 'legacy', PI_CODING_AGENT_DIR: configured }, fakeHome);
+  assert.equal(override.directory, configured);
+  assert.equal(override.source, 'PI_CODING_AGENT_DIR');
+  assert.equal(override.warnings.length, 1);
+  const inherited = activeOmpAgentDirectory({ OMP_PROFILE: 'Bad Name', PI_PROFILE: 'legacy', PI_CODING_AGENT_DIR: path.join(fakeHome, '.omp', 'profiles', 'legacy', 'agent') }, fakeHome);
+  assert.equal(inherited.directory, path.join(fakeHome, '.omp', 'agent'));
+  for (const canonical of ['', 'default', 'review']) {
+    const resolved = activeOmpAgentDirectory({ OMP_PROFILE: canonical, PI_PROFILE: 'Bad Name' }, fakeHome);
+    assert.deepEqual(resolved.warnings, []);
+  }
+});
+
+test('malformed profile environments produce diagnostics without crashing either helper', () => {
+  const root = createValidProject();
+  for (const profiles of [{ OMP_PROFILE: 'Bad Name', PI_PROFILE: 'legacy' }, { OMP_PROFILE: undefined, PI_PROFILE: 'Bad Name' }]) {
+    const environment = { ...profiles, PI_CONFIG_DIR: '', PI_CODING_AGENT_DIR: testOmpAgentDirectory };
+    const normal = runWithEnvironment(validator, [root], environment);
+    assert.equal(normal.status, 0, normal.stdout + normal.stderr);
+    assert.equal(normal.stderr, '');
+    assert.match(normal.stdout, /WARN: Invalid OMP profile/);
+    const strict = runWithEnvironment(validator, [root, '--strict'], environment);
+    assert.equal(strict.status, 1, strict.stdout + strict.stderr);
+    assert.equal(strict.stderr, '');
+    assert.match(strict.stdout, /WARN: Invalid OMP profile/);
+    const state = runWithEnvironment(detector, [root], environment);
+    assert.equal(state.status, 0, state.stdout + state.stderr);
+    assert.equal(state.stderr, '');
+    assert.match(state.stdout, /state: needs-review/);
+    assert.match(state.stdout, /omp_profile_warning: Invalid OMP profile/);
+    assert.match(state.stdout, /sticky_rule_shadowing_findings: 0/);
+  }
+});
+
 test('review regressions: legal Markdown does not mask actual stale paths or commands', () => {
   const root = createValidProject();
   const map = path.join(root, '.omp/AGENTS.md');
@@ -1463,6 +1508,10 @@ test('review regressions: tracked default-output and vendor trees remain inspect
   assert.equal(result.status, 1);
   assert.match(result.stdout, /Nested non-empty OMP project boundary: packages\/vendor\/\.omp/);
   assert.doesNotMatch(result.stdout, /Context node is inside generated or ignored output: dist\/AGENTS.md/);
+  const state = run(detector, root);
+  assert.equal(state.status, 0, state.stdout + state.stderr);
+  assert.match(state.stdout, /nested_omp_boundaries: 1/);
+  assert.match(state.stdout, /packages\/vendor\/\.omp/);
 });
 
 test('review finding M5: route validation does not require an installed plugin', () => {
