@@ -5,7 +5,7 @@ argument-hint: "[canonical-specification-root]"
 
 Setup context: $ARGUMENTS
 
-Use installed `intent-layer-omp` skill plus `references/document-system.md`, `references/specification-routing.md`, `references/spec-impact-gate.md`, `references/spec-integrity.md`, `references/script-execution.md`, and `references/templates.md`. This command creates repository guidance and delivery structure; it never implements product features or creates, selects, migrates, or writes the product specification.
+Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This command creates repository guidance and delivery structure; it never implements product features or creates, selects, migrates, or writes the product specification.
 
 Hard boundary: if no approved specification exists, do not create `docs/SPEC.md` or any replacement specification. Report the missing prerequisite and continue only non-conflicting context setup when safe.
 
@@ -95,6 +95,7 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    Never install, enable, disable, or configure MCP servers, graph tools, memory, model providers, credentials, telemetry, CI services, or other external systems. Existing project instructions may route future agents to systems user configured separately.
 
 9. Validate.
+   - When standalone root `AGENTS.md` contains provider-managed guidance, preserve its block and add an explicit targeted route from `.omp/AGENTS.md`; same-depth precedence hides the standalone root. Inspect effective OMP context to verify root routing and both sticky scopes. Account for imports, provider guidance, and loaded references in context budgets; load provider guidance only for relevant work.
    - Follow `references/script-execution.md`; run `validate-context.mjs <absolute-repository> --strict`.
    - Confirm output reports `document_profile`, `specification_root`, `specification_profile`, `specification_files`, and the integrity scope.
    - When Kavash Spec Kit is already installed, recommend running its `check_spec.py` against the resolved root. Do not install Kavash or claim its deep modular validation ran when only Intent Layer's routing parser ran.

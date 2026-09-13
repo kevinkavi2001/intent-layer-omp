@@ -5,7 +5,7 @@ argument-hint: "<phase>"
 
 Phase request: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill plus `references/specification-routing.md`, `references/phased-delivery.md`, `references/evidence-routing.md`, `references/phase-plan-validation.md`, `references/spec-integrity.md`, `references/script-execution.md`, and the phase template in `references/templates.md`. This is author-side planning only; do not implement product code or issue the formal validation verdict.
+Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This is author-side planning only; do not implement product code or issue the formal validation verdict.
 
 1. Resolve owners from `.omp/AGENTS.md` and `docs/AGENTS.md`. Read `PROGRESS.md`, active checkpoint, relevant roadmap phase, the configured specification root, exact unified ranges through `SPEC_INDEX.md` when useful or exact modular ranges through the root registry, related decisions/scenarios/glossary/rules, applicable mutable design source, current language/workspace manifests, source/tests/configuration/migrations, task runners, CI gates, and applicable local nodes. Identify repository-native paths and commands; never assume a language, package manager, build system, or test framework.
 2. Resolve requested phase, specification profile, immutable canonical file or set, lifecycle state, version/approval metadata, exact headings, requirement IDs, dependencies, acceptance criteria, and non-goals. In modular mode, read the delivery module plus affected domain/cross-cutting modules and traceability references.

@@ -5,7 +5,7 @@ argument-hint: "<work>"
 
 Delegation request: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill plus `references/delegation-workflow.md` and `references/evidence-routing.md`.
+Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step.
 
 ## Controller contract
 
@@ -30,7 +30,7 @@ Main agent owns top-level scope, project intent, shared contracts, dependency gr
 
 4. Dispatch one batched `task` call per independent wave using `intent-layer-builder`.
 
-Shared `context` must use:
+Shared `context` contains only genuinely shared contracts and constraints, never the wave's matrix rows. It must use:
 
 ```text
 # Goal
@@ -42,8 +42,6 @@ Shared `context` must use:
 # Contract
 <shared interfaces already settled, ownership boundaries, validation expectations>
 
-# Traceability
-<only the matrix rows used by this wave, with exact canonical source and required-closure locators>
 ```
 
 Every task item must use:

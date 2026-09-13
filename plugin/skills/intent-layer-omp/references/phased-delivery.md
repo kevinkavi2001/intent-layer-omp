@@ -178,7 +178,7 @@ Before editing:
 - required tools and validation commands are available;
 - task checkpoint is active.
 
-Before each work package, re-read its exact canonical source and all exact required-closure locators, then verify current target evidence. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan/source changes—including any matrix disposition change—require revalidation. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
+Before each work package, re-read its exact canonical source and all exact required-closure locators, then verify current target evidence. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan changes—including any matrix disposition change—and unexpected source drift require revalidation. Approved source transitions preserve the baseline: follow `Baseline versus remaining assumptions` in [phase-plan-validation.md](phase-plan-validation.md). Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and closeout lifecycle/revision metadata inside `Completion evidence`.
 
 ## 6. Delegated execution
 
@@ -221,7 +221,7 @@ Close only from fresh evidence:
 7. Resolve or explicitly authorize deferrals.
 8. Update only changed canonical delivery owners; never edit an approved unified file or any file in an approved modular set without separate authorized amendment.
 9. Update progress owner with phase status, material evidence, remaining blocker, and next safe focus.
-10. Freeze completed checklist as historical regression evidence.
+10. Freeze completed checklist as historical regression evidence. Set `Phase lifecycle: completed` and `Evidence revision: <immutable Git commit>` inside `Completion evidence`, keeping pre-change locators tied to `Baseline revision`. If no appropriate committed snapshot exists, report unavailable historical verification; do not invent revisions or create unauthorized commits.
 11. Reset checkpoint to idle.
 12. Do not begin or pre-plan next phase without user request.
 

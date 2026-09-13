@@ -275,6 +275,55 @@ try {
   const childSticky = await runLocalRpcCommand(contextChild, isolatedEnvironment, 'intent-layer-boundary-probe');
   assert.equal(childSticky, 'INTENT_LAYER_OMP_BOUNDARY root=false context=true child=true');
 
+  // Inspect actual native context and execute the real BashTool without a model.
+  mkdirSync(path.join(root, '.omp', 'extensions'), { recursive: true });
+  writeFileSync(path.join(root, '.omp', 'AGENTS.md'), 'OMP_ROOT_MAP_MARKER\nFor graph work, read the provider-managed block in standalone `AGENTS.md`.\n');
+  writeFileSync(path.join(root, 'AGENTS.md'), '<!-- gortex:communities:start -->\nEXTERNAL_ROOT_MARKER\n<!-- gortex:communities:end -->\n');
+  writeFileSync(path.join(root, '.omp', 'RULES.md'), 'PROJECT_STICKY_MARKER\n');
+  mkdirSync(agentDirectory, { recursive: true });
+  writeFileSync(path.join(agentDirectory, 'RULES.md'), 'USER_STICKY_MARKER\n');
+  writeFileSync(path.join(root, '.omp', 'extensions', 'surface-probe.js'), `
+import { BashTool, loadSkills, settings } from '@oh-my-pi/pi-coding-agent';
+export default function probe(pi) {
+  pi.registerCommand('intent-layer-surface-probe', {
+    description: 'Test native context loading and helper execution without a model',
+    handler: async (_args, ctx) => {
+      const prompt = JSON.stringify(ctx.getSystemPrompt());
+      const { skills } = await loadSkills({ cwd: ctx.cwd });
+      const tool = new BashTool({ cwd: ctx.cwd, settings, skills, getSessionFile: () => undefined });
+      const result = await tool.execute('helper-probe', { command: 'node skill://intent-layer-omp/scripts/validate-context.mjs --help' });
+      const output = result.content.filter(item => item.type === 'text').map(item => item.text).join('\\n');
+      ctx.ui.notify('INTENT_LAYER_OMP_BOUNDARY ' + JSON.stringify({
+        root: prompt.includes('OMP_ROOT_MAP_MARKER'),
+        provider: prompt.includes('EXTERNAL_ROOT_MARKER'),
+        route: prompt.includes('provider-managed block in standalone'),
+        project: prompt.includes('PROJECT_STICKY_MARKER'),
+        user: prompt.includes('USER_STICKY_MARKER'),
+        helper: output.includes('Usage: node validate-context.mjs') && !result.isError,
+        promptCharacters: prompt.length
+      }), 'info');
+    }
+  });
+}
+`);
+  const probe = async () => JSON.parse((await runLocalRpcCommand(root, isolatedEnvironment, 'intent-layer-surface-probe')).replace('INTENT_LAYER_OMP_BOUNDARY ', ''));
+  const native = await probe();
+  assert.equal(native.root, true);
+  assert.equal(native.provider, false, 'Standalone root is hidden at the same depth.');
+  assert.equal(native.route, true, 'Hidden provider guidance needs a targeted root route.');
+  assert.equal(native.project, true);
+  assert.equal(native.user, true, 'Ordinary project and user sticky rules must coexist.');
+  assert.equal(native.helper, true, 'Native BashTool must execute the installed skill URL with all sibling imports.');
+  mkdirSync(path.join(root, '.omp', 'rules'), { recursive: true });
+  writeFileSync(path.join(root, '.omp', 'rules', 'RULES@project.mdc'), '---\nenabled: true\nalwaysApply: true\n---\nPROJECT_COLLISION_MARKER\n');
+  const collision = await probe();
+  assert.equal(collision.project, false, 'A regular RULES@project rule occupies the project sticky identity.');
+  assert.equal(collision.user, true);
+  writeFileSync(path.join(root, '.omp', 'rules', 'RULES@project.mdc'), '---\nenabled: false\nalwaysApply: true\n---\nPROJECT_COLLISION_MARKER\n');
+  const disabled = await probe();
+  assert.equal(disabled.project, true);
+  console.log(`Native effective prompt: ${native.promptCharacters} characters in isolated probe; same-depth routing, sticky coexistence/collision/disabled rules, and direct skill URL execution passed.`);
+
   console.log(
     `OMP ${versionProbe.stdout.trim()} discovered the skill, intent-layer-builder agent, and all ${commandNames.length} namespaced Intent Layer commands; native nested-boundary behavior matched the documented contract.`,
   );

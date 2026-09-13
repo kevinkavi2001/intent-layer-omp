@@ -1,6 +1,6 @@
 # Approved Specification Integrity
 
-This reference mirrors the state-versus-motion and amendment conditions used by Kavash Spec Kit. Apply it whenever Intent Layer reads, indexes, plans from, audits, or proposes a change to a canonical specification. Use `references/spec-impact-gate.md` for the operational evidence review, agent-owned verdict, user-facing Spec Impact Notice, and approval-gated Kavash handoff.
+This reference mirrors the state-versus-motion and amendment conditions used by Kavash Spec Kit. Apply it whenever Intent Layer reads, indexes, plans from, audits, or proposes a change to a canonical specification. Use `references/spec-impact-gate.md` for the operational evidence review, agent-owned verdict, user-facing Spec Impact Notice, and approval-gated selected-workflow handoff.
 
 ## Lifecycle states
 
@@ -82,6 +82,8 @@ A legitimate amendment must contain:
 
 ## Authorized amendment procedure
 
+This is the bundled default when no external specification workflow is selected. Resolve and name the workflow before approving the exact amendment; follow project authority when it selects another available workflow. Apply only the displayed, approved diff and listed files. Revised scope requires a revised proposal and approval.
+
 1. Stop only work materially affected by unresolved amendment.
 2. Inspect spec, code, tests, research, and downstream delivery artifacts.
 3. Prepare proposal and focused canonical diff.
@@ -117,4 +119,4 @@ If Intent Layer setup receives an approved unified file or modular set containin
 
 ## Relationship to Kavash Spec Kit
 
-When Kavash Spec Kit is installed, its `references/spec-integrity.md`, `references/spec-profiles.md`, readiness gate, and `check_spec.py` govern specification profile selection, finalization, full modular validation, migration, and amendment. Intent Layer does not replace or weaken that workflow. It parses only the routing subset described in `references/specification-routing.md`, so it must report limited routing validation when Kavash did not run. This bundled summary lets Intent Layer preserve the same boundary without requiring Kavash at runtime.
+When Kavash Spec Kit is selected by the repository/user and authorized for the work, its `references/spec-integrity.md`, `references/spec-profiles.md`, readiness gate, and `check_spec.py` govern specification profile selection, finalization, full modular validation, migration, and amendment. Intent Layer does not replace or weaken that workflow. It parses only the routing subset described in `references/specification-routing.md`, so it must report limited routing validation when Kavash did not run. This bundled summary lets Intent Layer preserve the same boundary without requiring Kavash at runtime.

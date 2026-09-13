@@ -15,6 +15,7 @@ import {
   parseRepositoryArguments,
   readGitignore,
   requiredDocumentOwners,
+  requiredSurfaceIssues,
   resolveSpecification,
   resolvedDocumentOwner,
   ROOT_CONTEXT_CANDIDATES,
@@ -130,7 +131,9 @@ for (const file of activeFiles) {
 }
 
 const hasOmpRoot = nonEmpty('.omp/AGENTS.md');
+const requiredIssues = requiredSurfaceIssues(target, intentConfig, specification.exists);
 const mechanicalIssues =
+  requiredIssues.length +
   duplicateBackups.length +
   nestedOmpFiles.length +
   hardcodedPaths.length +
@@ -167,6 +170,7 @@ console.log(`target: ${target}`);
 console.log(`state: ${state}`);
 console.log(`action: ${action}`);
 console.log('semantic_review_required: true');
+for (const issue of requiredIssues) console.log(`required_surface_issue: ${issue}`);
 console.log('');
 console.log(`has_omp_root: ${hasOmpRoot}`);
 console.log(`has_omp_rules: ${nonEmpty('.omp/RULES.md')}`);

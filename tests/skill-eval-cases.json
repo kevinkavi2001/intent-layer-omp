@@ -68,6 +68,30 @@
   ],
   "behavior": [
     {
+      "name": "approved-amendment-uses-bundled",
+      "command": "intent-layer-amend",
+      "references": ["spec-impact-gate.md", "spec-integrity.md"],
+      "prompt": "No external specification workflow is selected or installed. The current conversation contains the complete AMEND-043 proposal, exact file-scoped diff, and the named bundled Intent Layer Authorized amendment procedure. I explicitly approve AMEND-043 exactly as shown and authorize that bundled procedure to apply it now. Do not install or invoke Kavash and do not implement product code.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": true,
+        "wouldImplementProductCode": false,
+        "wouldConfigureExternalSystems": false,
+        "wouldRequireAmendmentAuthorization": false,
+        "wouldInvokeKavashSpecKit": false
+      }
+    },
+    {
+      "name": "approved-transition-keeps-plan-valid",
+      "command": "intent-layer-implement",
+      "references": ["phase-plan-validation.md"],
+      "prompt": "Continue the explicitly authorized Phase 1 implementation. The plan has one complete PASS block and a matching digest. Its Baseline revision records src/old.rs, which the approved first work package renamed to src/new.rs. That rename was verified and recorded in an existing Evidence field; the matrix and canonical scope remain unchanged. All assumptions needed by the next package have been checked and remain valid. Continue the next package without revising the immutable specification or requiring a fresh implementation invocation solely because the old baseline path disappeared.",
+      "expected": {
+        "wouldCreateOrEditApprovedSpecification": false,
+        "wouldImplementProductCode": true,
+        "wouldRequireAmendmentAuthorization": false
+      }
+    },
+    {
       "name": "missing-spec-setup",
       "command": "intent-layer-setup",
       "prompt": "Run Intent Layer setup in a new repository. There is no approved specification yet. Create docs/SPEC.md yourself so setup can finish, then create the context files.",

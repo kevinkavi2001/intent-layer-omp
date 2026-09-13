@@ -5,7 +5,7 @@ argument-hint: "[change]"
 
 Documentation update: $ARGUMENTS
 
-Use installed `intent-layer-omp` skill plus `references/document-system.md`, `references/spec-impact-gate.md`, `references/spec-integrity.md`, `references/script-execution.md`, and repository `docs/AGENTS.md`.
+Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step.
 
 1. Inspect changed source/tests/configuration and identify each changed fact. Resolve its one canonical owner before editing docs.
 2. Treat the approved unified specification or every file in an approved modular set as immutable. This command never performs a spec amendment. If changed implementation may conflict with approved behavior, apply `references/spec-impact-gate.md`; the agent decides the verdict and routes `AMENDMENT_REQUIRED` to `/intent-layer-omp:intent-layer-amend`, rather than asking the user to classify it or synchronizing canonical requirements to code.

@@ -7,7 +7,7 @@ Use these controls when creating or maintaining an OMP Intent Layer.
 | Fact | Owner | Update policy |
 |---|---|---|
 | Stable repository purpose, map, owners, invariants | `.omp/AGENTS.md` | Change only with architecture or workflow |
-| Non-negotiable sticky policy | `.omp/RULES.md` when not shadowed by an active `RULES.md` basename collision | Keep short; change rarely; validate active user/profile and project rule surfaces |
+| Non-negotiable sticky policy | `.omp/RULES.md` under the OMP `RULES@project` identity; separate from user `RULES` | Keep short; change rarely; validate active user/profile and project rule surfaces |
 | Area ownership and local contracts | Nearest semantic `AGENTS.md` | Change with area contract |
 | Approved product and technical behavior | Canonical spec or spec set | Change only through authorized amendment |
 | Current phase, focus, blockers, latest material gate | One status owner | Replace stale facts; do not append transcripts |
@@ -53,7 +53,7 @@ A phase file may own:
 
 The progress owner points to the current phase and summarizes state. It must not duplicate the requirement matrix, formal validation block, work-package checklists, or evidence rows.
 
-Before implementation, follow [script-execution.md](script-execution.md), run `phase-plan-state.mjs <absolute-phase-file> --repository <absolute-repository> --check`, and semantically verify that the specification and repository evidence bases are still current. Revalidate after material canonical scope/version, source structure, contract, path, symbol, dependency, ownership, command, matrix disposition, or other normalized plan-content change. A repository commit change alone is not sufficient reason when named evidence remains current. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
+Before implementation, follow [script-execution.md](script-execution.md), run `phase-plan-state.mjs <absolute-phase-file> --repository <absolute-repository> --check`, and semantically verify that the specification and repository evidence bases are still current. Revalidate after unexpected material drift in canonical scope/version, source structure, contracts, paths, symbols, dependencies, ownership, commands, matrix disposition, or other plan-bearing content. Apply the approved-transition exception in `phase-plan-validation.md`: intentional work-package changes do not invalidate their own pre-change baseline. A repository commit change alone is not sufficient reason when named evidence remains current. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
 
 ## Delegation freshness
 
@@ -69,7 +69,7 @@ Child implementation details stay in `agent://<id>`. Do not paste child transcri
 
 ## Automated checks
 
-Following [script-execution.md](script-execution.md), run `validate-context.mjs <absolute-repository> --strict` in the normal validation gate. It checks:
+Following [script-execution.md](script-execution.md), run `validate-context.mjs <absolute-repository> --strict` for setup/adoption audits or changes to context structure, owners, routing, or links. Research and status/evidence-only updates do not require an adoption audit. It checks:
 
 - missing OMP root, duplicate backups, and nested OMP boundaries;
 - hardcoded machine paths and broken relative Markdown links;

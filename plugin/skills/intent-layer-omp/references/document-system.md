@@ -61,7 +61,7 @@ This configuration affects Intent Layer validation only. It does not create an O
 | Artifact | Owns | Must not own |
 |---|---|---|
 | `.omp/AGENTS.md` | Compact startup map, loading order, owner paths, stable cross-project invariants, command routes | Current status, full architecture manual, tool tutorials |
-| `.omp/RULES.md` | Small non-negotiable set intended to remain sticky in long sessions; effective only when no active `RULES.md` basename collision shadows it | Delegation mechanics, phase details, broad engineering handbook |
+| `.omp/RULES.md` | Small non-negotiable set intended to remain sticky in long sessions; project identity `RULES@project` coexists with user `RULES`; check actual regular-rule identity conflicts | Delegation mechanics, phase details, broad engineering handbook |
 | `docs/AGENTS.md` | Documentation ownership and targeted loading/editing rules | Product behavior or current phase status |
 | Configured specification root | Approved desired product and technical behavior in unified mode; canonical manifest and global routing in modular mode | Progress, blockers, test history, implementation updates |
 | Declared modular modules | Approved non-overlapping semantic requirements and contracts | Progress, mixed lifecycle/version state, undeclared ownership |
@@ -172,7 +172,7 @@ If scenario and spec disagree, spec wins and scenario is stale. Never treat a fu
 5. Require a current `PASS` or `PASS_WITH_WARNINGS` plus matching digest before implementation, then re-read exact canonical closure for each work package.
 6. Update checkbox/evidence only after code and validation prove it.
 7. Close by converting every matrix row to requirement-level implementation/no-change, automated, and smoke/manual proof; then record phase gates, deferrals, and exit criteria.
-8. Freeze completed checklist as historical regression evidence. Do not treat it as current status.
+8. Set `Phase lifecycle: completed` and an immutable `Evidence revision` in its `Completion evidence` section, then freeze the checklist as historical regression evidence. Do not treat it as current status.
 9. Create next phase checklist only after user requests next phase.
 
 ## Progress and archive lifecycle
@@ -216,7 +216,7 @@ Router bodies remain short. They point; they do not duplicate truth.
 
 ## Externally managed root blocks
 
-An already-configured provider may place generated routing inside a recognized exact marker pair in a standalone root `AGENTS.md`. Preserve only the recognized marker-managed region as external content. Intent Layer validation ignores that body for ownership, stale-path, and duplication checks, but continues validating all human-authored content outside it. Never infer a provider-managed region from prose or broad headings, never ignore or replace the entire root file, and report unmatched or duplicate recognized markers.
+An already-configured provider may place generated routing inside a recognized exact marker pair in a standalone root `AGENTS.md`. Preserve only the recognized marker-managed region as external content. Intent Layer validation ignores that body for ownership, stale-path, and duplication checks, but continues validating all human-authored content outside it. Because `.omp/AGENTS.md` shadows standalone root `AGENTS.md` at the same depth, add a capability-specific route to the exact preserved region and verify effective OMP loading. Never infer a provider-managed region from prose or broad headings, never ignore or replace the entire root file, and report unmatched or duplicate recognized markers.
 
 ## Tool and memory compatibility
 

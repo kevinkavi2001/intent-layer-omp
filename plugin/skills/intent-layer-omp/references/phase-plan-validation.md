@@ -74,9 +74,19 @@ The permitted implementation updates are narrower: checkbox state, values on exi
 
 The state check proves only structural gate consistency and that plan-bearing checklist text matches the validated version. It does not prove specification or repository assumptions remain current.
 
+Each of the eight validation fields must occur exactly once and have a nonempty value. Duplicate or conflicting fields invalidate the gate; the first value never wins.
+
+## Baseline versus remaining assumptions
+
+`Current repository evidence` records the pre-change observation used to approve the plan. Record an immutable Git commit in `Baseline revision` before validation. If the baseline contains uncommitted changes, preserve a scoped diff/snapshot and identify it in the evidence basis; the helper cannot validate that snapshot automatically.
+
+An approved rename, deletion, replacement, or migration is execution progress when it matches the planned transition. Preserve the baseline and matrix. Record the old-to-new mapping and observed proof in existing evidence fields or `Completion evidence`; verify the resulting state and assumptions still needed by remaining packages. Do not invalidate a plan merely because its own approved work changed a baseline path or symbol.
+
+Revalidate unexpected deviations, newly invalid dependencies or acceptance assumptions, and any plan-bearing text change. Do not use this exception to excuse unplanned drift. At closeout, record `Phase lifecycle: completed` and `Evidence revision: <immutable Git commit>` inside `Completion evidence`. Historical paths are checked against that revision and historical commands are no longer current execution gates. If no committed evidence snapshot is available, report historical verification as unavailable; never invent a revision or create an unauthorized commit.
+
 ## Staleness and revalidation
 
-Revalidate when a material dependency changes:
+Revalidate when a material dependency changes outside an approved transition:
 
 - plan-bearing checklist content, including any requirement-matrix disposition or other matrix field;
 - referenced specification version, lifecycle, requirement, module, or amendment;

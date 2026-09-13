@@ -2,8 +2,10 @@
 
 ## Discovery facts
 
+Supported baseline: OMP 18.1.18 or newer. Recheck these behaviors on upgrades; older versions may use different rule identities.
+
 - Native project-context discovery walks from the process working directory toward the repository root and stops at the nearest non-empty `.omp/` directory. If that selected directory lacks `AGENTS.md` or `RULES.md`, discovery does not continue upward to find the missing file.
-- At the selected boundary, `.omp/RULES.md` is designed to stay sticky, but OMP deduplicates active rules by basename. A later active `RULES.md` can shadow it.
+- At the selected boundary, `.omp/RULES.md` is sticky under identity `RULES@project`; user sticky `RULES.md` has identity `RULES`. Both coexist. Ordinary rules use extensionless basenames, so a regular `RULES@project.md` or `.mdc` can collide with project sticky context; a regular `RULES.md` or `.mdc` can collide with user sticky context. Disabled rules are omitted. Verify effective discovery before changing any rule.
 - Named rule descriptions are cataloged; bodies load on demand.
 - Skills and commands load on invocation or task match.
 - Project `.omp/agents/*.md`, user agents, and installed plugin agents can supply task workers.
@@ -12,7 +14,7 @@
 - Native OMP project settings are separate from context discovery: they are working-directory scoped, use the current working directory's `.omp/`, and do not search ancestors.
 - Installed plugin commands and agents need not be copied into each target repository.
 
-The config root is `<home>/<PI_CONFIG_DIR-or-.omp>`. `OMP_PROFILE` selects the profile and takes precedence over `PI_PROFILE` even when explicitly empty; empty or `default` selects the default profile. Named profiles use `<config-root>/profiles/<name>/agent` and ignore a competing `PI_CODING_AGENT_DIR`. The default profile honors that override, otherwise using `<config-root>/agent`. In a live session OMP propagates its resolved named profile and agent directory to children; the helper also handles these environment variables in standalone runs. It does not load OMP dotenv files or infer an unpropagated CLI `--profile`. OMP's XDG data/state/cache redirection does not relocate `getAgentDir()`, which owns these rule files. Check this directory together with project rules: project `.omp/rules/RULES.md`, active user `rules/RULES.md`, and active user sticky `RULES.md` can suppress project `.omp/RULES.md` through basename collision.
+The config root is `<home>/<PI_CONFIG_DIR-or-.omp>`. `OMP_PROFILE` selects the profile and takes precedence over `PI_PROFILE` even when explicitly empty; empty or `default` selects the default profile. Named profiles use `<config-root>/profiles/<name>/agent` and ignore a competing `PI_CODING_AGENT_DIR`. The default profile honors that override, otherwise using `<config-root>/agent`. In a live session OMP propagates its resolved named profile and agent directory to children; the helper also handles these environment variables in standalone runs. It does not load OMP dotenv files or infer an unpropagated CLI `--profile`. OMP's XDG data/state/cache redirection does not relocate `getAgentDir()`, which owns these rule files. Check this directory together with project rules using the scope-specific identities above. Normal project and user sticky files do not collide.
 
 If the selected environment profile name is malformed, Intent Layer's helpers warn and continue with default-profile directory resolution (including a non-inherited `PI_CODING_AGENT_DIR` override), not a named-profile guess. Correct the environment and rerun to verify active-user rule checks. This warning makes an existing OMP layer `needs-review` in state detection and fails strict validation; ordinary validation continues without an exception. It is reported separately from sticky-rule shadowing findings.
 
@@ -25,6 +27,12 @@ Dependency ownership is a conservative approximation: an untracked `node_modules
 OMP reads `.codex/AGENTS.md` only at user scope. A repository's `.codex/AGENTS.md` is not an OMP root or local context node; standalone `AGENTS.md` is the project convention.
 
 Do not put `alwaysApply: true` on a routing file under `.omp/rules/`. That turns an on-demand router into full every-turn context and defeats progressive disclosure.
+
+## Same-depth context and provider guidance
+
+OMP selects one project context file per directory depth. Native `.omp/AGENTS.md` has priority over standalone `AGENTS.md` at that depth. Preserving a provider-managed block in the standalone root does not inject its body.
+
+During setup, preserve the block and add a short capability-specific route in `.omp/AGENTS.md`: when that provider is relevant, read the exact managed region of standalone root `AGENTS.md`. Do not copy the generated body. Inspect OMP's effective prompt to confirm the root route and required sticky rules are active, then follow the route to verify the intended provider region is retrievable. Do not claim both root bodies are automatically active. Preserve applicable ancestor/local guidance at other depths.
 
 ## Placement table
 
@@ -105,7 +113,7 @@ A modular repository replaces the conventional `docs/SPEC.md` entry with a confi
 ## Anti-patterns
 
 - Nested `.omp/AGENTS.md` used as a directory node.
-- Any project or active user/profile rule named `RULES.md` that shadows the intended project sticky `.omp/RULES.md`.
+- A regular rule whose identity collides with a required sticky rule; verify effective loading before reconciliation.
 - Absolute clone paths.
 - Current phase copied into root, sticky rules, rule summaries, README, and startup docs.
 - Full unified specs, every modular module, or every future phase plan loaded at session start.

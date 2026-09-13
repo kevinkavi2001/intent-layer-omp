@@ -110,7 +110,7 @@ Without configured isolation, parallel writes are safe only on disjoint files. W
 
 ## Batch contract
 
-Use shared context once:
+Use shared context once for genuinely shared constraints and contracts. Do not include wave-wide requirement rows; each task receives only its own rows and closure:
 
 ```text
 # Goal

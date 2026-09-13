@@ -1,27 +1,29 @@
 # Bundled script execution
 
-Use this protocol whenever an Intent Layer workflow runs a bundled Node script. Command expansion does not guarantee a current working directory or expose the plugin installation path, so never rely on `node scripts/...`, a repository-relative plugin path, or a guessed versioned cache location.
+Use OMP 18.1.18 or newer. Its native `bash` tool resolves internal skill URLs to installed paths. This works from marketplace commands without knowing an installation/cache directory.
 
-1. Capture the target repository as an absolute path before changing directories. Capture a phase checklist as an absolute path too, or pass its repository-relative path together with `--repository <absolute-repository>`.
-2. If the loaded skill attribution provides a trusted absolute skill directory, run the requested file from that directory using its absolute path. Ordinary slash-command expansion does not provide this path, so the resource-materialization branch below is the normal command workflow.
-3. Otherwise read the exact OMP resources below with the `:raw` selector and materialize their complete source unchanged in one newly created temporary directory:
-   - every script needs `skill://intent-layer-omp/scripts/common.mjs:raw`;
-   - `validate-context.mjs` also needs `skill://intent-layer-omp/scripts/phase-plan-state.mjs:raw`;
-   - read the requested script from `skill://intent-layer-omp/scripts/<script-name>:raw`.
-   OMP normally summarizes long code files when no selector is supplied; summaries omit source and cannot be executed. `:raw` disables that summarization. If output is truncated, request consecutive raw ranges such as `:raw:1-200` and `:raw:201-400` until EOF, without gaps or overlaps. Copy only source text, never tool wrappers, line labels, or truncation/elision notices. Do not execute incomplete materializations. Run `node --check` on every materialized file before invoking the entry point; syntax success alone does not prove a faithful copy.
-4. Run Node against the absolute materialized script path and absolute target arguments. Do not scan or glob OMP caches to locate an installation.
-5. Remove only the temporary directory created for this invocation after capturing stdout, stderr, and exit status. If cleanup cannot be proved safe, leave it and report the exact path.
-
-Canonical forms:
+1. Capture the target repository and checklist as absolute paths. Never assume the current working directory is the installed skill directory.
+2. Run the installed helper directly through OMP's `bash` tool:
 
 ```text
-node <absolute-script-path>/detect-state.mjs <absolute-repository>
-node <absolute-script-path>/analyze-structure.mjs <absolute-repository>
-node <absolute-script-path>/estimate-tokens.mjs <absolute-repository>
-node <absolute-script-path>/validate-context.mjs <absolute-repository> --strict
-node <absolute-script-path>/phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository> [--check]
+node skill://intent-layer-omp/scripts/validate-context.mjs <absolute-repository> --strict
+node skill://intent-layer-omp/scripts/detect-state.mjs <absolute-repository>
+node skill://intent-layer-omp/scripts/analyze-structure.mjs <absolute-repository>
+node skill://intent-layer-omp/scripts/phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository> --check
 ```
 
-The scripts inspect or validate the target repository. They do not establish semantic truth, and the target repository does not need to use Node.
+Quote filesystem arguments for the active shell. Do not append `:raw` to an executable URL. Resource resolution is an OMP tool feature, not ordinary terminal or Node syntax.
 
-All executable helpers support `--help`; invalid options exit with status 2. On `phase-plan-state.mjs`, `--repository` resolves a relative checklist path and checks that its real path is inside that repository. It does not inspect source, tests, or the specification: the agent must separately compare those evidence bases with current reality.
+3. Capture stdout, stderr, and exit status. The entry point resolves sibling imports itself. Do not read or transcribe helper source merely to execute it.
+
+## Fallback only after a demonstrated resolution failure
+
+If trusted skill attribution or a resource result supplies an absolute source path, run that original file directly. Do not scan or glob OMP caches or guess versioned directories.
+
+If neither method works, prefer a byte-preserving filesystem copy of the complete scripts directory from a verified source. Only when no such mechanism exists may source be materialized: read `skill://intent-layer-omp/scripts/<script-name>:raw` and each relative import with complete consecutive raw ranges until EOF. Every script needs `common.mjs`; `validate-context.mjs` also needs `phase-plan-state.mjs` and `context-freshness.mjs`. Copy only source, never wrappers or line labels. Compare original bytes/hashes when available and run `node --check` on every file. If fidelity or completeness cannot be established, stop; syntax success alone is insufficient.
+
+Use one new temporary directory, absolute script/target paths, and remove only that invocation's verified temporary directory after capturing results. Never change a target repository to make scripts discoverable.
+
+## Helper scope
+
+All executable helpers support `--help`; invalid options exit 2. `phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository>` reports state; add `--check` to enforce readiness. Repository containment is checked, but specification and source semantics remain the agent's responsibility. The target repository need not use Node.

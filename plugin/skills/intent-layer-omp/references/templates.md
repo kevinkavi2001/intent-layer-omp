@@ -65,6 +65,8 @@ For any unexpected implementation change, the agent compares the exact change wi
 
 ## Tool boundaries
 
+- When a configured provider is needed, read its exact managed region in standalone root `AGENTS.md` if present; OMP loads this root map instead of that file at the same depth. Preserve provider content there and avoid copying it here.
+
 - Route evidence questions by capability: current source/configuration for present facts, repository-wide graph intelligence for structural relationships, native LSP for point-level language facts, exact search for literals and paths, native OMP tools for mutation/testing/Git/review, and configured durable memory for historical rationale.
 - Start from a named file, symbol, or area; broaden only when targeted evidence cannot safely answer the task.
 - Prefer symbol, range, or structural context over full-source reads. Reuse unchanged session evidence; re-read after changes or when another range is needed.
@@ -114,7 +116,7 @@ Keep root preferably under 2,000 approximate tokens. Detailed command bodies sta
 
 Keep preferably under 700 approximate tokens. Do not place delegation mechanics, current status, architecture manual, full tool policy, or copied spec text here.
 
-After creating or reconciling this file, run strict validation and resolve every reported `RULES.md` basename collision. Resolve the active user directory using the profile/config-root precedence in `references/omp-surfaces.md`. A project `.omp/rules/RULES.md`, active user `rules/RULES.md`, or active user sticky `RULES.md` can shadow this project sticky surface.
+After creating or reconciling this file, run strict validation and verify effective OMP rule loading. On OMP 18.1.18+, project sticky identity is `RULES@project`; user sticky identity is `RULES`. They coexist. Regular rules with those exact extensionless names may collide. Resolve only verified conflicts, preserving user policy.
 
 ## Optional `.omp/intent-layer.json`
 
@@ -600,6 +602,8 @@ Default path: `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md`. Follow established eq
 
 Planning note: This file owns Phase {N} execution and evidence. It does not own global current status; see `PROGRESS.md`. It cannot change approved behavior.
 
+Baseline revision: {immutable Git commit for pre-change evidence, or unavailable with reason}
+
 Canonical scope:
 
 - Specification root/profile: `{specification-root}` - `{unified|modular}` - version/status {metadata}
@@ -632,7 +636,7 @@ Canonical scope:
 
 ## 3. Requirement implementation matrix
 
-Every in-scope requirement or constraint must have one row. `Required closure` names the dependencies, acceptance criteria, cross-cutting obligations, and non-goals that must travel with the canonical item. `Current repository evidence` records only observed present facts. `Planned target` records the future implementation destination and must never be presented as current evidence. Use `N/A - no repository implementation yet` when that is the observed baseline; never invent a current symbol.
+Every in-scope requirement or constraint must have one row. `Required closure` names the dependencies, acceptance criteria, cross-cutting obligations, and non-goals that must travel with the canonical item. `Current repository evidence` records observed pre-change facts, tied to `Baseline revision` when available. Planned execution may intentionally replace them; verify resulting behavior through completion evidence rather than rewriting the baseline. `Planned target` records the future implementation destination and must never be presented as current evidence. Use `N/A - no repository implementation yet` when that is the observed baseline; never invent a current symbol.
 
 | Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |
 |---|---|---|---|---|---|---|
@@ -722,9 +726,12 @@ Non-blocking warnings: pending
 Validated at: pending
 Revalidation triggers: canonical scope/version change; material source, contract, path, symbol, dependency, ownership, command, or plan-content change
 
-Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
+Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Approved planned changes do not invalidate the pre-change baseline; compare remaining assumptions and expected transitions as defined in `references/phase-plan-validation.md`. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
 
 ## Completion evidence
+
+Phase lifecycle: active
+Evidence revision: pending
 
 During closeout, convert every requirement matrix row into one or more proof rows. Do not infer a pass from a completed package checkbox.
 
@@ -733,7 +740,7 @@ During closeout, convert every requirement matrix row into one or more proof row
 | {initially empty} | | | | | |
 ````
 
-After closeout, add a short archive note inside `Completion evidence`: completed checklist is historical regression evidence and does not own current status. Keep it in that section so a later closeout check does not invalidate the plan digest.
+After closeout, set `Phase lifecycle: completed` and `Evidence revision: <immutable implementation commit>` inside `Completion evidence`. If Git evidence is unavailable, report the limitation and verify historical locators manually. Do not create a commit without authorization. Add a short archive note inside `Completion evidence`: completed checklist is historical regression evidence and does not own current status. Keep it in that section so a later closeout check does not invalidate the plan digest.
 
 ## Optional `.omp/rules/<domain>.md` router
 

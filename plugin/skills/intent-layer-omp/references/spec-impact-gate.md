@@ -57,15 +57,17 @@ Only `/intent-layer-omp:intent-layer-amend` performs this section. Detection-onl
 
 For `AMENDMENT_REQUIRED`, prepare the complete proposal required by `references/spec-integrity.md` plus a focused canonical diff. List every file and canonical locator that would change, including mechanically required modular version/lifecycle synchronization. Separately list downstream owners that may need changes.
 
-Then ask exactly one approval question in this form:
+Before approval, resolve the repository/user-selected workflow and check availability. If none is selected, name the bundled `spec-integrity.md` Authorized amendment procedure as the default. If a selected external workflow is unavailable, report that and offer the bundled route before obtaining approval; never substitute workflows after approval. Then ask exactly one approval question in this form:
 
 ```text
-Approve AMEND-<id> exactly as shown, including the listed files, and authorize Kavash Spec Kit to apply it?
+Approve AMEND-<id> exactly as shown, including the listed files, and authorize <selected workflow> to apply it?
 ```
 
 The user may approve another already-selected specification workflow instead. Silence, implementation authorization, a phase command, or a general request to continue is not amendment authorization. Approval must identify the displayed amendment unambiguously and authorize its listed scope. If scope changes after approval, show a revised diff and obtain new approval.
 
-## Kavash handoff
+## Selected workflow and optional Kavash handoff
+
+For the approved bundled route, apply the Authorized amendment procedure in [spec-integrity.md](spec-integrity.md), including coordinated metadata, exact scope, and semantic readiness review. No external skill is required. Full external checker results must never be claimed from Intent Layer routing checks.
 
 This handoff occurs only inside `/intent-layer-omp:intent-layer-amend`. Do not load Kavash merely to classify a change. After the user explicitly approves the amendment and authorizes Kavash:
 

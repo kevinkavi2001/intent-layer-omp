@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { phasePlanState, planDigest, VALIDATION_FIELDS } from '../plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs';
+import { inspectCommands, safePlannedPath, phaseReferenceState } from '../plugin/skills/intent-layer-omp/scripts/context-freshness.mjs';
 import {
   activeOmpAgentDirectory,
   INTENT_LAYER_WORKFLOW_COMMAND_NAMES,
@@ -424,10 +426,10 @@ test('ships version 2.4 development metadata with unified and modular specificat
   assert.ok(changelog.indexOf('## Unreleased') < changelog.indexOf('## 2.3.0 - 2026-09-01'));
   assert.match(readme, /Marketplace installation is the supported distribution contract/i);
   assert.match(readme, /tests\/omp-command-e2e\.mjs/);
-  assert.match(readme, /`RULES\.md` basename collisions that shadow an existing sticky rule/i);
+  assert.match(readme, /sticky identities `RULES@project`.*`RULES`/i);
   assert.match(readme, /recorded digest no longer matches plan-bearing content/i);
   assert.match(readme, /fenced examples that impersonate validation headings or fields/i);
-  assert.match(readFileSync(path.join(skillRoot, 'SKILL.md'), 'utf8'), /^---\nname: intent-layer-omp\n/);
+  assert.match(readFileSync(path.join(skillRoot, 'SKILL.md'), 'utf8'), /^---\r?\nname: intent-layer-omp\r?\n/);
   for (const name of ['document-system.md', 'spec-impact-gate.md', 'spec-integrity.md', 'specification-routing.md', 'templates.md']) {
     assert.equal(readFileSync(path.join(skillRoot, 'references', name), 'utf8').length > 500, true);
   }
@@ -460,7 +462,7 @@ test('defines installation-independent bundled script execution', () => {
   assert.match(protocol, /skill:\/\/intent-layer-omp\/scripts\/<script-name>/);
   assert.match(protocol, /absolute (?:target-)?repository|absolute-repository/i);
   assert.match(protocol, /Do not scan or glob OMP caches/i);
-  assert.match(protocol, /every script needs `skill:\/\/intent-layer-omp\/scripts\/common\.mjs:raw`/i);
+  assert.match(protocol, /Every script needs `common\.mjs`/i);
   assert.match(protocol, /<script-name>:raw/);
   assert.match(protocol, /until EOF/);
   assert.match(protocol, /phase-plan-state\.mjs <absolute-checklist> --repository <absolute-repository>/);
@@ -494,7 +496,7 @@ test('materialized context validator keeps its complete dependency closure', () 
   const materialized = path.join(root, 'materialized');
   const materializedValidator = path.join(materialized, 'validate-context.mjs');
   try {
-    for (const name of ['common.mjs', 'phase-plan-state.mjs', 'validate-context.mjs']) {
+    for (const name of ['common.mjs', 'phase-plan-state.mjs', 'context-freshness.mjs', 'validate-context.mjs']) {
       write(
         root,
         `materialized/${name}`,
@@ -526,9 +528,9 @@ test('keeps skill invocation explicit, narrow, and command-driven', () => {
   assert.match(description, /never load for ordinary coding/i);
   assert.match(description, /specification authoring/i);
   assert.match(description, /external-system installation and configuration/i);
-  assert.match(skill, /plugin is command-driven/i);
-  assert.match(skill, /Do not load it for ordinary coding/i);
-  assert.match(skill, /Never copy this skill body into `.omp\/AGENTS\.md`, `.omp\/RULES\.md`/i);
+  assert.match(skill, /invoked command owns its procedure/i);
+  assert.match(skill, /Never load for ordinary coding/i);
+  assert.match(skill, /Never copy this skill body into sticky project context/i);
   assert.match(readme, /## Invocation model/);
   assert.match(readme, /full skill is not an always-on coding policy/i);
   for (const content of [skill, setup]) {
@@ -690,7 +692,7 @@ test('makes spec-impact classification agent-owned and Kavash handoff approval-g
   assert.match(amend, /initial proposal pass is read-only/i);
   assert.match(amend, /Do not write any file during this proposal pass/i);
   assert.match(amend, /read `skill:\/\/kavash-spec-kit`/i);
-  assert.match(amend, /only its `Explicit amendment of an approved specification` route/i);
+  assert.match(amend, /follow its `Explicit amendment of an approved specification` route/i);
   assert.match(amend, /never authorize implementation/i);
   assert.doesNotMatch(implement, /skill:\/\/kavash-spec-kit/);
   assert.match(closeout, /closeout backstop/i);
@@ -717,7 +719,7 @@ test('uses proportional runtime observation, progressive debugging, and a repeat
   assert.match(debugging, /Do not automatically spawn agents/i);
   assert.match(debugging, /Do not create a persistent investigation document/i);
 
-  assert.match(skill, /same normalized failure class occurs twice/i);
+  assert.match(skill, /repeated normalized failure triggers/i);
   assert.match(skill, /references\/progressive-debugging\.md/);
   assert.match(implement, /Read `references\/progressive-debugging\.md` only when/i);
   assert.match(closeout, /Read `references\/progressive-debugging\.md` only when/i);
@@ -930,7 +932,8 @@ test('documents OMP context loading and live concurrency behavior accurately', (
   const surfaces = readFileSync(path.join(skillRoot, 'references', 'omp-surfaces.md'), 'utf8');
   const skill = readFileSync(path.join(skillRoot, 'SKILL.md'), 'utf8');
   const delegation = readFileSync(path.join(skillRoot, 'references', 'delegation-workflow.md'), 'utf8');
-  for (const content of [surfaces, skill]) {
+  assert.match(skill, /references\/omp-surfaces\.md/);
+  for (const content of [surfaces]) {
     assert.match(content, /walks from the process working directory toward the repository root/i);
     assert.match(content, /nearest non-empty `.omp\/` directory/i);
     assert.match(content, /does not continue upward/i);
@@ -1050,7 +1053,7 @@ test('keeps automatic external-system setup and project-specific coupling out of
 
   assert.doesNotMatch(combined, /\b[A-Z]:[\\/]/);
   assert.match(combined, /never (?:install|installs|configure|configures)[^\n]*(?:MCP|memory)/i);
-  assert.match(combined, /Language and framework support is neutral[^\n]+repository-local approved Markdown specification root/i);
+  assert.match(combined, /Detect the target stack from its own manifests/i);
   assert.doesNotMatch(combined, /Promptzie-specific|promptzie-builder/i);
   assert.doesNotMatch(combined, /GitNexus|Graphify|CODEX_DAILY_BRIEF|restart-app\.mjs|build-app\.mjs/i);
 });
@@ -1344,11 +1347,11 @@ test('detects sticky RULES basename shadowing in the active agent directory', ()
   const root = createValidProject();
   const agentDirectory = mkdtempSync(path.join(tmpdir(), 'intent-layer-agent-'));
   try {
-    write(agentDirectory, 'rules/RULES.md', '# User regular rule\n');
+    write(agentDirectory, 'rules/RULES@project.md', '# User regular rule\n');
     const result = runWithEnvironment(validator, [root, '--strict'], { PI_CODING_AGENT_DIR: agentDirectory });
     assert.equal(result.status, 1);
     assert.match(result.stdout, /active_omp_agent_directory_source: PI_CODING_AGENT_DIR/);
-    assert.match(result.stdout, /Active user regular rule .* shadows sticky RULES candidates/);
+    assert.match(result.stdout, /Regular rule .* can shadow sticky rule .*identity RULES@project/);
   } finally {
     rmSync(agentDirectory, { recursive: true, force: true });
   }
@@ -1358,14 +1361,14 @@ test('does not report absent sticky RULES candidates as actively shadowed', () =
   const root = mkdtempSync(path.join(tmpdir(), 'intent-layer-project-rules-'));
   const agentDirectory = mkdtempSync(path.join(tmpdir(), 'intent-layer-empty-agent-'));
   try {
-    write(root, '.omp/rules/RULES.md', '# Project regular rule\n');
+    write(root, '.omp/rules/RULES@project.md', '# Project regular rule\n');
     const withoutSticky = ompRuleShadowing(root, { activeAgent: { directory: agentDirectory, source: 'test' } });
     assert.deepEqual(withoutSticky.findings, []);
 
     write(root, '.omp/RULES.md', '# Project sticky rule\n');
     const withSticky = ompRuleShadowing(root, { activeAgent: { directory: agentDirectory, source: 'test' } });
     assert.equal(withSticky.findings.length, 1);
-    assert.match(withSticky.findings[0], /shadows an existing sticky RULES candidate/);
+    assert.match(withSticky.findings[0], /can shadow sticky rule/);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(agentDirectory, { recursive: true, force: true });
@@ -1454,7 +1457,7 @@ test('review regressions: legal Markdown does not mask actual stale paths or com
   assert.match(result.stdout, /Stale backticked path.*src\/missing.rs/);
   assert.match(result.stdout, /Stale backticked path.*\.\/missing/);
   assert.match(result.stdout, /Stale backticked path.*src\/missingdir/);
-  assert.match(result.stdout, /no root `package.json`/);
+  assert.match(result.stdout, /no package.json exists at its working directory/);
 });
 
 test('review regressions: mixed-case immutability and Kavash underscore IDs are valid', () => {
@@ -1727,6 +1730,7 @@ test('keeps provider-generated output outside canonical ownership until delibera
 
 test('preserves recognized provider-managed blocks but validates human root content', () => {
   const root = createValidProject();
+  writeFileSync(path.join(root, '.omp/AGENTS.md'), readFileSync(path.join(root, '.omp/AGENTS.md'), 'utf8') + '\nFor graph work read the provider-managed block in standalone `AGENTS.md`.\n');
   write(
     root,
     'AGENTS.md',
@@ -1791,7 +1795,7 @@ test('rejects accidental Node package commands in a Rust project', () => {
   writeFileSync(rootFile, `${readFileSync(rootFile, 'utf8')}Run npm run check.\n`);
   const result = run(validator, root, '--strict');
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /no root `package\.json` exists/);
+  assert.match(result.stdout, /no package.json exists at its working directory/);
 });
 
 test('validates repository-native Make and Just recipes without language assumptions', () => {
@@ -2112,4 +2116,179 @@ test('all bundled Node scripts pass syntax checking', () => {
     const result = spawnSync(process.execPath, ['--check', path.join(skillRoot, 'scripts', name)], { encoding: 'utf8' });
     assert.equal(result.status, 0, `${name}\n${result.stdout}\n${result.stderr}`);
   }
+});
+
+
+test('validation fields reject duplicate, conflicting, and empty values without consuming the next line', () => {
+  let valid = phasePlanFixture('PASS');
+  valid = valid.replace('Validated plan digest: pending', `Validated plan digest: ${planDigest(valid)}`);
+  assert.equal(phasePlanState(valid).implementationReady, true);
+  for (const field of VALIDATION_FIELDS) {
+    const line = valid.split('\n').find(line => line.startsWith(`${field}:`));
+    for (const replacement of [line + '\n' + line, `${field}:`]) {
+      const result = phasePlanState(valid.replace(line, replacement));
+      assert.equal(result.implementationReady, false, field);
+      assert.ok(result.fieldIssues.length > 0, field);
+    }
+  }
+  const root = createValidProject();
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', valid.replace('Blocking findings: none', 'Blocking findings: none\nBlocking findings: unresolved security requirement'));
+  const result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Blocking findings: expected one field/);
+});
+
+test('planned targets may be absent while current evidence must exist and traversal remains invalid', () => {
+  const root = createValidProject();
+  const planned = phasePlanFixture().replace('| `src/lib.rs` symbol `READY` | `cargo test` |', '| `src/new-feature.rs` symbol `READY` | `cargo test` |').replace('- Target: `src/lib.rs`', '- Target: `src/new-feature.rs`');
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', planned);
+  let result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', planned.replace('`src/lib.rs`', '`src/missing-current.rs`'));
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Stale backticked path.*missing-current/);
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', planned.replace('- Target: `src/new-feature.rs`', '- Target: `../../escape.rs`'));
+  result = run(validator, root, '--strict');
+  assert.match(result.stdout, /Unsafe planned path/);
+  assert.equal(safePlannedPath(root, path.resolve(root, '..', 'escape.rs')), false);
+});
+
+test('approved source transitions preserve baseline evidence and completed phases use historical revisions', () => {
+  const root = createValidProject();
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', windowsHide: true });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  write(root, 'src/retired.rs', 'pub const OLD: bool = true;\n');
+  git('add', '.');
+  git('-c', 'user.name=Intent Layer Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Record baseline fixture');
+  const revision = git('rev-parse', 'HEAD');
+  let plan = phasePlanFixture('PASS').replace('Canonical scope:', `Baseline revision: ${revision}\n\nCanonical scope:`)
+    .replace('| `src/lib.rs` symbol `READY` | `cargo test` |', '| `src/new-feature.rs` symbol `READY` | `cargo test` |')
+    .replace('- Target: `src/lib.rs`', '- Target: `src/new-feature.rs`');
+  plan = plan.replace('Validated plan digest: pending', `Validated plan digest: ${planDigest(plan)}`);
+  rmSync(path.join(root, 'src/lib.rs'));
+  write(root, 'src/new-feature.rs', 'pub const READY: bool = true;\n');
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', plan);
+  let result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(phasePlanState(plan).implementationReady, true);
+  plan = plan.replace('## Completion evidence', `## Completion evidence\n\nPhase lifecycle: completed\nEvidence revision: ${revision}\n\nObserved proof: \`src/retired.rs\`. Historical command: \`npm run retired-gate\`.`);
+  rmSync(path.join(root, 'src/retired.rs'));
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', plan);
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(phasePlanState(plan).implementationReady, true, 'Closeout metadata must preserve digest');
+  // Existence today must not pass as proof of existence in the recorded revision.
+  write(root, 'src/not-in-history.rs', '// created later\n');
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', plan.replace('Observed proof: `src/retired.rs`', 'Observed proof: `src/not-in-history.rs`'));
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Stale backticked path.*not-in-history/);
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', plan.replace(`Evidence revision: ${revision}`, 'Evidence revision: unavailable (uncommitted snapshot)'));
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /REVIEW: Historical evidence revision unavailable/);
+  assert.equal(phaseReferenceState('Phase lifecycle: completed\nEvidence revision: abcdef123').completed, false, 'Incidental lifecycle text must not disable current checks');
+});
+
+test('scoped package, workspace, Cargo, Make and Just commands use their actual owners', () => {
+  const root = createValidProject('javascript');
+  write(root, 'packages/api/package.json', '{"name":"@test/api","scripts":{"verify-api":"node --version"}}');
+  write(root, 'packages/api/Cargo.toml', '[package]\nname="api"\nversion="0.1.0"\n');
+  write(root, 'packages/api/Makefile', 'verify-api:\n\t@echo ok\n');
+  write(root, 'packages/api/justfile', 'verify-api:\n  echo ok\n');
+  const commands = [
+    'cd packages/api && npm run verify-api', 'npm --prefix packages/api run verify-api',
+    'pnpm -C packages/api run verify-api', 'yarn --cwd packages/api run verify-api',
+    'bun --cwd packages/api run verify-api', 'npm run verify-api --workspace @test/api',
+    'pnpm --filter @test/api run verify-api', 'cargo test --manifest-path packages/api/Cargo.toml',
+    'make -C packages/api verify-api', 'make -f Makefile -C packages/api verify-api',
+    'just --justfile packages/api/justfile verify-api', 'bun test', 'npm run check -- --prefix ignored-script-argument',
+  ];
+  const audit = inspectCommands(root, commands.map(command => ({ file: 'test.md', command })), [path.join(root, 'packages/api/package.json')]);
+  assert.deepEqual(audit, { errors: [], unverified: [] });
+  write(root, 'docs/PROGRESS.md', '# Progress\nCurrent focus: command validation\n' + commands.map(command => `Run \`${command}\`.`).join('\n') + '\n```sh\ncd packages/api\nnpm run verify-api\n```\n');
+  const result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const missing = inspectCommands(root, ['npm --prefix packages/api run missing', 'cargo test --manifest-path absent/Cargo.toml', 'make -C packages/api missing', 'just --justfile packages/api/justfile missing'].map(command => ({ file: 'test.md', command })));
+  assert.equal(missing.errors.length, 4);
+  const unsupported = inspectCommands(root, ['npm --workspaces run unavailable', 'pnpm --filter "api*" run unavailable', 'npm -w @test/api -w other run unavailable', 'npm run verify-api && echo done'].map(command => ({ file: 'test.md', command })));
+  assert.equal(unsupported.errors.length, 0);
+  assert.equal(unsupported.unverified.length, 4);
+});
+
+test('required sticky, progress, checkpoint and rules surfaces reject empty files and malformed state', () => {
+  const root = createValidProject();
+  for (const owner of ['.omp/RULES.md', 'docs/PROGRESS.md', 'docs/CURRENT_TASK.md', 'docs/RULES.md']) {
+    const original = readFileSync(path.join(root, owner), 'utf8');
+    write(root, owner, '  \n');
+    const result = run(validator, root, '--strict');
+    assert.equal(result.status, 1, owner);
+    assert.match(result.stdout, /Missing, unreadable, or empty required surface/);
+    const state = run(detector, root);
+    assert.match(state.stdout, /needs-review/);
+    write(root, owner, original);
+  }
+  for (const checkpoint of ['# Current Task\nStatus: banana', '# Current Task\nStatus: active\nGoal: implement', '# Current Task\nStatus: idle\nStatus: active']) {
+    write(root, 'docs/CURRENT_TASK.md', checkpoint);
+    assert.equal(run(validator, root, '--strict').status, 1);
+  }
+  write(root, 'docs/CURRENT_TASK.md', checkpointFields.map(field => `${field}: ${field === 'Status' ? 'active' : 'none'}`).join('\n'));
+  assert.equal(run(validator, root, '--strict').status, 0);
+});
+
+test('ordinary sticky scopes coexist and disabled regular rules do not shadow them', () => {
+  const root = createValidProject();
+  const agentDirectory = path.join(root, 'test-profile');
+  write(agentDirectory, 'RULES.md', '# User sticky\n');
+  const inspect = () => ompRuleShadowing(root, { activeAgent: { directory: agentDirectory, source: 'test' } }).findings;
+  assert.deepEqual(inspect(), []);
+  write(root, '.omp/rules/RULES@project.mdc', '---\nenabled: false\n---\n# Disabled\n');
+  assert.deepEqual(inspect(), []);
+  write(root, '.omp/rules/RULES@project.mdc', '---\nenabled: true\n---\n# Enabled\n');
+  assert.equal(inspect().length, 1);
+  write(agentDirectory, 'rules/RULES.md', '# Collides with user sticky only\n');
+  assert.equal(inspect().length, 2);
+});
+
+test('provider-managed root guidance requires explicit routing and still contributes raw context weight', () => {
+  const root = createValidProject();
+  write(root, 'AGENTS.md', '<!-- gortex:communities:start -->\nProvider guidance\n<!-- gortex:communities:end -->\n');
+  let result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /provider-managed|managed guidance/);
+  const map = readFileSync(path.join(root, '.omp/AGENTS.md'), 'utf8');
+  write(root, '.omp/AGENTS.md', map + '\nFor graph work read the provider-managed block in standalone `AGENTS.md`.\n');
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout);
+  write(root, 'AGENTS.md', '<!-- gortex:communities:start -->\n' + 'Guidance '.repeat(2500) + '\n<!-- gortex:communities:end -->\n');
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /AGENTS.md is .*tokens/);
+});
+
+test('workflow context is bounded, research has no adoption gate, and amendment has a bundled fallback', () => {
+  const skill = readFileSync(path.join(skillRoot, 'SKILL.md'), 'utf8');
+  assert.ok(skill.length / 4 < 2000, 'Router should fit a small initial context budget');
+  for (const name of commandNames) {
+    const command = readFileSync(path.join(pluginRoot, 'commands', `${name}.md`), 'utf8');
+    assert.match(command, /load only reference sections needed for the current step/);
+    assert.ok((skill.length + command.length) / 4 < 5000, name);
+  }
+  const research = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-research.md'), 'utf8');
+  assert.match(research, /Do not run adoption validation or create missing Intent Layer owners/);
+  const amend = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-amend.md'), 'utf8');
+  assert.match(amend, /Before requesting approval, resolve.*workflow and confirm it is available/);
+  assert.match(amend, /If none is selected, use the bundled/);
+  assert.match(amend, /authorize <selected workflow>/);
+  assert.match(amend, /do not install tools or silently substitute a workflow after approval/);
+  const delegate = readFileSync(path.join(pluginRoot, 'commands', 'delegate-task.md'), 'utf8');
+  const shared = fencedBlockContaining(delegate, '# Goal');
+  assert.doesNotMatch(shared, /# Traceability|requirement rows/);
+  const individual = fencedBlockContaining(delegate, '# Target');
+  assert.match(individual, /only this task's requirement rows/);
 });

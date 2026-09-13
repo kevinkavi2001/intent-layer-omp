@@ -25,6 +25,7 @@ import {
   OPTIONAL_DOCUMENT_OWNERS,
   readGitignore,
   requiredDocumentOwners,
+  requiredSurfaceIssues,
   resolveSpecification,
   resolvedDocumentOwner,
   specificationExecutionHeadings,
@@ -34,6 +35,7 @@ import {
   withoutFencedBlocks,
 } from './common.mjs';
 import { phasePlanState } from './phase-plan-state.mjs';
+import { inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let targetArgument;
@@ -142,6 +144,8 @@ const active = [...new Set([...routingSurfaces, ...deliveryFiles])];
 
 const errors = [];
 const warnings = [];
+const unverified = [];
+const unverifiedEvidence = new Set();
 warnings.push(...intentConfig.warnings);
 warnings.push(...specification.warnings);
 const generatedRoots = new Set(DEFAULT_IGNORED_DIRS);
@@ -255,48 +259,69 @@ function markdownLinkDestinations(content) {
 
 for (const file of active) {
   const content = readSurface(file);
+  const phase = phaseFiles.includes(file) ? phaseReferenceState(content) : undefined;
+  const referenceLines = phase ? phaseReferenceLines(content) : [{ text: withoutFencedBlocks(content), planned: false }];
   const inspectableContent = withoutFencedBlocks(content);
   for (const match of hardcodedAbsolutePaths(inspectableContent))
     errors.push(`Hardcoded absolute path in ${file}: ${match}`);
 
-  const markdownLinks = markdownLinkDestinations(inspectableContent);
-  for (const link of markdownLinks) {
-    if (!link || link.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
-    const withoutAnchor = link.split('#')[0];
-    if (!withoutAnchor || /[{}<>]/.test(withoutAnchor)) continue;
-    let decoded = withoutAnchor;
-    try { decoded = decodeURIComponent(withoutAnchor); } catch { /* Keep literal malformed escapes inspectable. */ }
-    const resolved = path.resolve(path.dirname(path.join(target, file)), decoded);
-    if (!existsSync(resolved)) errors.push(`Broken relative Markdown link in ${file}: ${link}`);
-  }
-
-  const codeSpans = [...inspectableContent.matchAll(/`([^`\n]+)`/g)].map((match) => match[1].trim());
-  for (const value of codeSpans) {
-    const withoutAnchor = value.split('#')[0].replace(/[.,;:]$/, '');
-    if (!withoutAnchor || /\s|[*?{}<>$|]/.test(withoutAnchor)) continue;
-    if (/^[a-z][a-z0-9+.-]*:/i.test(withoutAnchor)) continue;
-    if (/^\/[a-z][a-z0-9:_-]*$/i.test(withoutAnchor)) continue;
-    const contextDirectory = path.dirname(path.join(target, file));
-    const firstSegment = withoutAnchor.replace(/^\.\//, '').split('/')[0];
-    const knownDirectory = [target, contextDirectory].some((base) => existsSync(path.join(base, firstSegment)));
-    const looksLikePath =
-      withoutAnchor.startsWith('./') ||
-      withoutAnchor.startsWith('../') ||
-      withoutAnchor.endsWith('/') ||
-      (withoutAnchor.includes('/') && (knownDirectory || /\.[a-z][a-z0-9_-]*$/i.test(withoutAnchor))) ||
-      looksLikeRootProjectFile(withoutAnchor);
-    if (!looksLikePath) continue;
-    if (generatedRoots.has(firstSegment)) continue;
-    const candidates =
-      withoutAnchor.startsWith('./') || withoutAnchor.startsWith('../')
-        ? [path.resolve(contextDirectory, withoutAnchor)]
-        : [path.resolve(target, withoutAnchor), path.resolve(contextDirectory, withoutAnchor)];
-    if (!candidates.some((candidate) => existsSync(candidate))) {
-      errors.push(`Stale backticked path in ${file}: ${value}`);
+  const historicalAvailable = phase?.completed && revisionAvailable(target, phase.revision);
+  const baselineAvailable = phase?.baselineRevision && revisionAvailable(target, phase.baselineRevision);
+  if (phase?.completed && !historicalAvailable) unverifiedEvidence.add(`Historical evidence revision unavailable: ${file}`);
+  if (phase?.baselineRevision && !baselineAvailable) unverifiedEvidence.add(`Baseline revision unavailable: ${file}`);
+  for (const { text: referenceText, planned, baseline } of referenceLines) {
+    const referenceRevision = baseline && baselineAvailable ? phase.baselineRevision : historicalAvailable ? phase.revision : undefined;
+    const historicalUnknown = phase?.completed && !historicalAvailable && !referenceRevision;
+    const referenceExists = (candidate) => referenceRevision
+      ? revisionContains(target, referenceRevision, candidate)
+      : historicalUnknown || existsSync(candidate);
+    const markdownLinks = markdownLinkDestinations(referenceText);
+    for (const link of markdownLinks) {
+      if (!link || link.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
+      const withoutAnchor = link.split('#')[0];
+      if (!withoutAnchor || /[{}<>]/.test(withoutAnchor)) continue;
+      let decoded = withoutAnchor;
+      try { decoded = decodeURIComponent(withoutAnchor); } catch { /* Keep literal malformed escapes inspectable. */ }
+      const resolved = path.resolve(path.dirname(path.join(target, file)), decoded);
+      if (planned) {
+        if (!safePlannedPath(target, resolved)) errors.push(`Unsafe planned path in ${file}: ${link}`);
+      } else if (!referenceExists(resolved)) {
+        errors.push(`Broken relative Markdown link in ${file}: ${link}`);
+      }
     }
+
+    const codeSpans = [...referenceText.matchAll(/`([^`\n]+)`/g)].map((match) => match[1].trim());
+    for (const value of codeSpans) {
+      const withoutAnchor = value.split('#')[0].replace(/[.,;:]$/, '');
+      if (!withoutAnchor || /\s|[*?{}<>$|]/.test(withoutAnchor)) continue;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(withoutAnchor)) continue;
+      if (/^\/[a-z][a-z0-9:_-]*$/i.test(withoutAnchor)) continue;
+      const contextDirectory = path.dirname(path.join(target, file));
+      const firstSegment = withoutAnchor.replace(/^\.\//, '').split('/')[0];
+      const knownDirectory = [target, contextDirectory].some((base) => existsSync(path.join(base, firstSegment)));
+      const looksLikePath =
+        withoutAnchor.startsWith('./') ||
+        withoutAnchor.startsWith('../') ||
+        withoutAnchor.endsWith('/') ||
+        (withoutAnchor.includes('/') && (knownDirectory || /\.[a-z][a-z0-9_-]*$/i.test(withoutAnchor))) ||
+        looksLikeRootProjectFile(withoutAnchor);
+      if (!looksLikePath) continue;
+      if (generatedRoots.has(firstSegment) && !planned) continue;
+      const candidates =
+        withoutAnchor.startsWith('./') || withoutAnchor.startsWith('../')
+          ? [path.resolve(contextDirectory, withoutAnchor)]
+          : [path.resolve(target, withoutAnchor), path.resolve(contextDirectory, withoutAnchor)];
+      if (planned) {
+        if (!candidates.some((candidate) => safePlannedPath(target, candidate))) errors.push(`Unsafe planned path in ${file}: ${value}`);
+      } else if (!candidates.some((candidate) => referenceExists(candidate))) {
+        errors.push(`Stale backticked path in ${file}: ${value}`);
+      }
+    }
+
   }
 
-  const tokens = approximateTextTokens(content);
+  // Count externally managed text too; ownership exclusions are not token exclusions.
+  const tokens = approximateTextTokens(read(path.join(target, file)));
   const budget =
     file === '.omp/AGENTS.md'
       ? 2_000
@@ -336,19 +361,11 @@ function commandContent(content) {
   }).join('\n');
 }
 
-function commandReferences(pattern) {
-  const references = [];
-  for (const file of active) {
-    const content = commandContent(readSurface(file));
-    for (const match of content.matchAll(pattern)) references.push({ file, name: match[1] });
-  }
-  return references;
-}
-
 function mechanicallyExplicitCommandTexts(content) {
   const lines = commandContent(content ?? '').split('\n');
   const fenced = fencedLineMask(lines);
   const candidates = new Set();
+  let fencedDirectory;
   const add = (value) => {
     let normalized = String(value ?? '').trim().replace(/[.,;:]+$/, '').trim();
     if (normalized.startsWith('`') && normalized.endsWith('`')) {
@@ -360,9 +377,15 @@ function mechanicallyExplicitCommandTexts(content) {
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (fenced[index]) {
-      if (!/^ {0,3}(?:`{3,}|~{3,})/.test(line)) add(line);
+      if (/^ {0,3}(?:`{3,}|~{3,})/.test(line)) { fencedDirectory = undefined; continue; }
+      const directory = line.trim().match(/^cd\s+(.+)$/);
+      if (directory) {
+        // A single directory change is inspectable; complex shell state is not.
+        fencedDirectory = fencedDirectory ? `${fencedDirectory} && ${line.trim()}` : line.trim();
+      } else add(fencedDirectory ? `${fencedDirectory} && ${line.trim()}` : line);
       continue;
     }
+    fencedDirectory = undefined;
 
     let hasInlineCommand = false;
     for (const match of line.matchAll(/`([^`\n]+)`/g)) {
@@ -381,94 +404,15 @@ function mechanicallyExplicitCommandTexts(content) {
   return [...candidates];
 }
 
-function taskRunnerReferences(kind) {
-  const references = [];
-  for (const file of active) {
-    for (const candidate of mechanicallyExplicitCommandTexts(readSurface(file))) {
-      const command = candidate.replace(/^\$\s+/, '').trim();
-      const tokens = command.split(/\s+/).map((token) => token.replace(/[.,;:]+$/, ''));
-      if (kind === 'make' && /^(?:g?make)$/.test(tokens[0])) {
-        let skipNext = false;
-        for (const token of tokens.slice(1)) {
-          if (skipNext) {
-            skipNext = false;
-            continue;
-          }
-          if (/^(?:-C|-f|-I|-o|-W|--directory|--file|--makefile|--include-dir|--old-file|--assume-old|--what-if|--new-file|--assume-new|--eval|--jobserver-style|--output-sync)$/.test(token)) {
-            skipNext = true;
-            continue;
-          }
-          if (token.startsWith('-') || /^[A-Za-z_][A-Za-z0-9_]*=\S+$/.test(token)) continue;
-          if (/^[a-zA-Z0-9_.-]+$/.test(token)) references.push({ file, name: token });
-        }
-      } else if (kind === 'just' && tokens[0] === 'just') {
-        const recipe = tokens[1];
-        if (recipe && !recipe.startsWith('-') && /^[a-zA-Z0-9_-]+$/.test(recipe)) {
-          references.push({ file, name: recipe });
-        }
-      }
-    }
-  }
-  return references;
-}
-
-const packageScriptReferences = commandReferences(/\b(?:npm|pnpm|yarn|bun)\s+run\s+([a-zA-Z0-9:_-]+)/g);
-packageScriptReferences.push(
-  ...commandReferences(/\b(?:npm|pnpm|yarn|bun)\s+(test)\b/g),
-);
-const packageFile = path.join(target, 'package.json');
-if (packageScriptReferences.length > 0 && !existsSync(packageFile)) {
-  errors.push('Package script command is referenced, but no root `package.json` exists.');
-} else if (existsSync(packageFile)) {
-  try {
-    const packageJson = JSON.parse(read(packageFile));
-    const scripts = new Set(Object.keys(packageJson.scripts || {}));
-    for (const reference of packageScriptReferences) {
-      if (!scripts.has(reference.name)) {
-        errors.push(`Missing package script referenced in ${reference.file}: ${reference.name}`);
-      }
-    }
-  } catch (error) {
-    errors.push(`Cannot parse package.json for declared-command freshness checks: ${error.message}`);
-  }
-}
-
-const makeReferences = taskRunnerReferences('make');
-const makeFile = ['Makefile', 'makefile', 'GNUmakefile'].find((file) => existsSync(path.join(target, file)));
-if (makeReferences.length > 0 && !makeFile) {
-  errors.push('Make target is referenced, but no root Makefile exists.');
-} else if (makeFile) {
-  const targets = new Set(
-    [...read(path.join(target, makeFile)).matchAll(/^([a-zA-Z0-9_.-]+)\s*:(?!=)/gm)].map((match) => match[1]),
-  );
-  for (const reference of makeReferences) {
-    if (!targets.has(reference.name)) {
-      errors.push(`Missing Make target referenced in ${reference.file}: ${reference.name}`);
-    }
-  }
-}
-
-const justReferences = taskRunnerReferences('just');
-const justFile = ['justfile', 'Justfile'].find((file) => existsSync(path.join(target, file)));
-if (justReferences.length > 0 && !justFile) {
-  errors.push('Just recipe is referenced, but no root justfile exists.');
-} else if (justFile) {
-  const recipes = new Set(
-    [...read(path.join(target, justFile)).matchAll(/^([a-zA-Z][a-zA-Z0-9_-]*)(?:\s+[^:]*)?:/gm)].map(
-      (match) => match[1],
-    ),
-  );
-  for (const reference of justReferences) {
-    if (!recipes.has(reference.name)) {
-      errors.push(`Missing Just recipe referenced in ${reference.file}: ${reference.name}`);
-    }
-  }
-}
-
-const cargoReferenced = active.some((file) => /\bcargo\s+(?:build|check|clippy|doc|fmt|run|test)\b/.test(commandContent(readSurface(file))));
-if (cargoReferenced && !existsSync(path.join(target, 'Cargo.toml'))) {
-  errors.push('Cargo command is referenced, but no root `Cargo.toml` exists.');
-}
+const commandEntries = active.flatMap((file) => {
+  const content = readSurface(file);
+  // Frozen evidence is verified against its revision, not today's task runners.
+  if (phaseFiles.includes(file) && phaseReferenceState(content).completed) return [];
+  return mechanicallyExplicitCommandTexts(content).map((command) => ({ file, command }));
+});
+const commandAudit = inspectCommands(target, commandEntries, allFiles);
+errors.push(...commandAudit.errors);
+unverified.push(...commandAudit.unverified);
 
 for (const file of active.filter((item) => item.startsWith('.omp/rules/') || item.startsWith('.omp/commands/') || item.startsWith('.omp/agents/'))) {
   const content = readSurface(file);
@@ -533,6 +477,11 @@ const ruleShadowing = ompRuleShadowing(target);
 warnings.push(...ruleShadowing.findings);
 warnings.push(...ruleShadowing.warnings);
 const hasSpecFirstSystem = specification.exists;
+errors.push(...requiredSurfaceIssues(target, intentConfig, hasSpecFirstSystem));
+if (markerState.blocks.some((block) => block.starts > 0) && rootContent.trim() &&
+    !/standalone[^\n]*`AGENTS\.md`|`AGENTS\.md`[^\n]*(?:managed|provider)/i.test(rootContent)) {
+  warnings.push('OMP root shadows standalone AGENTS.md; route its needed provider-managed region explicitly and verify effective loading.');
+}
 
 for (const [defaultOwner, equivalentOwner] of Object.entries(intentConfig.documentEquivalents)) {
   const equivalentPath = path.join(target, equivalentOwner);
@@ -642,6 +591,9 @@ for (const phaseFile of phaseFiles) {
   const matrix = h2Section(content, 'requirement implementation matrix');
   const visibleContent = withoutFencedBlocks(content);
   const planState = phasePlanState(content);
+  for (const issue of planState.fieldIssues) {
+    if (planState.blocks.length) warnings.push(`Invalid phase validation field in ${phaseFile}: ${issue}`);
+  }
   const validation = planState.blocks[0];
   if (planState.blocks.length > 1) {
     warnings.push(`Phase checklist must contain exactly one formal validation block: ${phaseFile}`);
@@ -753,6 +705,7 @@ for (const phaseFile of phaseFiles) {
     if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !/^sha256:[a-f0-9]{64}$/.test(planState.recordedDigest)) {
       warnings.push(`Passing phase plan validation lacks a SHA-256 plan digest: ${phaseFile}`);
     }
+    if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !planState.implementationReady) warnings.push(`Passing phase validation is not internally consistent: ${phaseFile}`);
     if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !planState.digestMatches) {
       warnings.push(`Passing phase plan validation digest does not match normalized plan content: ${phaseFile}`);
     }
@@ -814,6 +767,11 @@ console.log(`errors: ${errors.length}`);
 for (const issue of errors) console.log(`  ERROR: ${issue}`);
 console.log(`warnings: ${warnings.length}`);
 for (const issue of warnings) console.log(`  WARN: ${issue}`);
+console.log(`unverified_evidence: ${unverifiedEvidence.size}`);
+for (const issue of unverifiedEvidence) console.log(`  REVIEW: ${issue}`);
+console.log(`unverified_commands: ${unverified.length}`);
+for (const issue of unverified) console.log(`  REVIEW: ${issue}`);
+console.log('context_budget_scope: raw repository files only; inspect effective OMP prompt for imports, provider guidance, memory, skills, and loaded references');
 console.log('semantic_review_required: true');
 console.log(
   'note: structural and freshness checks cannot prove semantic truth; verify ownership and claims against code and canonical docs.',

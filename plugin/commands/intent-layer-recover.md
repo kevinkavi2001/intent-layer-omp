@@ -5,7 +5,9 @@ argument-hint: "[task]"
 
 Recovery context: $ARGUMENTS
 
-Use installed `intent-layer-omp` skill, `references/spec-impact-gate.md`, `references/script-execution.md`, and repository `docs/SESSION_START.md` if present. This is recovery, not routine startup.
+Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This is recovery, not routine startup.
+
+For source freshness, follow `Baseline versus remaining assumptions` in `references/phase-plan-validation.md`: approved transitions are progress; unexpected drift or changed plan text requires revalidation.
 
 1. Confirm process working directory/worktree is intended repository. Ignore hardcoded paths in old notes.
 2. Read root `.omp/AGENTS.md`, then current `docs/PROGRESS.md` or established status owner.

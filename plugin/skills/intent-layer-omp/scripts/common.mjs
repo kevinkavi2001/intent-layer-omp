@@ -540,23 +540,53 @@ function nonEmptyFile(file) {
 
 export function ompRuleShadowing(target, options = {}) {
   const activeAgent = options.activeAgent || activeOmpAgentDirectory(options.environment, options.home);
-  const projectSticky = path.join(target, '.omp', 'RULES.md');
-  const projectRegular = path.join(target, '.omp', 'rules', 'RULES.md');
-  const userRegular = path.join(activeAgent.directory, 'rules', 'RULES.md');
-  const userSticky = path.join(activeAgent.directory, 'RULES.md');
   const findings = [];
-  const projectStickyExists = nonEmptyFile(projectSticky);
-  const userStickyExists = nonEmptyFile(userSticky);
-  if (nonEmptyFile(projectRegular) && (projectStickyExists || userStickyExists)) {
-    findings.push('Project `.omp/rules/RULES.md` shadows an existing sticky RULES candidate; rename the regular rule.');
-  }
-  if (nonEmptyFile(userRegular) && (userStickyExists || projectStickyExists)) {
-    findings.push(`Active user regular rule \`${toPosix(userRegular)}\` shadows sticky RULES candidates.`);
-  }
-  if (userStickyExists && projectStickyExists) {
-    findings.push(`Active user sticky rule \`${toPosix(userSticky)}\` shadows project \`.omp/RULES.md\`.`);
+  // Supported OMP baseline: 18.1.18. Sticky identity is scope-specific;
+  // ordinary rules are keyed by extensionless basename, not RULES.md.
+  for (const [name, sticky] of [
+    ['RULES@project', path.join(target, '.omp', 'RULES.md')],
+    ['RULES', path.join(activeAgent.directory, 'RULES.md')],
+  ]) {
+    if (!nonEmptyFile(sticky)) continue;
+    for (const dir of [path.join(target, '.omp', 'rules'), path.join(activeAgent.directory, 'rules')]) {
+      for (const extension of ['md', 'mdc']) {
+        const candidate = path.join(dir, `${name}.${extension}`);
+        if (!nonEmptyFile(candidate)) continue;
+        const content = readFileSync(candidate, 'utf8');
+        const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] || '';
+        if (/^enabled:[ \t]*false[ \t]*$/mi.test(frontmatter)) continue;
+        findings.push(`Regular rule \`${toPosix(candidate)}\` can shadow sticky rule \`${toPosix(sticky)}\` (identity ${name}); verify effective OMP discovery before reconciliation.`);
+      }
+    }
   }
   return { ...activeAgent, warnings: activeAgent.warnings || [], findings };
+}
+
+export function requiredSurfaceIssues(target, config, includeOwners = true) {
+  const issues = [];
+  const owners = ['.omp/AGENTS.md', '.omp/RULES.md',
+    ...(includeOwners ? requiredDocumentOwners(config).map((owner) => resolvedDocumentOwner(owner, config)) : [])];
+  for (const owner of owners) {
+    if (!nonEmptyFile(path.join(target, owner))) issues.push(`Missing, unreadable, or empty required surface: ${owner}`);
+  }
+  const checkpoint = path.join(target, resolvedDocumentOwner('docs/CURRENT_TASK.md', config));
+  if (nonEmptyFile(checkpoint)) {
+    const content = withoutFencedBlocks(readFileSync(checkpoint, 'utf8'));
+    const statuses = [...content.matchAll(/^Status:[ \t]*(.*)$/gm)];
+    if (statuses.length !== 1 || !/^(idle|active)$/i.test(statuses[0][1].trim())) {
+      issues.push('Checkpoint must contain exactly one Status: idle or Status: active field.');
+    } else if (statuses[0][1].trim().toLowerCase() === 'active') {
+      for (const field of ['Phase', 'Work package', 'Current step', 'Goal', 'Scope and non-goals', 'Working files', 'Decisions made', 'Validation completed', 'Blockers', 'Next exact action']) {
+        const fields = content.split(/\r?\n/).filter((line) => line.startsWith(`${field}:`));
+        if (fields.length !== 1 || !fields[0].slice(field.length + 1).trim()) issues.push(`Active checkpoint needs one nonempty ${field} field; use none when appropriate.`);
+      }
+    }
+  }
+  const progress = path.join(target, resolvedDocumentOwner('docs/PROGRESS.md', config));
+  if (nonEmptyFile(progress) && !/^[ \t]*(?:[-*][ \t]+)?Current (?:phase|focus|status):[ \t]*\S/im.test(withoutFencedBlocks(readFileSync(progress, 'utf8')))) {
+    issues.push('Progress owner needs a nonempty Current phase, Current focus, or Current status field.');
+  }
+  return issues;
 }
 
 export function managedBlockMarkerState(content) {

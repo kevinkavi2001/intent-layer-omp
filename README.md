@@ -1,5 +1,7 @@
 # Intent Layer OMP 2.4.0-dev.1
 
+Supported OMP baseline: **18.1.18**. Recheck runtime discovery on upgrades.
+
 Development version: includes the approval-gated amendment workflow and reviewed validator fixes. The latest tagged release remains 2.3.0; this development version has no release tag.
 
 Intent Layer OMP sets up and maintains a clean, progressively loaded repository context for [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi).
@@ -51,6 +53,10 @@ Intent Layer OMP does **not**:
 - require Git worktrees, commit-per-task, TDD ordering, or reviewer agents after every edit.
 
 Set external systems up separately if wanted. Intent Layer follows existing repository instructions for systems already configured by the user.
+
+The skill is a compact router: commands own procedures, and references load only for the current step. Run helpers directly with OMP `bash` skill resource resolution; source materialization is only a byte-preserving fallback. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references; inspect combined OMP context during adoption audits. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
+
+Research does not require adoption files or structural validation. Status/evidence-only updates verify changed facts; context validation applies when structure, routing, owners, or links change. Active plans distinguish baseline observations from safe, possibly absent planned targets. Approved source transitions do not invalidate their own baseline. Completed plans retain immutable evidence revisions; unavailable historical verification is reported rather than silently rewritten. Scoped package/Cargo/Make/Just commands are checked in their selected directory; native `bun test` needs no package script. Unsupported shell/selector forms remain explicitly unverified for semantic review.
 
 ## Invocation model
 
@@ -172,7 +178,7 @@ Clear `NO_AMENDMENT` work continues automatically. For `AMENDMENT_REQUIRED`, imp
 /intent-layer-omp:intent-layer-amend AMEND-<id>
 ```
 
-The command begins read-only. It shows the complete amendment and focused canonical diff, then asks one exact approval question. Only after the user approves the displayed amendment and authorizes Kavash does the command read the hidden `skill://kavash-spec-kit` resource and use Kavash's explicit-amendment route. It never selects Kavash's rewrite or codebase-synchronization modes. If approved, it changes only listed canonical sections, required coordinated modular metadata, and affected downstream owners; then it validates and marks affected phase plans stale. Amendment approval never authorizes implementation.
+The command begins read-only. It resolves the repository/user-selected available workflow before showing the complete amendment and focused canonical diff, then asks one exact approval question naming that workflow. If none is selected, the bundled authorized-amendment procedure works without an external skill. Only when Kavash is selected and explicitly authorized does the command read `skill://kavash-spec-kit` and use its explicit-amendment route. It never selects Kavash's rewrite or codebase-synchronization modes. If approved, it changes only listed canonical sections, required coordinated modular metadata, and affected downstream owners; then it validates and marks affected phase plans stale. Amendment approval never authorizes implementation.
 
 ### Step 8: close Phase 1
 
@@ -324,7 +330,7 @@ Declare a non-default specification root, established equivalents, a genuinely s
 | Artifact | Canonical responsibility | Normal loading rule |
 |---|---|---|
 | `.omp/AGENTS.md` | Compact startup map, owner paths, loading order, stable invariants, workflow routes | OMP startup context; keep small |
-| `.omp/RULES.md` | Few non-negotiables intended to remain sticky | Keep very small; validate that no active user/profile or project `RULES.md` collision shadows it |
+| `.omp/RULES.md` | Few non-negotiables intended to remain sticky | Keep very small; check regular `RULES@project.md`/`.mdc` collisions with the project sticky identity |
 | `<area>/AGENTS.md` | Local contracts, entry points, edit order, focused checks | Read nearest applicable node before editing |
 | `docs/AGENTS.md` | Docs ownership and editing/loading policy | Read for docs work or owner ambiguity |
 | Configured specification root | Approved desired product and technical behavior or modular manifest | Enter specification routing here; immutable ordinarily |
@@ -429,9 +435,9 @@ node plugin/skills/intent-layer-omp/scripts/validate-context.mjs <TARGET_PROJECT
 
 The validator checks structural and freshness risks including:
 
-- missing OMP root;
+- missing, unreadable, or empty root/sticky/required document owners, malformed checkpoint status, and incomplete active checkpoint fields;
 - duplicate/backup nodes and every nested non-empty `.omp/` boundary in the project-owned tree, including boundaries under Git-ignored paths because OMP discovery is working-directory based rather than Git based; `node_modules/` and `vendor/` trees without tracked content are treated as dependencies and skipped;
-- active project, user, and profile `RULES.md` basename collisions that shadow an existing sticky rule;
+- potential regular-rule collisions with OMP sticky identities `RULES@project` (project) and `RULES` (user/profile); ordinary project and user sticky rules coexist;
 - hardcoded machine paths;
 - broken Markdown links and stale routed paths;
 - stale backticked paths in canonical delivery documents;
@@ -457,7 +463,7 @@ The validator checks structural and freshness risks including:
 - scenario/glossary files that do not point to the canonical unified range or modular module plus heading/requirement;
 - substantial duplicated instruction lines and suggested context budgets.
 
-For modular mode, scripts deliberately perform only routing-level checks and report `specification_integrity_scope: intent-layer-routing-only`. When Kavash is installed, run its `check_spec.py` against the configured root before phase planning and after authorized amendments for full dependency, lifecycle, version, cross-link, requirement-ID, and traceability validation.
+For modular mode, scripts deliberately perform only routing-level checks and report `specification_integrity_scope: intent-layer-routing-only`. When Kavash is selected and available, run its `check_spec.py` against the configured root before phase planning and after authorized amendments for full dependency, lifecycle, version, cross-link, requirement-ID, and traceability validation.
 
 Automation cannot prove semantic truth. The workflow also compares claims against the approved specification, source, tests, configuration, and established owners.
 

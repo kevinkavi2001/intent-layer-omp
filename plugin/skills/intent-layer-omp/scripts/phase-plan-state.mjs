@@ -112,7 +112,22 @@ export function planDigest(content) {
 
 export function validationField(block, name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return withoutFencedBlocks(block).match(new RegExp(`^${escaped}:\\s*(.*?)\\s*$`, 'im'))?.[1];
+  const matches = [...withoutFencedBlocks(block).matchAll(new RegExp(`^${escaped}:[ \\t]*(.*?)[ \\t]*$`, 'gim'))];
+  return matches.length === 1 ? matches[0][1] : undefined;
+}
+
+export const VALIDATION_FIELDS = Object.freeze([
+  'Status', 'Validated plan digest', 'Specification basis', 'Repository evidence basis',
+  'Blocking findings', 'Non-blocking warnings', 'Validated at', 'Revalidation triggers',
+]);
+
+export function validationFieldIssues(block) {
+  const lines = withoutFencedBlocks(block).split(/\r?\n/);
+  return VALIDATION_FIELDS.flatMap((name) => {
+    const matches = lines.filter((line) => line.toLowerCase().startsWith(`${name.toLowerCase()}:`));
+    if (matches.length !== 1) return [`${name}: expected one field, found ${matches.length}`];
+    return matches[0].slice(name.length + 1).trim() ? [] : [`${name}: empty value`];
+  });
 }
 
 export function nearValidationHeadings(content) {
@@ -127,6 +142,7 @@ export function phasePlanState(content) {
   const digest = planDigest(content);
   const blocks = validationBlocks(content);
   const block = blocks[0] ?? '';
+  const fieldIssues = validationFieldIssues(block);
   const status = validationField(block, 'Status') || 'MISSING';
   const recordedDigest = validationField(block, 'Validated plan digest') || 'MISSING';
   const specificationBasis = validationField(block, 'Specification basis') || 'MISSING';
@@ -154,6 +170,7 @@ export function phasePlanState(content) {
   const implementationReady =
     blocks.length === 1 &&
     headingIssues.length === 0 &&
+    fieldIssues.length === 0 &&
     acceptedStatus &&
     digestMatches &&
     validationFieldsComplete &&
@@ -174,6 +191,7 @@ export function phasePlanState(content) {
     warningsMatchStatus,
     digestMatches,
     headingIssues,
+    fieldIssues,
     implementationReady,
   };
 }
@@ -203,6 +221,7 @@ function main() {
   console.log(`status: ${state.status}`);
   console.log(`validation_block_count: ${state.blocks.length}`);
   console.log(`validation_heading_issue: ${state.headingIssues.join(', ') || 'none'}`);
+  console.log(`validation_field_issues: ${state.fieldIssues.join('; ') || 'none'}`);
   console.log(`plan_digest: ${state.digest}`);
   console.log(`recorded_plan_digest: ${state.recordedDigest}`);
   console.log(`plan_digest_matches: ${state.digestMatches}`);
