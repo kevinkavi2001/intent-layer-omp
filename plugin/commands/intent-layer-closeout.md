@@ -9,7 +9,7 @@ Use the installed `intent-layer-omp` skill as a compact router. Follow this comm
 
 For source freshness, follow `Baseline versus remaining assumptions` in `references/phase-plan-validation.md`: approved transitions are progress; unexpected drift or changed plan text requires revalidation.
 
-1. Resolve named phase from argument, `PROGRESS.md`, or active checklist. Read only root map, current status/checkpoint, phase checklist, exact unified or modular specification and roadmap exit-criterion ranges, related decisions/scenarios/rules, nearest local context, and changed source/tests/configuration.
+1. Resolve named phase from argument, `PROGRESS.md`, or active checklist. Use the current injected root map; reread only if missing, from another repository, or potentially changed. Read current status/checkpoint, phase checklist, exact unified or modular specification and roadmap exit-criterion ranges, related decisions/scenarios/rules, nearest local context, and changed source/tests/configuration.
 2. Follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository> --check`. Require the validated normalized plan to remain current; if material plan content or its specification/repository evidence basis is stale, revalidate before closeout. Verify every requirement matrix row has an implemented or evidence-backed no-change disposition and every work package has implementation and observable acceptance evidence. An orphan row, unchecked item, stale command output, unresolved blocker, missing cross-cutting obligation, or unapproved deferral means incomplete.
 3. Run required fresh automated proof:
    - focused regression checks where still relevant;

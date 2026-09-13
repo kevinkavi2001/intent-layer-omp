@@ -12,7 +12,7 @@ Use the installed `intent-layer-omp` skill as a compact router. Follow this comm
 Main agent owns top-level scope, project intent, shared contracts, dependency graph, file ownership, integration, review routing, and final validation. Subagents implement bounded slices; they do not decide product behavior or redesign shared architecture.
 
 1. Load only enough project context to control the work.
-   - Read root `.omp/AGENTS.md`, current status, active checkpoint, relevant phase checklist, `docs/AGENTS.md`, and applicable local nodes/rules/scenarios. Resolve the configured specification root; load exact unified ranges through an index when useful or exact modular ranges through the root registry.
+   - Use current injected root instructions; read `.omp/AGENTS.md` only if absent, from another repository, or potentially changed. Read current status, active checkpoint, relevant phase checklist, `docs/AGENTS.md`, and applicable local nodes/rules/scenarios. Resolve the configured specification root; load exact unified ranges through an index when useful or exact modular ranges through the root registry.
    - Follow repository-configured capabilities through `references/evidence-routing.md`. Repository owners remain authoritative for intent/state. Do not install or configure code-graph, memory, model, credential, telemetry, or external-service systems.
 
 2. Determine whether delegation is valid.

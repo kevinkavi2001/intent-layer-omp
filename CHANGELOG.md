@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix verified follow-up review findings: fence-aware spec/status checks shared by both helpers, reference-link validation preserving phase reference scope, conservative handling of unquoted Make/Just prose, all GNU make default boundary filenames, common Unix absolute-root detection, empty project-agent body warnings, and reuse of fresh injected root context. Preserve Kavash's unnumbered registry-heading contract and OMP's source-defined profile validation.
+
 Development package version: `2.4.0-dev.1`. This identifies the current development contents separately from tagged release `2.3.0`.
 
 - Complete the twelve OMP compatibility and reliability fixes against OMP 18.1.18: scope-specific sticky identities, explicit routing for hidden provider-managed root guidance, unique nonempty validation fields, direct installed helper execution, a compact conditional skill router, separate planned/current/historical paths, scoped command inspection, nonempty required owners and checkpoint state, baseline-preserving approved transitions, workflow-specific verification, per-child traceability, and a bundled amendment route when no external workflow is selected.

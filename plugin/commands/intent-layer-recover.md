@@ -10,7 +10,7 @@ Use the installed `intent-layer-omp` skill as a compact router. Follow this comm
 For source freshness, follow `Baseline versus remaining assumptions` in `references/phase-plan-validation.md`: approved transitions are progress; unexpected drift or changed plan text requires revalidation.
 
 1. Confirm process working directory/worktree is intended repository. Ignore hardcoded paths in old notes.
-2. Read root `.omp/AGENTS.md`, then current `docs/PROGRESS.md` or established status owner.
+2. Reuse fresh injected root instructions for this repository. Read `.omp/AGENTS.md` if those instructions are absent, belong to a different repository, or may have changed. Then read current `docs/PROGRESS.md` or the established status owner.
 3. Read `docs/CURRENT_TASK.md` only when active. Verify every named file/symbol and next action against current workspace before trusting it.
 4. Inspect working-tree/repository state with available project tools. Preserve user changes; never discard/overwrite unexpected work.
 5. Read nearest applicable local `AGENTS.md` for affected area.

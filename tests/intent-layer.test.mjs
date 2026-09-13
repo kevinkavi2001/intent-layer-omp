@@ -2292,3 +2292,131 @@ test('workflow context is bounded, research has no adoption gate, and amendment 
   const individual = fencedBlockContaining(delegate, '# Target');
   assert.match(individual, /only this task's requirement rows/);
 });
+
+
+test('review A1: fenced spec tracking headings stay examples while visible tracking fails', () => {
+  for (const create of [createValidProject, createValidModularProject]) {
+    const root = create();
+    const owner = create === createValidProject ? 'docs/SPEC.md' : 'docs/spec/domains/readiness.md';
+    const original = readFileSync(path.join(root, owner), 'utf8');
+    write(root, owner, original + '\n```text\n## Current Execution Tracking\n```\n');
+    assert.equal(run(validator, root, '--strict').status, 0);
+    assert.match(run(detector, root).stdout, /spec_execution_sections: 0/);
+    write(root, owner, original + '\n## Current Execution Tracking\n');
+    assert.equal(run(validator, root, '--strict').status, 1);
+    assert.match(run(detector, root).stdout, /spec_execution_sections: 1/);
+  }
+});
+
+test('review A2: fenced status examples agree across detector and validator', () => {
+  const root = createValidProject();
+  for (const owner of ['docs/SESSION_START.md', '.omp/AGENTS.md', '.omp/RULES.md']) {
+    const original = readFileSync(path.join(root, owner), 'utf8');
+    write(root, owner, original + '\n~~~text\nCurrent phase: 3\n~~~\n');
+    assert.equal(run(validator, root, '--strict').status, 0, owner);
+    assert.match(run(detector, root).stdout, /changing_status_in_stable_surfaces: 0/);
+    write(root, owner, original + '\nCurrent phase: 3\n');
+    assert.equal(run(validator, root, '--strict').status, 1, owner);
+    assert.doesNotMatch(run(detector, root).stdout, /changing_status_in_stable_surfaces: 0/);
+    write(root, owner, original);
+  }
+});
+
+test('review A3: reference definitions and explicit missing references are inspected', () => {
+  const root = createValidProject();
+  const owner = 'docs/DECISIONS.md';
+  write(root, owner, '# Decisions\n\n[Guide][guide]\n[guide]: SPEC.md "title"\n[unused]: absent.md\n');
+  let result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Broken relative Markdown link.*absent.md/);
+  write(root, owner, '# Decisions\n\n[Guide][missing]\n');
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Undefined Markdown reference.*missing/);
+  write(root, owner, '# Decisions\n\n[Guide][ guide ]\n[guide][]\n[guide]\n[guide]: <SPEC.md> "title"\n[guide]: ignored-later-definition.md\n\n```text\n[fake]: absent.md\n[x][missing]\n```\nInline example: `[x][not-a-link]`.\n');
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout);
+});
+
+test('review A4: unquoted command cues containing prose do not invent make targets', () => {
+  const root = createValidProject('python');
+  write(root, 'Makefile', 'verify:\n\t@echo ok\n');
+  write(root, 'justfile', 'verify:\n    echo ok\n');
+  const original = readFileSync(path.join(root, '.omp/AGENTS.md'), 'utf8');
+  write(root, '.omp/AGENTS.md', original + '\nRun make after each release.\nUse just when needed.\nRun make verify after each release.\n');
+  let result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout);
+  write(root, '.omp/AGENTS.md', original + '\nRun make missing.\nRun `make verify missing`.\n');
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Missing Make target.*missing/);
+});
+
+test('review A5: Kavash registry keeps its exact unnumbered heading contract', () => {
+  const root = createValidModularProject();
+  const spec = readFileSync(path.join(root, 'docs/spec/SPEC.md'), 'utf8');
+  write(root, 'docs/spec/SPEC.md', spec.replace('## Specification Module Registry', '## 2. Specification Module Registry'));
+  const result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /missing the H2 "Specification Module Registry"/);
+});
+
+test('review A6: all GNU make default filenames identify package boundaries', () => {
+  const root = createValidProject('python');
+  for (const [index, name] of ['Makefile', 'makefile', 'GNUmakefile'].entries()) {
+    write(root, `packages/make${index}/${name}`, 'verify:\n\t@echo ok\n');
+  }
+  const result = run(analyzer, root, '3');
+  assert.equal(result.status, 0, result.stderr);
+  for (let index = 0; index < 3; index++) assert.match(result.stdout, new RegExp(`packages/make${index}[^\\n]*package-boundary`));
+});
+
+test('review B1: standard Unix filesystem roots are not confused with slash commands', () => {
+  const root = createValidProject();
+  const original = readFileSync(path.join(root, '.omp/AGENTS.md'), 'utf8');
+  for (const reference of ['/usr/bin/env', '/etc', '/srv/config/app.conf']) {
+    write(root, '.omp/AGENTS.md', original + `\nRead \`${reference}\`.\n`);
+    const result = run(validator, root, '--strict');
+    assert.equal(result.status, 1, reference);
+    assert.match(result.stdout, /Hardcoded absolute path/, reference);
+  }
+  write(root, '.omp/AGENTS.md', original + '\nUse `/compact`, `/intent-layer-omp:intent-layer-research`, and `https://example.invalid/usr/guide`.\n');
+  assert.equal(run(validator, root, '--strict').status, 0);
+});
+
+test('review B2: project agent frontmatter alone is not an executable role instruction', () => {
+  const root = createValidProject();
+  const metadata = '---\nname: helper\ndescription: A bounded helper.\n---\n';
+  write(root, '.omp/agents/helper.md', metadata + '  \n');
+  let result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /agent.*body|agent.*instructions/i);
+  write(root, '.omp/agents/helper.md', metadata + 'Inspect only the assigned files and report evidence.\n');
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout);
+});
+
+
+test('review A3: reference indirection preserves absent planned targets and protects active links', () => {
+  const root = createValidProject();
+  const planned = phasePlanFixture().replace('| `src/lib.rs` symbol `READY` | `cargo test` |', '| [New target][new] | `cargo test` |').replace('- Target: `src/lib.rs` symbol `READY`', '- Target: [New target][new]');
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', planned + '\n[new]: ../src/not-created-yet.rs\n');
+  let result = run(validator, root, '--strict');
+  assert.equal(result.status, 0, result.stdout);
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', planned + '\n[new]: ../src/not-created-yet.rs\n\nCurrent fact: [target][new].\n');
+  result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Broken relative Markdown link.*not-created-yet/);
+});
+
+test('review C1: entry workflows reuse injected roots and keep stale-context fallbacks', () => {
+  const files = [path.join(pluginRoot, 'agents/intent-layer-builder.md'), path.join(skillRoot, 'references/delegation-workflow.md'),
+    ...['delegate-task', 'intent-layer-implement', 'intent-layer-closeout', 'intent-layer-recover'].map(name => path.join(pluginRoot, 'commands', `${name}.md`))];
+  for (const file of files) {
+    const content = readFileSync(file, 'utf8');
+    assert.match(content, /injected/, file);
+    assert.match(content, /absent|missing/, file);
+    assert.match(content, /changed|fresh/, file);
+    assert.match(content, /nearest applicable local|nearest local|local nodes/, file);
+  }
+});

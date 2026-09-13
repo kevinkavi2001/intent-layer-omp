@@ -145,7 +145,7 @@ Do not paste source files, the full specification, or unrelated matrix rows. Fre
 
 Every child must:
 
-1. Read `.omp/AGENTS.md` when present.
+1. Use the current repository root instructions already injected into the child session. Read `.omp/AGENTS.md` only when absent, from another repository, or potentially changed; non-OMP hosts may need this fallback too.
 2. Follow named truth owners relevant to its slice.
 3. Read nearest applicable local `AGENTS.md` before editing.
 4. Inspect current target code and tests.

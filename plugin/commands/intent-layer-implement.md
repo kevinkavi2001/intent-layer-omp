@@ -7,7 +7,7 @@ Phase implementation: $ARGUMENTS
 
 Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This command authorizes implementation of the named phase only; it does not authorize specification amendment or the next phase.
 
-1. Load targeted context: root map, `PROGRESS.md`, active `CURRENT_TASK.md`, requested phase checklist, relevant roadmap phase, affected decisions/scenarios/glossary/rules, applicable mutable design source, and nearest local `AGENTS.md`.
+1. Use the current injected root map; reread it only if missing, from another repository, or potentially changed. Load targeted context: `PROGRESS.md`, active `CURRENT_TASK.md`, requested phase checklist, relevant roadmap phase, affected decisions/scenarios/glossary/rules, applicable mutable design source, and nearest local `AGENTS.md`.
 2. Enforce the formal readiness gate before any product-code edit.
    - Follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository> --check`.
    - Require `PASS` or `PASS_WITH_WARNINGS`, a matching normalized plan digest, no unresolved blocking findings, and still-current specification/repository evidence bases.

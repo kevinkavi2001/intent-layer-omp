@@ -257,10 +257,52 @@ function markdownLinkDestinations(content) {
   return destinations;
 }
 
+function referenceLabel(label) {
+  return label.replace(/\\([\[\]\\])/g, '$1').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function markdownReferenceDefinitions(content) {
+  const definitions = new Map();
+  for (const match of withoutFencedBlocks(content).matchAll(/^ {0,3}\[([^\]\n]+)\]:[ \t]*(?:\n[ \t]*)?([^\n]+)$/gm)) {
+    const label = referenceLabel(match[1]);
+    // Reuse inline destination parsing for angle brackets, spaces and titles.
+    const destination = markdownLinkDestinations(`](${match[2]})`)[0];
+    if (label && destination !== undefined && !definitions.has(label)) definitions.set(label, destination);
+  }
+  return definitions;
+}
+
+function markdownReferenceLinks(content, definitions, file, used = new Set(), reportUndefined = true) {
+  const destinations = [];
+  // References printed in code spans are examples, not active links.
+  const text = content.replace(/(`+)[\s\S]*?\1(?!`)/g, '');
+  const resolve = (rawLabel, required) => {
+    const label = referenceLabel(rawLabel);
+    if (definitions.has(label)) {
+      used.add(label);
+      destinations.push(definitions.get(label));
+    } else if (required && reportUndefined) errors.push(`Undefined Markdown reference in ${file}: ${rawLabel}`);
+  };
+  // Resolve at usage sites so planned and baseline scopes survive indirection.
+  const withoutDefinitions = text.replace(/^ {0,3}\[([^\]\n]+)\]:[^\n]*$/gm, '');
+  const withoutFullReferences = withoutDefinitions.replace(/(?<!\\)\[([^\]\n]+)\][ \t]*\[([^\]\n]*)\]/g, (_link, text, label) => {
+    resolve(label || text, true);
+    return '';
+  });
+  for (const match of withoutFullReferences.matchAll(/(?<!\\)\[([^\]\n]+)\](?!\()/g)) resolve(match[1], false);
+  return destinations;
+}
+
 for (const file of active) {
   const content = readSurface(file);
   const phase = phaseFiles.includes(file) ? phaseReferenceState(content) : undefined;
   const referenceLines = phase ? phaseReferenceLines(content) : [{ text: withoutFencedBlocks(content), planned: false }];
+  const referenceDefinitions = markdownReferenceDefinitions(content);
+  const usedReferences = new Set();
+  markdownReferenceLinks(withoutFencedBlocks(content), referenceDefinitions, file, usedReferences);
+  for (const [label, destination] of referenceDefinitions) {
+    if (!usedReferences.has(label)) referenceLines.push({ text: '', links: [destination], planned: false });
+  }
   const inspectableContent = withoutFencedBlocks(content);
   for (const match of hardcodedAbsolutePaths(inspectableContent))
     errors.push(`Hardcoded absolute path in ${file}: ${match}`);
@@ -269,13 +311,13 @@ for (const file of active) {
   const baselineAvailable = phase?.baselineRevision && revisionAvailable(target, phase.baselineRevision);
   if (phase?.completed && !historicalAvailable) unverifiedEvidence.add(`Historical evidence revision unavailable: ${file}`);
   if (phase?.baselineRevision && !baselineAvailable) unverifiedEvidence.add(`Baseline revision unavailable: ${file}`);
-  for (const { text: referenceText, planned, baseline } of referenceLines) {
+  for (const { text: referenceText, planned, baseline, links } of referenceLines) {
     const referenceRevision = baseline && baselineAvailable ? phase.baselineRevision : historicalAvailable ? phase.revision : undefined;
     const historicalUnknown = phase?.completed && !historicalAvailable && !referenceRevision;
     const referenceExists = (candidate) => referenceRevision
       ? revisionContains(target, referenceRevision, candidate)
       : historicalUnknown || existsSync(candidate);
-    const markdownLinks = markdownLinkDestinations(referenceText);
+    const markdownLinks = links || [...markdownLinkDestinations(referenceText), ...markdownReferenceLinks(referenceText, referenceDefinitions, file, usedReferences, false)];
     for (const link of markdownLinks) {
       if (!link || link.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
       const withoutAnchor = link.split('#')[0];
@@ -361,7 +403,7 @@ function commandContent(content) {
   }).join('\n');
 }
 
-function mechanicallyExplicitCommandTexts(content) {
+function mechanicallyExplicitCommandTexts(content, file) {
   const lines = commandContent(content ?? '').split('\n');
   const fenced = fencedLineMask(lines);
   const candidates = new Set();
@@ -398,7 +440,14 @@ function mechanicallyExplicitCommandTexts(content) {
       const cue = line.match(
         /^\s*(?:(?:[-*+]\s+)|(?:\d+[.)]\s+))?(?:run|use|execute|invoke|validate with|check with)\s+(.+?)\s*$/i,
       );
-      if (cue) add(cue[1]);
+      if (cue) {
+        // Bare prose is ambiguous after a task-runner cue. Preserve concise
+        // "Run make target" lines; require code markup for additional arguments.
+        const candidate = cue[1].replace(/[.,;:]+$/, '').trim();
+        const runner = candidate.match(/^(make|gmake|just)(?:\s+(.*))?$/);
+        if (!runner || !runner[2] || /^[\w./:-]+$/.test(runner[2])) add(candidate);
+        else unverified.push(`Ambiguous task-runner prose in ${file}: ${candidate}; use inline code or a command fence for executable arguments.`);
+      }
     }
   }
   return [...candidates];
@@ -408,7 +457,7 @@ const commandEntries = active.flatMap((file) => {
   const content = readSurface(file);
   // Frozen evidence is verified against its revision, not today's task runners.
   if (phaseFiles.includes(file) && phaseReferenceState(content).completed) return [];
-  return mechanicallyExplicitCommandTexts(content).map((command) => ({ file, command }));
+  return mechanicallyExplicitCommandTexts(content, file).map((command) => ({ file, command }));
 });
 const commandAudit = inspectCommands(target, commandEntries, allFiles);
 errors.push(...commandAudit.errors);
@@ -416,8 +465,12 @@ unverified.push(...commandAudit.unverified);
 
 for (const file of active.filter((item) => item.startsWith('.omp/rules/') || item.startsWith('.omp/commands/') || item.startsWith('.omp/agents/'))) {
   const content = readSurface(file);
-  const frontmatter = content.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:[ \t]*\r?\n|$)/)?.[1] || '';
+  const frontmatterMatch = content.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:[ \t]*\r?\n|$)/);
+  const frontmatter = frontmatterMatch?.[1] || '';
   if (file.startsWith('.omp/agents/')) {
+    if (frontmatterMatch && !content.slice(frontmatterMatch[0].length).trim()) {
+      warnings.push(`Project agent lacks nonempty body instructions: ${file}`);
+    }
     for (const field of ['name', 'description']) {
       const value = frontmatter.match(new RegExp(`^${field}:[ \\t]*(.*)$`, 'mi'))?.[1]?.trim();
       const blockScalar = value && /^[>|][-+]?\d?$/.test(value);

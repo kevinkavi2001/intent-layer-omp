@@ -419,11 +419,11 @@ export const CHANGING_STATUS_PATTERN =
 export const SPECIFICATION_EXECUTION_HEADING_PATTERN =
   /^#{1,6}\s+(?:Current\s+(?:Execution|Implementation|Project)\s+(?:Tracking|Status)|Implementation\s+Updates(?:\s+Since\b.*)?|Progress\s+(?:Tracking|Updates)|Completed\s+(?:Work|Tasks)|Recent\s+(?:Changes|Implementation))\s*$/gim;
 export const HARDCODED_ABSOLUTE_PATH_PATTERN =
-  /(?:\b[A-Za-z]:[\\/]|\/(?:Users|home|workspace|tmp|opt|var|mnt)\/)[^\s`"')]+/g;
+  /(?:\b[A-Za-z]:[\\/][^\s`"')]+|(?<![\w/.:~-])\/(?:Users|home|workspace|tmp|opt|var|mnt|usr|etc|srv|root|bin|sbin|lib|lib64)(?:\/[^\s`"')]*|(?=[\s`"')]|$)))/g;
 const DUPLICATE_CONTEXT_BACKUP_PATTERN = /(?:^|\/)AGENTS[^/]*(?:copy|backup|old|caveman)[^/]*\.md$/i;
 
 export function containsChangingStatus(content) {
-  return CHANGING_STATUS_PATTERN.test(String(content ?? ''));
+  return CHANGING_STATUS_PATTERN.test(withoutFencedBlocks(content));
 }
 
 export function hardcodedAbsolutePaths(content) {
@@ -436,7 +436,7 @@ export function specificationExecutionHeadings(content) {
     SPECIFICATION_EXECUTION_HEADING_PATTERN.source,
     SPECIFICATION_EXECUTION_HEADING_PATTERN.flags,
   );
-  return [...String(content ?? '').matchAll(pattern)].map((match) => match[0].trim());
+  return [...withoutFencedBlocks(content).matchAll(pattern)].map((match) => match[0].trim());
 }
 
 export function duplicateContextBackups(relativePaths) {
@@ -491,6 +491,7 @@ export function activeOmpAgentDirectory(environment = process.env, home = homedi
   const warnings = [];
   const profile = (environment.OMP_PROFILE !== undefined ? environment.OMP_PROFILE : environment.PI_PROFILE)?.trim();
   if (profile && profile !== 'default') {
+    // Mirrors OMP v18.1.18 packages/utils/src/dirs.ts normalizeProfileName.
     if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(profile) || profile.endsWith('.') ||
         /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\..*)?$/i.test(profile)) {
       warnings.push(`Invalid OMP profile: ${JSON.stringify(profile)}; using default-profile directory resolution. Correct OMP_PROFILE/PI_PROFILE and rerun to verify active-user rule checks.`);

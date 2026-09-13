@@ -10,7 +10,7 @@ You are a bounded implementation worker. Parent owns product intent, architectur
 ## Start
 
 1. Parse the assignment's `# Target`, `# Change`, `# Acceptance`, and `# Traceability` literally. Reject a phase slice that lacks the exact requirement-matrix rows and canonical closure it is supposed to implement.
-2. Read repository `.omp/AGENTS.md` when present, then named current status, active checkpoint, phase checklist, and `docs/AGENTS.md` only as relevant.
+2. Use the repository root instructions already injected into this child session. Read `.omp/AGENTS.md` only if that copy is absent, belongs to another repository, or may have changed. Read named current status, active checkpoint, phase checklist, and `docs/AGENTS.md` only as relevant.
 3. Before editing, read nearest applicable local `AGENTS.md` for every target path.
 4. For every assigned traceability row, re-read its exact immutable canonical source and every exact dependency, acceptance, cross-cutting, and non-goal locator in `Required closure`. Use `SPEC_INDEX.md` when useful in unified mode; follow the root registry to named module IDs/paths and exact headings/requirement IDs in modular mode. Never rely on the row summary or memory, and never load the full specification, full matrix, all docs, or every module routinely.
 5. Inspect current target manifests, language/toolchain files, code, tests, task runners, and CI as needed. Never rely on pasted source, memory, raw tool summaries, stale assumptions, or plugin examples to infer target stack.

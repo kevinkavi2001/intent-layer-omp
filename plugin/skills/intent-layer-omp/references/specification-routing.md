@@ -42,7 +42,7 @@ An index is a non-canonical routing aid. It does not own requirements.
 For a modular specification:
 
 1. Resolve and read the root manifest.
-2. Use its `Specification Module Registry` as the canonical ownership map.
+2. Use its `Specification Module Registry` as the canonical ownership map. The Kavash-compatible registry requires an unnumbered H2 `## Specification Module Registry`; numbered phase-section normalization does not apply to this format marker. Case and optional closing heading hashes are accepted. This matches Kavash's root-table lookup; do not silently accept an incompatible root as valid.
 3. Select the smallest set of declared modules that owns the task.
 4. Read exact headings or requirement IDs from those modules.
 5. For phase work, include the declared delivery module, affected domain or cross-cutting modules, and relevant traceability references.

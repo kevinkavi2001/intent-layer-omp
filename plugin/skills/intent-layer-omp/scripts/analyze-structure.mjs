@@ -33,6 +33,8 @@ const boundaryFiles = new Set([
   'Justfile',
   'MODULE.bazel',
   'Makefile',
+  'makefile',
+  'GNUmakefile',
   'Package.swift',
   'WORKSPACE',
   'build.gradle',
