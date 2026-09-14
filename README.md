@@ -584,11 +584,21 @@ That can be correct. Small, sequential, shared-file, or tightly coupled work sho
 
 ## Updating or uninstalling
 
-After a published update:
+For an existing GitHub marketplace installation, use this sequence after every published release:
 
 ```text
-/marketplace install --force intent-layer-omp@intent-layer-omp
+/marketplace update intent-layer-omp
+/marketplace upgrade intent-layer-omp@intent-layer-omp
+/reload-plugins
 ```
+
+These commands perform separate steps:
+
+1. `/marketplace update intent-layer-omp` refreshes the marketplace from GitHub.
+2. `/marketplace upgrade intent-layer-omp@intent-layer-omp` reinstalls the plugin from the refreshed marketplace source.
+3. `/reload-plugins` loads the updated skills and commands into the current OMP session.
+
+Do not use `/marketplace install intent-layer-omp@intent-layer-omp` by itself as the update procedure. That command is for the initial installation and can reuse an older cached marketplace copy. Restart OMP only if the updated namespaced commands still do not appear after `/reload-plugins`.
 
 Use OMP marketplace management to disable or uninstall the plugin. Removing the plugin does not delete context/docs already created in target projects.
 
