@@ -113,9 +113,9 @@ function matrixRows(section) {
   if (!section) return [];
   return section
     .split(/\r?\n/)
-    .filter((line) => /^\s*\|/.test(line) && !/^\s*\|\s*-+/.test(line))
-    .map((line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim()))
-    .filter((cells) => cells[0] !== 'Requirement/constraint');
+    .filter((line) => /^\s*\|/.test(line))
+    .map((line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((cell) => cell.trim()))
+    .filter((cells) => cells[0] !== 'Requirement/constraint' && !cells.every((cell) => /^:?-{3,}:?$/.test(cell)));
 }
 
 const allFiles = walkFiles(target, { projectRoot, gitignoreRules });

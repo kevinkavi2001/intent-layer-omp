@@ -54,7 +54,7 @@ Intent Layer OMP does **not**:
 
 Set external systems up separately if wanted. Intent Layer follows existing repository instructions for systems already configured by the user.
 
-The skill is a compact router: commands own procedures, and references load only for the current step. Run helpers directly with OMP `bash` skill resource resolution; source materialization is only a byte-preserving fallback. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references. Adoption audits distinguish structural checks from actual prompt observation through the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()`; without either, report `effective_prompt: unverified`. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
+The skill is a compact router: commands own procedures, and references load only for the current step. Resolve installed helper paths with OMP's native `realpath` or trusted skill attribution, then pass the physical paths to Node. Literal `skill://` arguments are not translated for external Node processes on OMP 18.10.4; source materialization remains a byte-preserving fallback. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references. Adoption audits distinguish structural checks from actual prompt observation through the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()`; without either, report `effective_prompt: unverified`. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
 
 Research does not require adoption files or structural validation. Status/evidence-only updates verify changed facts; context validation applies when structure, routing, owners, or links change. Active plans distinguish baseline observations from safe, possibly absent planned targets. Approved source transitions do not invalidate their own baseline. Completed plans retain immutable evidence revisions; unavailable historical verification is reported rather than silently rewritten. Scoped package/Cargo/Make/Just commands are checked in their selected directory; native `bun test` needs no package script. Unsupported shell/selector forms remain explicitly unverified for semantic review.
 
@@ -464,7 +464,7 @@ The validator checks structural and freshness risks including:
 - large unified spec without targeted index, while never requiring a second index for a modular manifest;
 - oversized checkpoint, progress chronology, roadmap status duplication;
 - recognized phase files (`docs/PHASE*IMPLEMENTATION.md`, `docs/PHASE*IMPLEMENTATION_CHECKLIST.md`, and `docs/phases/PHASE*.md`) without profile-aware traceability, acceptance, or evidence structure, plus recognized modern phase files with malformed requirement-matrix closure, planned-versus-current columns, work-package mappings, verification, or formal-validation fields; established phase files outside those paths require direct `phase-plan-state.mjs` and semantic review;
-- passing phase plans whose recorded digest no longer matches plan-bearing content, and fenced examples that impersonate validation headings or fields;
+- passing phase plans whose recorded digest no longer matches plan-bearing content, and fenced examples that impersonate validation headings or fields; literal checkbox and evidence-like edits inside fenced plan examples also invalidate readiness;
 - scenario/glossary files that do not point to the canonical unified range or modular module plus heading/requirement;
 - substantial duplicated instruction lines and suggested context budgets.
 
@@ -629,7 +629,7 @@ The plugin package exposes only `agents/`, `commands/`, and `skills/`.
 ## Development
 
 Commands below develop this plugin repository only; they are not generated as target-project validation commands.
-`npm run eval:skill` and `npm run test:e2e:omp` require a working `omp` executable on `PATH`; both fail with an explicit preflight error when it is unavailable. The evaluation harness is synthetic model-routing/behavior coverage, while the end-to-end test asks the real OMP RPC command registry to discover the marketplace-prefixed commands and verifies native nested `.omp` context/sticky-rule boundary behavior without invoking a model.
+`npm run eval:skill` and `npm run test:e2e:omp` require a working `omp` executable on `PATH`; both fail with an explicit preflight error when it is unavailable. The evaluation harness is synthetic model-routing/behavior coverage. The model-free end-to-end test verifies real OMP command/agent discovery, native context/sticky boundaries, all five CLI helpers through resolved installed paths, quoted installation/target paths containing spaces and apostrophes, and process closure before timeout-fixture cleanup.
 
 ```bash
 npm test

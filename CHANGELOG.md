@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Resolve file-backed skill URLs with native `realpath` before passing physical helper paths to Node; verify all five CLI helpers from an installed plugin path containing spaces/apostrophes and validate a similarly quoted target path. Wait for RPC process closure on failures so temporary fixture cleanup does not race a running OMP process.
+- Keep literal checkbox and evidence-like changes inside fenced plan examples digest-bearing, while preserving ordinary execution-evidence updates. Existing plans containing those literal lines require revalidation under the corrected digest. Accept escaped pipes and aligned separators in phase requirement matrices without shifting their work-package mappings.
+
 - Preserve the OMP 18.1.18 messaging fallback while supporting newer `write agent://<id>` messaging; correct additive child-tool guidance and document the schema-dependent `solutionSpace` field. Clarify working-directory-scoped rule/command discovery and structural versus observed prompt verification, and complete the root example's workflow routes and specification-impact gate.
 - Honor explicit agent-directory overrides that resemble invalid legacy profile paths, using the same profile-name validation for selected profiles and inherited-directory detection; add regression coverage without changing valid-profile inheritance.
 - Separate the OMP integration fixture's user home from its project root so native project context and inspection extensions are actually discovered on current OMP.

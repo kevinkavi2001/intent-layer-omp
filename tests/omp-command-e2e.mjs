@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +11,8 @@ const pluginRoot = path.join(repositoryRoot, 'plugin');
 const pluginVersion = JSON.parse(readFileSync(path.join(pluginRoot, 'package.json'), 'utf8')).version;
 const commandNames = [...INTENT_LAYER_WORKFLOW_COMMAND_NAMES];
 
-async function runLocalRpcCommand(cwd, environment, commandName) {
-  const process = spawn('omp', ['--mode', 'rpc', '--no-session', '--no-tools', '--cwd', cwd], {
+async function runLocalRpcCommand(cwd, environment, commandName, { timeoutMs = 20_000 } = {}) {
+  const child = spawn('omp', ['--mode', 'rpc', '--no-session', '--no-tools', '--cwd', cwd], {
     cwd,
     env: environment,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -21,75 +21,74 @@ async function runLocalRpcCommand(cwd, environment, commandName) {
   let stderr = '';
   let sent = false;
   let settled = false;
-  process.stdout.setEncoding('utf8');
-  process.stderr.setEncoding('utf8');
-  process.stdout.on('data', (chunk) => {
+  const closed = new Promise((resolve) => child.once('close', resolve));
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
     stdout += chunk;
   });
-  process.stderr.on('data', (chunk) => {
+  child.stderr.on('data', (chunk) => {
     stderr += chunk;
   });
 
-  const notification = await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      process.kill();
-      reject(new Error(`Timed out waiting for /${commandName}.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-    }, 20_000);
+  try {
+    return await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        child.kill();
+        reject(new Error(`Timed out waiting for /${commandName}.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
+      }, timeoutMs);
 
-    const inspect = () => {
-      for (const line of stdout.split(/\r?\n/)) {
-        if (!line.trim()) continue;
-        let frame;
-        try {
-          frame = JSON.parse(line);
-        } catch {
-          continue;
-        }
-        if (!sent && frame.type === 'available_commands_update') {
-          const names = (frame.commands ?? []).map((command) => command.name);
-          if (names.includes(commandName)) {
-            sent = true;
-            process.stdin.write(`${JSON.stringify({ id: `run-${commandName}`, type: 'prompt', message: `/${commandName}` })}\n`);
+      const inspect = () => {
+        for (const line of stdout.split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          let frame;
+          try {
+            frame = JSON.parse(line);
+          } catch {
+            continue;
+          }
+          if (!sent && frame.type === 'available_commands_update') {
+            const names = (frame.commands ?? []).map((command) => command.name);
+            if (names.includes(commandName)) {
+              sent = true;
+              child.stdin.write(`${JSON.stringify({ id: `run-${commandName}`, type: 'prompt', message: `/${commandName}` })}\n`);
+            }
+          }
+          if (
+            !settled &&
+            frame.type === 'extension_ui_request' &&
+            frame.method === 'notify' &&
+            typeof frame.message === 'string' &&
+            frame.message.startsWith('INTENT_LAYER_OMP_BOUNDARY')
+          ) {
+            settled = true;
+            clearTimeout(timeout);
+            resolve(frame.message);
           }
         }
-        if (
-          !settled &&
-          frame.type === 'extension_ui_request' &&
-          frame.method === 'notify' &&
-          typeof frame.message === 'string' &&
-          frame.message.startsWith('INTENT_LAYER_OMP_BOUNDARY')
-        ) {
-          settled = true;
-          clearTimeout(timeout);
-          resolve(frame.message);
-        }
-      }
-    };
-    process.stdout.on('data', inspect);
-    process.once('error', (error) => {
-      clearTimeout(timeout);
-      reject(error);
-    });
-    process.once('exit', (code) => {
-      inspect();
-      if (!settled) {
+      };
+      child.stdout.on('data', inspect);
+      child.once('error', (error) => {
         clearTimeout(timeout);
-        reject(new Error(`OMP exited before /${commandName} completed (${code}).\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-      }
+        reject(error);
+      });
+      child.once('exit', (code) => {
+        inspect();
+        if (!settled) {
+          clearTimeout(timeout);
+          reject(new Error(`OMP exited before /${commandName} completed (${code}).\nstdout:\n${stdout}\nstderr:\n${stderr}`));
+        }
+      });
     });
-  });
-
-  const exitPromise = process.exitCode !== null ? Promise.resolve(process.exitCode) : new Promise((resolve) => process.once('exit', resolve));
-  process.stdin.end();
-  const exitedGracefully = await Promise.race([
-    exitPromise.then(() => true),
-    new Promise((resolve) => setTimeout(() => resolve(false), 5_000)),
-  ]);
-  if (!exitedGracefully) {
-    process.kill();
-    await exitPromise;
+  } finally {
+    const shutdownTimeout = setTimeout(() => child.kill(), 5_000);
+    try {
+      if (!child.stdin.destroyed) child.stdin.end();
+      await closed;
+    } finally {
+      clearTimeout(shutdownTimeout);
+    }
   }
-  return notification;
 }
 
 const versionProbe = spawnSync('omp', ['--version'], { encoding: 'utf8' });
@@ -98,12 +97,14 @@ if (versionProbe.status !== 0) {
 }
 
 const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'intent-layer-omp-e2e-'));
-const root = path.join(temporaryRoot, 'project');
+const root = path.join(temporaryRoot, "project with space's");
 const testHome = path.join(temporaryRoot, 'home');
+const installedPluginRoot = path.join(temporaryRoot, "installed plugin's payload");
 const agentDirectory = path.join(testHome, '.omp', 'agent');
 // OMP deliberately excludes the user home from project discovery.
 mkdirSync(root, { recursive: true });
 mkdirSync(testHome, { recursive: true });
+cpSync(pluginRoot, installedPluginRoot, { recursive: true });
 let child;
 function cleanup() {
   if (child && child.exitCode === null) child.kill();
@@ -126,7 +127,7 @@ writeFileSync(
           {
             scope: 'project',
             projectPath: root,
-            installPath: pluginRoot,
+            installPath: installedPluginRoot,
             version: pluginVersion,
             installedAt: new Date().toISOString(),
             lastUpdated: new Date().toISOString(),
@@ -287,6 +288,19 @@ try {
   writeFileSync(path.join(root, '.omp', 'RULES.md'), 'PROJECT_STICKY_MARKER\n');
   mkdirSync(agentDirectory, { recursive: true });
   writeFileSync(path.join(agentDirectory, 'RULES.md'), 'USER_STICKY_MARKER\n');
+  const helperCommand = (name, args) => `intent_layer_helper="$(realpath skill://intent-layer-omp/scripts/${name}.mjs)" && node "$intent_layer_helper" ${args}`;
+  const quoteShellArgument = (value) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
+  const helperChecks = ['validate-context', 'detect-state', 'analyze-structure', 'estimate-tokens', 'phase-plan-state']
+    .map((name) => ({ name, command: helperCommand(name, '--help'), expected: `Usage: node ${name}.mjs` }));
+  const helperTarget = path.join(temporaryRoot, "validation target's files");
+  mkdirSync(path.join(helperTarget, '.omp'), { recursive: true });
+  writeFileSync(path.join(helperTarget, '.omp', 'AGENTS.md'), '# Helper invocation target\n');
+  writeFileSync(path.join(helperTarget, '.omp', 'RULES.md'), '# Helper invocation rules\n');
+  helperChecks.push({
+    name: 'validate target path',
+    command: helperCommand('validate-context', quoteShellArgument(helperTarget)),
+    expected: '=== OMP Context Validation ===',
+  });
   writeFileSync(path.join(root, '.omp', 'extensions', 'surface-probe.js'), `
 import { BashTool, loadSkills, settings } from '@oh-my-pi/pi-coding-agent';
 export default function probe(pi) {
@@ -296,16 +310,20 @@ export default function probe(pi) {
       const prompt = JSON.stringify(ctx.getSystemPrompt());
       const { skills } = await loadSkills({ cwd: ctx.cwd });
       const tool = new BashTool({ cwd: ctx.cwd, settings, skills, getSessionFile: () => undefined });
-      const result = await tool.execute('helper-probe', { command: 'node skill://intent-layer-omp/scripts/validate-context.mjs --help' });
-      const output = result.content.filter(item => item.type === 'text').map(item => item.text).join('\\n');
+      const helperResults = [];
+      for (const check of ${JSON.stringify(helperChecks)}) {
+        const result = await tool.execute('helper-probe-' + check.name, { command: check.command });
+        const output = result.content.filter(item => item.type === 'text').map(item => item.text).join('\\n');
+        helperResults.push({ name: check.name, passed: output.includes(check.expected) && !result.isError, output });
+      }
       ctx.ui.notify('INTENT_LAYER_OMP_BOUNDARY ' + JSON.stringify({
         root: prompt.includes('OMP_ROOT_MAP_MARKER'),
         provider: prompt.includes('EXTERNAL_ROOT_MARKER'),
         route: prompt.includes('provider-managed block in standalone'),
         project: prompt.includes('PROJECT_STICKY_MARKER'),
         user: prompt.includes('USER_STICKY_MARKER'),
-        helper: output.includes('Usage: node validate-context.mjs') && !result.isError,
-        helperOutput: output,
+        helper: helperResults.every(result => result.passed),
+        helperOutput: helperResults.filter(result => !result.passed),
         promptCharacters: prompt.length
       }), 'info');
     }
@@ -319,7 +337,7 @@ export default function probe(pi) {
   assert.equal(native.route, true, 'Hidden provider guidance needs a targeted root route.');
   assert.equal(native.project, true);
   assert.equal(native.user, true, 'Ordinary project and user sticky rules must coexist.');
-  assert.equal(native.helper, true, `Native BashTool must execute the installed skill URL with all sibling imports. Output: ${native.helperOutput}`);
+  assert.equal(native.helper, true, `Native BashTool must execute resolved installed helpers with all sibling imports and quoted target paths. Output: ${JSON.stringify(native.helperOutput)}`);
   mkdirSync(path.join(root, '.omp', 'rules'), { recursive: true });
   writeFileSync(path.join(root, '.omp', 'rules', 'RULES@project.mdc'), '---\nenabled: true\nalwaysApply: true\n---\nPROJECT_COLLISION_MARKER\n');
   const collision = await probe();
@@ -328,7 +346,14 @@ export default function probe(pi) {
   writeFileSync(path.join(root, '.omp', 'rules', 'RULES@project.mdc'), '---\nenabled: false\nalwaysApply: true\n---\nPROJECT_COLLISION_MARKER\n');
   const disabled = await probe();
   assert.equal(disabled.project, true);
-  console.log(`Native effective prompt: ${native.promptCharacters} characters in isolated probe; same-depth routing, sticky coexistence/collision/disabled rules, and direct skill URL execution passed.`);
+  const timeoutProject = path.join(temporaryRoot, 'timeout project');
+  mkdirSync(timeoutProject);
+  await assert.rejects(
+    runLocalRpcCommand(timeoutProject, isolatedEnvironment, 'missing-probe-command', { timeoutMs: 250 }),
+    /Timed out waiting for \/missing-probe-command/,
+  );
+  rmSync(timeoutProject, { recursive: true, force: true });
+  console.log(`Native effective prompt: ${native.promptCharacters} characters in isolated probe; same-depth routing, sticky coexistence/collision/disabled rules, all five resolved installed helpers, quoted target paths, and timeout cleanup passed.`);
 
   console.log(
     `OMP ${versionProbe.stdout.trim()} discovered the skill, intent-layer-builder agent, and all ${commandNames.length} namespaced Intent Layer commands; native nested-boundary behavior matched the documented contract.`,

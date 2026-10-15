@@ -99,8 +99,10 @@ export function normalizedPlanContent(content) {
     }
     if (excluded) continue;
     let line = rawLine.replace(/[ \t]+$/g, '');
-    line = line.replace(/^(\s*[-*]\s+)\[[ xX]\]/, '$1[ ]');
-    line = line.replace(/^(\s*-\s+Evidence:)\s*.*$/i, '$1');
+    if (!fenced[index]) {
+      line = line.replace(/^(\s*[-*]\s+)\[[ xX]\]/, '$1[ ]');
+      line = line.replace(/^(\s*-\s+Evidence:)\s*.*$/i, '$1');
+    }
     output.push(line);
   }
   return `${output.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;

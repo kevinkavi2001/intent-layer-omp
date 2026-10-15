@@ -862,6 +862,48 @@ test('phase state ignores fenced fake validation fields and diagnoses near headi
   }
 });
 
+test('literal checkbox and evidence changes in fenced examples invalidate phase readiness', () => {
+  for (const fence of ['```', '~~~']) {
+    const example = [
+      '## Expected output fixture', '', `${fence}text`,
+      '- Evidence: required literal value',
+      '- [ ] Required literal checkbox',
+      fence, '',
+    ].join('\n');
+    const draft = phasePlanFixture().replace('## 10. Phase plan validation', `${example}\n## 10. Phase plan validation`);
+    const validated = draft
+      .replace('Status: NOT_VALIDATED', 'Status: PASS')
+      .replace('Validated plan digest: pending', `Validated plan digest: ${planDigest(draft)}`);
+    assert.equal(phasePlanState(validated).implementationReady, true);
+    for (const changed of [
+      validated.replace('- Evidence: required literal value', '- Evidence: different literal value'),
+      validated.replace('- [ ] Required literal checkbox', '- [x] Required literal checkbox'),
+    ]) {
+      assert.equal(phasePlanState(changed).digestMatches, false);
+      assert.equal(phasePlanState(changed).implementationReady, false);
+    }
+  }
+});
+
+test('escaped pipes and alignment markers in phase matrices preserve work-package mappings', () => {
+  const root = createValidProject();
+  const draft = phasePlanFixture()
+    .replace('acceptance and security headings', 'acceptance and security headings; expected label `A\\|B`')
+    .replace('|---|---|---|---|---|---|---|', '|:---|---:|:---:|---|---|---|---|');
+  const validated = draft
+    .replace('Status: NOT_VALIDATED', 'Status: PASS')
+    .replace('Validated plan digest: pending', `Validated plan digest: ${planDigest(draft)}`);
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', validated);
+  const valid = run(validator, root, '--strict');
+  assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+
+  const orphan = validated.replace('| WP-1 |', '| WP-9 |');
+  write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', orphan);
+  const invalid = run(validator, root, '--strict');
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stdout, /orphan work-package disposition WP-9/);
+});
+
 test('context validation rejects stale phase digests and fenced validation impostors', () => {
   const staleRoot = createValidProject();
   write(

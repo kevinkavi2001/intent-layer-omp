@@ -178,7 +178,7 @@ Before editing:
 - required tools and validation commands are available;
 - task checkpoint is active.
 
-Before each work package, re-read its exact canonical source and all exact required-closure locators, then verify current target evidence. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan changes—including any matrix disposition change—and unexpected source drift require revalidation. Approved source transitions preserve the baseline: follow `Baseline versus remaining assumptions` in [phase-plan-validation.md](phase-plan-validation.md). Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and closeout lifecycle/revision metadata inside `Completion evidence`.
+Before each work package, re-read its exact canonical source and all exact required-closure locators, then verify current target evidence. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan changes—including any matrix disposition change—and unexpected source drift require revalidation. Approved source transitions preserve the baseline: follow `Baseline versus remaining assumptions` in [phase-plan-validation.md](phase-plan-validation.md). Permitted digest-safe updates are unfenced work-package checkbox state, values on existing unfenced `- Evidence:` fields, completion-evidence rows, and closeout lifecycle/revision metadata inside `Completion evidence`. Literal examples in fenced plan content remain part of the approved digest.
 
 ## 6. Delegated execution
 

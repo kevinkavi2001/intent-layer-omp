@@ -48,7 +48,7 @@ Additional conditional resources:
 - `references/evidence-routing.md`: selecting among available graph, LSP, search, runtime, or memory capabilities.
 - `references/capture-protocol.md`: repository evidence cannot reveal a hidden contract.
 - `references/node-examples.md`: judging whether a semantic local node is useful.
-- `references/script-execution.md`: before first bundled-helper execution. Run installed scripts directly through OMP `bash` resource resolution; do not read/transcribe executable source routinely.
+- `references/script-execution.md`: before first bundled-helper execution. Resolve installed paths with native `realpath` or trusted skill attribution, then run the original files with Node; do not read/transcribe executable source routinely.
 
 ## Verification by workflow
 

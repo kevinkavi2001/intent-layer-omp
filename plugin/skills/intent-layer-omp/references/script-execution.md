@@ -1,24 +1,24 @@
 # Bundled script execution
 
-Use OMP 18.1.18 or newer. Its native `bash` tool resolves internal skill URLs to installed paths. This works from marketplace commands without knowing an installation/cache directory.
+Use OMP 18.1.18 or newer. Resolve an installed helper's physical path before passing it to Node. OMP's native shell can resolve file-backed skill URLs with `realpath`; external programs do not inherit that virtual filesystem. On OMP 18.10.4, passing a literal `skill://` argument to Node fails with `MODULE_NOT_FOUND`.
 
 1. Capture the target repository and checklist as absolute paths. Never assume the current working directory is the installed skill directory.
-2. Run the installed helper directly through OMP's `bash` tool:
+2. Through OMP's native `bash` tool, resolve and execute the original installed helper. These examples use its POSIX shell syntax, including on Windows; quote actual target paths for that shell:
 
-```text
-node skill://intent-layer-omp/scripts/validate-context.mjs <absolute-repository> --strict
-node skill://intent-layer-omp/scripts/detect-state.mjs <absolute-repository>
-node skill://intent-layer-omp/scripts/analyze-structure.mjs <absolute-repository>
-node skill://intent-layer-omp/scripts/phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository> --check
+```bash
+intent_layer_helper="$(realpath skill://intent-layer-omp/scripts/validate-context.mjs)" && node "$intent_layer_helper" "<absolute-repository>" --strict
+intent_layer_helper="$(realpath skill://intent-layer-omp/scripts/detect-state.mjs)" && node "$intent_layer_helper" "<absolute-repository>"
+intent_layer_helper="$(realpath skill://intent-layer-omp/scripts/analyze-structure.mjs)" && node "$intent_layer_helper" "<absolute-repository>"
+intent_layer_helper="$(realpath skill://intent-layer-omp/scripts/phase-plan-state.mjs)" && node "$intent_layer_helper" "<absolute-checklist>" --repository "<absolute-repository>" --check
 ```
 
-Quote filesystem arguments for the active shell. Do not append `:raw` to an executable URL. Resource resolution is an OMP tool feature, not ordinary terminal or Node syntax.
+The quoted resolved path preserves spaces and shell punctuation; `&&` prevents execution if resolution fails. Alternatively, capture `realpath skill://intent-layer-omp/scripts/<script-name>` in one call and pass that observed absolute path to `node` in the next. Do not append `:raw` when resolving an executable. Ordinary terminals do not provide OMP's URL-aware `realpath`.
 
 3. Capture stdout, stderr, and exit status. The entry point resolves sibling imports itself. Do not read or transcribe helper source merely to execute it.
 
-## Fallback only after a demonstrated resolution failure
+## When native path resolution is unavailable
 
-If trusted skill attribution or a resource result supplies an absolute source path, run that original file directly. Do not scan or glob OMP caches or guess versioned directories.
+If the host cannot resolve the URL but trusted skill attribution or a resource result supplies an absolute source path, run that original file directly with shell-appropriate quoting. Do not scan or glob OMP caches or guess versioned directories.
 
 If neither method works, prefer a byte-preserving filesystem copy of the complete scripts directory from a verified source. Only when no such mechanism exists may source be materialized: read `skill://intent-layer-omp/scripts/<script-name>:raw` and each relative import with complete consecutive raw ranges until EOF. Every script needs `common.mjs`; `validate-context.mjs` also needs `phase-plan-state.mjs` and `context-freshness.mjs`. Copy only source, never wrappers or line labels. Compare original bytes/hashes when available and run `node --check` on every file. If fidelity or completeness cannot be established, stop; syntax success alone is insufficient.
 
