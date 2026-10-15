@@ -1,6 +1,12 @@
 # Context-Clean Subagent Delegation
 
-Use this reference only for work with at least two genuinely independent implementation slices. OMP already provides fresh child sessions, batched tasks, background execution, `agent://` artifacts, `history://` transcripts, `hub` follow-ups, optional isolation, and project-defined agents.
+Use this reference only for work with at least two genuinely independent implementation slices. OMP already provides fresh child sessions, batched tasks, background execution, `agent://` artifacts, `history://` transcripts, peer messaging, optional isolation, and project-defined agents.
+
+## Peer messaging across OMP versions
+
+Inspect the tools exposed in the current session. On newer OMP (source-checked on 18.10.4), use `write` with path `agent://<recipient-id>` and the message as content. On older OMP exposing `hub`, including the supported 18.1.18 baseline, use that tool's advertised send operation. OMP 18.1.18 automatically adds `hub` to ordinary children even when omitted from agent frontmatter. Plan mode or restricted sessions can disable messaging; return the exact question or blocker when no permitted channel is available.
+
+Parents send corrections to the existing child's roster ID; children address their parent's roster ID (`Main` for the top-level parent). Messaging a parked agent can revive it. Use the same child while its retained context remains useful.
 
 ## Goals
 
@@ -123,7 +129,7 @@ Project rules, exact canonical references, non-goals, forbidden edits, risk boun
 Settled interfaces, ownership map, dependency state, validation expectations.
 ```
 
-Use this item shape for every child:
+Use this shape for every child's `task` string:
 
 ```text
 # Target
@@ -139,6 +145,8 @@ Observable result. Required tests and focused validation. Short return contract.
 Only this slice's requirement-matrix rows, exact canonical source locators, required-closure locators, planned target, and verification. Never include the full matrix or unrelated specification sections.
 ```
 
+When the advertised `task` schema exposes `solutionSpace` (as in OMP 18.10.4), include it as a sibling of `task` on each item, not as another heading inside the task string. For example, `"solutionSpace": "Approved behavior, interfaces, and target ownership are fixed; local implementation choices remain open."` Describe the actual open choices rather than task size. With `auto` thinking enabled, this description replaces the task prompt as classifier input; omission falls back to the prompt. Omit the field on hosts that do not advertise it, including OMP 18.1.18.
+
 Do not paste source files, the full specification, or unrelated matrix rows. Fresh children re-read named exact canonical sources and closure, then inspect current source and nearest local `AGENTS.md`. Large shared background may be placed in `local://` with or without task batching; reference it instead of duplicating text. Batching shares the task contract, while `local://` is useful for a larger reusable background artifact.
 
 ## Child context protocol
@@ -150,7 +158,7 @@ Every child must:
 3. Read nearest applicable local `AGENTS.md` before editing.
 4. Inspect current target code and tests.
 5. Follow already-configured project capability routing. Use source/configuration for current facts, repository-wide graph intelligence for structural questions, native LSP for point-level language facts, exact search for literals/paths, native tools for mutation/testing/Git/review, and configured durable memory only for historical rationale.
-6. Use only tools actually available in its child session. A child does not automatically inherit every MCP tool visible to the parent, and OMP's `task.enableLsp` setting can disable `lsp` despite the allowlist. The parent must verify required child tools or provide a project-approved exact CLI/search fallback that the worker can run through `bash`; otherwise retain capability-dependent work in the parent or report the blocker.
+6. Use only tools actually available in its child session. Frontmatter selects built-ins; MCP, extension, and custom tools are additive by default, subject to parent/session restrictions and configuration. The allowlist does not exclude them. Plan-mode/restricted sessions can suppress additive capabilities, and OMP's `task.enableLsp` setting can disable `lsp` despite the allowlist. The parent must verify required child tools or provide a project-approved exact CLI/search fallback that the worker can run through `bash`; otherwise retain capability-dependent work in the parent or report the blocker.
 7. Never install or configure MCP or memory.
 8. Work only named targets.
 9. Run focused validation.
@@ -177,7 +185,7 @@ A child must not use `DONE` after skipped or failed required validation.
 1. Consume delivered summaries first.
 2. Open `agent://<id>` only for failure, concern, missing evidence, or detailed integration need.
 3. Do not read every `history://` transcript.
-4. Send precise corrections to the same child through `hub`. Same child retains target context and avoids repeated exploration.
+4. Send precise corrections to the same child using the available peer-messaging mechanism described above. Same child retains target context and avoids repeated exploration.
 5. If child changed out-of-scope files, do not normalize the drift silently. Reconcile ownership before integration.
 
 ## Review routing

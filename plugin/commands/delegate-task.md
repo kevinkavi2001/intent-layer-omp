@@ -29,6 +29,7 @@ Main agent owns top-level scope, project intent, shared contracts, dependency gr
    - Start a later wave only after its prerequisites are integrated and validated.
 
 4. Dispatch one batched `task` call per independent wave using `intent-layer-builder`.
+   - Verify required child capabilities. Agent frontmatter selects built-ins; MCP, extension, and custom tools remain additive by default, subject to parent/session restrictions and configuration. An allowlist does not exclude them. Use an approved exact CLI fallback or retain capability-dependent work in the parent when necessary.
 
 Shared `context` contains only genuinely shared contracts and constraints, never the wave's matrix rows. It must use:
 
@@ -44,7 +45,7 @@ Shared `context` contains only genuinely shared contracts and constraints, never
 
 ```
 
-Every task item must use:
+Every item's `task` string must use:
 
 ```text
 # Target
@@ -59,6 +60,18 @@ Every task item must use:
 # Traceability
 <only this task's requirement rows and exact canonical closure; never the full matrix or full specification>
 ```
+
+When the advertised `task` schema exposes `solutionSpace` (as in OMP 18.10.4), supply it beside `task` in every item:
+
+```json
+{
+  "agent": "intent-layer-builder",
+  "task": "<the four-section task body above>",
+  "solutionSpace": "Approved behavior, interfaces, and target ownership are fixed; local implementation choices remain open."
+}
+```
+
+Describe the actual assignment's open choices, not its size. With `auto` thinking enabled, this text becomes the classifier input; omission falls back to the task prompt. Omit the field on older hosts whose schema does not expose it, including the 18.1.18 baseline.
 
 Do not paste source files, the full specification, or unrelated matrix rows. Children start fresh, re-read each named exact canonical source/closure, and inspect current workspace, repository context, and nearest local `AGENTS.md` themselves.
 
@@ -80,7 +93,7 @@ Concerns: <none or concise risk/context request>
    - Read concise delivered summaries first.
    - Full output remains at `agent://<id>`; open it only for failures, concerns, or missing evidence.
    - Do not read every `history://` transcript.
-   - For a correction, use `hub` to send exact feedback to the same agent while it retains detailed context.
+   - For a correction, use the available peer-messaging mechanism to reach the same agent: on newer OMP (source-checked on 18.10.4), `write` to `agent://<child-id>` with exact feedback as content; on older OMP exposing `hub` (including 18.1.18), use its advertised send operation. If neither is available, report the coordination blocker and retain the correction in the parent.
 
 7. Integrate and verify.
    - Check wave outputs against shared contracts and file ownership.

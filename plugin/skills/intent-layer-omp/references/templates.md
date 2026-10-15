@@ -15,6 +15,7 @@ Intent Layer never creates, selects, migrates, or rewrites the configured unifie
 ## Working directory
 
 - Treat active process working directory or isolated workspace as authoritative.
+- Start OMP at the repository root when relying on root `.omp/rules/` routers or `.omp/commands/` commands; these directories are working-directory scoped. From a subtree, read exact routed files when relevant; never create nested `.omp/` copies as a workaround.
 - Never jump to a hardcoded clone or sibling project.
 - Do not edit generated output, vendored dependencies, caches, build artifacts, or secrets.
 
@@ -116,7 +117,7 @@ Keep root preferably under 2,000 approximate tokens. Detailed command bodies sta
 
 Keep preferably under 700 approximate tokens. Do not place delegation mechanics, current status, architecture manual, full tool policy, or copied spec text here.
 
-After creating or reconciling this file, run strict validation and verify effective OMP rule loading. On OMP 18.1.18+, project sticky identity is `RULES@project`; user sticky identity is `RULES`. They coexist. Regular rules with those exact extensionless names may collide. Resolve only verified conflicts, preserving user policy.
+After creating or reconciling this file, run strict validation and follow the context-verification procedure in `references/omp-surfaces.md`. Record actual prompt loading only when the audited RPC session or an existing inspection extension supplies evidence; otherwise mark it unverified. On OMP 18.1.18+, project sticky identity is `RULES@project`; user sticky identity is `RULES`. They coexist. Regular rules with those exact extensionless names may collide. Resolve only verified conflicts, preserving user policy.
 
 ## Optional `.omp/intent-layer.json`
 

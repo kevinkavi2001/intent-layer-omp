@@ -24,7 +24,7 @@ Use the installed `intent-layer-omp` skill as a compact router. Follow this comm
    - Follow `/intent-layer-omp:delegate-task` using one batched `task` call per wave and generic `intent-layer-builder`.
    - Give each builder only the matrix rows and exact canonical closure relevant to its package, plus settled contracts and disjoint target ownership. Do not pass the full specification, full matrix, or unrelated packages.
    - Children re-read named exact sources, inspect current targets, self-review, run focused proof, and never delegate.
-8. Integrate each wave before dependents. Send corrections to the same child through `hub` while context remains; centralize conflicts and shared-file edits.
+8. Integrate each wave before dependents. Send corrections to the same child using the available peer-messaging mechanism from `/intent-layer-omp:delegate-task` while context remains; centralize conflicts and shared-file edits.
 9. Implement phase tests. Each matrix row must identify observable verification. Tests defend behavior, boundary, invariant, transition, precedence, migration, compatibility, or plausible failure; do not add tests for plumbing/source text/incidental defaults.
    - Read `references/progressive-debugging.md` only when a failure's cause is uncertain, the first evidence-backed fix fails, or the same normalized failure class occurs twice. Direct failures follow the shortest reproduce-fix-verify path without a hypothesis quota.
 10. Review proportionally after integration.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve the OMP 18.1.18 messaging fallback while supporting newer `write agent://<id>` messaging; correct additive child-tool guidance and document the schema-dependent `solutionSpace` field. Clarify working-directory-scoped rule/command discovery and structural versus observed prompt verification, and complete the root example's workflow routes and specification-impact gate.
+- Honor explicit agent-directory overrides that resemble invalid legacy profile paths, using the same profile-name validation for selected profiles and inherited-directory detection; add regression coverage without changing valid-profile inheritance.
+- Separate the OMP integration fixture's user home from its project root so native project context and inspection extensions are actually discovered on current OMP.
+
 - Fix verified follow-up review findings: fence-aware spec/status checks shared by both helpers, reference-link validation preserving phase reference scope, conservative handling of unquoted Make/Just prose, all GNU make default boundary filenames, common Unix absolute-root detection, empty project-agent body warnings, and reuse of fresh injected root context. Preserve Kavash's unnumbered registry-heading contract and OMP's source-defined profile validation.
 
 Development package version: `2.4.0-dev.1`. This identifies the current development contents separately from tagged release `2.3.0`.

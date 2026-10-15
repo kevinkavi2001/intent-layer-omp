@@ -486,14 +486,18 @@ function expandHomePath(value, home) {
   return value;
 }
 
+function isValidOmpProfileName(profile) {
+  // Mirrors OMP v18.1.18 packages/utils/src/dirs.ts normalizeProfileName.
+  return /^[a-z0-9][a-z0-9._-]{0,63}$/.test(profile) && !profile.endsWith('.') &&
+    !/^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\..*)?$/i.test(profile);
+}
+
 export function activeOmpAgentDirectory(environment = process.env, home = homedir()) {
   const configRoot = path.join(home, environment.PI_CONFIG_DIR || '.omp');
   const warnings = [];
   const profile = (environment.OMP_PROFILE !== undefined ? environment.OMP_PROFILE : environment.PI_PROFILE)?.trim();
   if (profile && profile !== 'default') {
-    // Mirrors OMP v18.1.18 packages/utils/src/dirs.ts normalizeProfileName.
-    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(profile) || profile.endsWith('.') ||
-        /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\..*)?$/i.test(profile)) {
+    if (!isValidOmpProfileName(profile)) {
       warnings.push(`Invalid OMP profile: ${JSON.stringify(profile)}; using default-profile directory resolution. Correct OMP_PROFILE/PI_PROFILE and rerun to verify active-user rule checks.`);
     } else {
       return { directory: path.join(configRoot, 'profiles', profile, 'agent'), source: 'profile', warnings };
@@ -501,7 +505,7 @@ export function activeOmpAgentDirectory(environment = process.env, home = homedi
   }
   const configured = environment.PI_CODING_AGENT_DIR;
   const legacyProfile = environment.PI_PROFILE?.trim();
-  const inheritedProfileDirectory = legacyProfile && legacyProfile !== 'default' &&
+  const inheritedProfileDirectory = legacyProfile && legacyProfile !== 'default' && isValidOmpProfileName(legacyProfile) &&
     configured === path.join(configRoot, 'profiles', legacyProfile, 'agent');
   if (configured && !inheritedProfileDirectory) {
     return { directory: path.resolve(expandHomePath(configured, home)), source: 'PI_CODING_AGENT_DIR', warnings };

@@ -58,7 +58,7 @@ Additional conditional resources:
 - Implementation and closeout: run `phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository> --check`. Verify canonical closure and remaining assumptions. Approved planned changes advance execution; unexpected drift or a plan change requires revalidation. Record fresh requirement-level proof; never claim structural checks establish semantic correctness.
 - Missing or ambiguous canonical intent blocks only spec-dependent work. Kavash's optional checker can validate a modular set more deeply; otherwise report routing-only validation and perform semantic review.
 
-Measure combined injected context, including imported files, loaded references, graph guidance, memory, and extensions. Raw file estimates are only a lower-bound aid, not an effective-prompt measurement. Inspect OMP's effective prompt during setup/audits and compare workflow loads; do not reload the full stack during normal edits. Prefer root about 2,000 tokens, sticky about 700, router about 1,500, local node about 4,000, checkpoint under 100 lines. `estimate-tokens.mjs` measures source volume, not prompt load.
+During setup/audits, follow the context-verification procedure in `references/omp-surfaces.md`: run structural checks, then inspect the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()` when available. Otherwise report `effective_prompt: unverified`. `estimate-tokens.mjs` measures source volume, not combined runtime context with imports, loaded references, graph guidance, memory, and extensions. Do not reload the full stack during normal edits. Prefer root about 2,000 tokens, sticky about 700, router about 1,500, local node about 4,000, checkpoint under 100 lines.
 
 ## Attribution
 

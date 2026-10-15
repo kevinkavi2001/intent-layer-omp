@@ -54,7 +54,7 @@ Intent Layer OMP does **not**:
 
 Set external systems up separately if wanted. Intent Layer follows existing repository instructions for systems already configured by the user.
 
-The skill is a compact router: commands own procedures, and references load only for the current step. Run helpers directly with OMP `bash` skill resource resolution; source materialization is only a byte-preserving fallback. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references; inspect combined OMP context during adoption audits. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
+The skill is a compact router: commands own procedures, and references load only for the current step. Run helpers directly with OMP `bash` skill resource resolution; source materialization is only a byte-preserving fallback. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references. Adoption audits distinguish structural checks from actual prompt observation through the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()`; without either, report `effective_prompt: unverified`. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
 
 Research does not require adoption files or structural validation. Status/evidence-only updates verify changed facts; context validation applies when structure, routing, owners, or links change. Active plans distinguish baseline observations from safe, possibly absent planned targets. Approved source transitions do not invalidate their own baseline. Completed plans retain immutable evidence revisions; unavailable historical verification is reported rather than silently rewritten. Scoped package/Cargo/Make/Just commands are checked in their selected directory; native `bun test` needs no package script. Unsupported shell/selector forms remain explicitly unverified for semantic review.
 
@@ -215,6 +215,8 @@ Marketplace installation is the supported distribution contract. The plugin inte
 
 Node.js requirement belongs to plugin tooling only. Target repository may use any language and does not need `package.json` or npm. Plugin has no npm dependencies.
 
+Start OMP at the target repository root when relying on root `.omp/rules/` routers or `.omp/commands/` commands: ordinary project rules, commands, prompts, and extensions are working-directory scoped. Native root/sticky context walks ancestors, and project skills scan ancestors separately. Subtree sessions must explicitly read needed routed files or restart at the root for local commands; do not create nested `.omp/` copies as a workaround.
+
 ### Option A: install from GitHub
 
 Install from the published repository:
@@ -371,7 +373,7 @@ It should not load all docs, a whole comprehensive unified file, every modular m
 
 ## Context-clean delegation
 
-OMP already supplies fresh child sessions, batched tasks, background execution, `agent://<id>` outputs, `history://<id>` transcripts, `hub` follow-ups, and optional isolation. Intent Layer uses those native capabilities instead of installing another orchestration framework.
+OMP already supplies fresh child sessions, batched tasks, background execution, `agent://<id>` outputs, `history://<id>` transcripts, peer messaging, and optional isolation. Newer OMP (source-checked on 18.10.4) uses `write agent://<recipient-id>` for messages; older OMP exposing `hub`, including the supported 18.1.18 baseline, uses that tool's advertised send operation. Select the mechanism actually available in the session.
 
 Delegation rules:
 
@@ -384,10 +386,11 @@ Delegation rules:
 - fresh generic `intent-layer-builder` per slice;
 - no recursive child delegation;
 - child reads target context itself; source files are not pasted into the prompt;
-- child uses only its own allowlisted tools; parent verifies required MCP tools or supplies an approved CLI fallback;
+- frontmatter selects built-ins; MCP, extension, and custom tools remain additive by default, subject to session restrictions/configuration; parent verifies required capabilities or supplies an approved CLI fallback;
+- when advertised by the host schema, each task item includes `solutionSpace` beside `task` to describe its open choices for `auto` thinking; older hosts without that field omit it;
 - child self-reviews and runs focused validation;
 - parent reads concise result first and opens full artifact only for concern/failure;
-- corrections return to same child through `hub`;
+- corrections return to the same child through the available peer-messaging mechanism;
 - specialist reviewers are conditional on integrated risk;
 - parent always runs integrated tests and real smoke scenario.
 

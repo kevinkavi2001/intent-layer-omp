@@ -190,7 +190,7 @@ After each wave:
 
 1. Read concise child results.
 2. Resolve `NEEDS_CONTEXT` or `BLOCKED` before dependents start.
-3. Send corrections to the same agent through `hub`.
+3. Send corrections to the same agent using the available peer-messaging mechanism from `/intent-layer-omp:delegate-task`.
 4. Integrate outputs centrally.
 5. Run the wave integration check.
 6. Update checkpoint with next exact action.

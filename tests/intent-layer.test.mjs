@@ -1026,8 +1026,8 @@ test('keeps profile, equivalent-owner, child-tool, and context-budget guidance a
   }
   const delegation = readFileSync(path.join(skillRoot, 'references', 'delegation-workflow.md'), 'utf8');
   const skill = readFileSync(path.join(skillRoot, 'SKILL.md'), 'utf8');
-  assert.match(delegation, /does not automatically inherit every MCP tool/);
-  assert.match(skill, /Measure combined injected context/);
+  assert.match(delegation, /MCP, extension, and custom tools are additive by default/);
+  assert.match(skill, /effective_prompt: unverified/);
 });
 
 test('ships compact investigation, validation, symbol-impact, and comment guidance', () => {
@@ -1417,6 +1417,26 @@ test('malformed OMP profiles warn and use default-profile directory resolution',
   for (const canonical of ['', 'default', 'review']) {
     const resolved = activeOmpAgentDirectory({ OMP_PROFILE: canonical, PI_PROFILE: 'Bad Name' }, fakeHome);
     assert.deepEqual(resolved.warnings, []);
+  }
+});
+
+test('honors explicit agent overrides that resemble invalid legacy profile directories', () => {
+  const fakeHome = path.join(tmpdir(), 'intent-layer-fake-home');
+  for (const configRoot of ['.omp', 'custom']) {
+    for (const legacyProfile of ['Bad Name', '../escape', 'review.', 'con', 'COM1.txt', 'a'.repeat(65)]) {
+      const configured = path.join(fakeHome, configRoot, 'profiles', legacyProfile, 'agent');
+      for (const canonical of [undefined, '', 'default', 'Bad Name']) {
+        const resolved = activeOmpAgentDirectory({
+          OMP_PROFILE: canonical,
+          PI_PROFILE: legacyProfile,
+          PI_CONFIG_DIR: configRoot,
+          PI_CODING_AGENT_DIR: configured,
+        }, fakeHome);
+        assert.equal(resolved.directory, path.resolve(configured), `${canonical}/${legacyProfile}`);
+        assert.equal(resolved.source, 'PI_CODING_AGENT_DIR');
+        assert.equal(resolved.warnings.length, canonical === '' || canonical === 'default' ? 0 : 1);
+      }
+    }
   }
 });
 

@@ -9,6 +9,8 @@ Examples use language-neutral placeholders. Replace every `{...}` value only aft
 
 Multi-package billing system for subscriptions, invoice generation, and payment-provider reconciliation.
 
+Start OMP at the repository root when relying on root `.omp/rules/` or `.omp/commands/`; they are working-directory scoped. From a subtree, read exact routed files when relevant and do not create nested `.omp/` copies.
+
 ## Canonical owners
 
 - Approved behavior: `{configured unified specification or modular root and declared modules}`
@@ -19,6 +21,8 @@ Multi-package billing system for subscriptions, invoice generation, and payment-
 - Persistent data model: `{schema-or-model-owner}`
 
 Approved specs are read-only during ordinary implementation. If status files disagree, trust current status owner and report drift before editing.
+
+For any unexpected implementation change, compare the exact change with approved intent and decide `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION`. Continue clear non-amendment work; stop only affected amendment work and route an exact proposal through `/intent-layer-omp:intent-layer-amend`. Canonical requirements change only through explicitly authorized amendment.
 
 ## Architecture map
 
@@ -31,10 +35,15 @@ Approved specs are read-only during ordinary implementation. If status files dis
 
 ## Workflow routing
 
+- Use `/intent-layer-omp:intent-layer-setup [canonical-specification-root]` for initial setup or future context audits.
 - Use `/intent-layer-omp:intent-layer-research <question>` for bounded, read-only brownfield current-state research.
 - Use `/intent-layer-omp:intent-layer-phase <phase>` to create one traceable phase implementation file.
 - Use `/intent-layer-omp:intent-layer-validate-phase-plan <phase>` to establish readiness without authorizing implementation.
 - Use `/intent-layer-omp:intent-layer-implement <phase>` to implement one authorized phase.
+- Use `/intent-layer-omp:intent-layer-amend [change-or-amendment-id]` to propose a canonical change and apply only the exactly authorized amendment; amendment approval never authorizes implementation.
+- Use `/intent-layer-omp:intent-layer-closeout <phase>` to verify phase exit criteria and freeze evidence.
+- Use `/intent-layer-omp:intent-layer-update-docs` to update only affected canonical owners.
+- Use `/intent-layer-omp:intent-layer-recover` to restore context after interruption or handoff.
 - Use `/intent-layer-omp:delegate-task` for two or more independent slices; main agent owns shared contracts, integration, and final validation.
 
 ## Common commands

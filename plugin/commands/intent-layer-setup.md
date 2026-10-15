@@ -52,6 +52,7 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    - `.omp/RULES.md`: short non-negotiables intended to remain sticky, including immutable approved specification files and the compact `NO_AMENDMENT`/`AMENDMENT_REQUIRED`/`NEEDS_PRODUCT_DECISION` gate; no detailed workflow mechanics. Verify that no active `RULES.md` basename collision shadows it.
    - `<area>/AGENTS.md`: local ownership, entry points, contracts, edit order, focused checks.
    - `.omp/rules/*.md`: optional short on-demand routers; never duplicate requirements/status.
+   - Ordinary project rules, commands, prompts, and extensions are working-directory scoped, unlike ancestor-discovered root/sticky context. When root routers or project-local commands are used, add a compact root note to start OMP at the repository root; subtree sessions must explicitly read needed routed files or restart at the root for local commands. Never create nested `.omp/` copies as a workaround.
    - Never set `alwaysApply: true` on a router; that loads its full body every turn.
    - If standalone root `AGENTS.md` contains a recognized exact provider-managed marker pair, preserve that region as externally managed and continue reconciling human-authored text outside it.
 
@@ -95,7 +96,7 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    Never install, enable, disable, or configure MCP servers, graph tools, memory, model providers, credentials, telemetry, CI services, or other external systems. Existing project instructions may route future agents to systems user configured separately.
 
 9. Validate.
-   - When standalone root `AGENTS.md` contains provider-managed guidance, preserve its block and add an explicit targeted route from `.omp/AGENTS.md`; same-depth precedence hides the standalone root. Inspect effective OMP context to verify root routing and both sticky scopes. Account for imports, provider guidance, and loaded references in context budgets; load provider guidance only for relevant work.
+   - When standalone root `AGENTS.md` contains provider-managed guidance, preserve its block and add an explicit targeted route from `.omp/AGENTS.md`; same-depth precedence hides the standalone root. Follow the context-verification procedure in `references/omp-surfaces.md`: check structural routing and both sticky scopes, inspect the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()` when available, and otherwise report `effective_prompt: unverified`. Source-volume estimates are not effective-prompt measurements; load provider guidance only for relevant work.
    - Follow `references/script-execution.md`; run `validate-context.mjs <absolute-repository> --strict`.
    - Confirm output reports `document_profile`, `specification_root`, `specification_profile`, `specification_files`, and the integrity scope.
    - When Kavash Spec Kit is already installed, recommend running its `check_spec.py` against the resolved root. Do not install Kavash or claim its deep modular validation ran when only Intent Layer's routing parser ran.

@@ -7,7 +7,9 @@ Supported baseline: OMP 18.1.18 or newer. Recheck these behaviors on upgrades; o
 - Native project-context discovery walks from the process working directory toward the repository root and stops at the nearest non-empty `.omp/` directory. If that selected directory lacks `AGENTS.md` or `RULES.md`, discovery does not continue upward to find the missing file.
 - At the selected boundary, `.omp/RULES.md` is sticky under identity `RULES@project`; user sticky `RULES.md` has identity `RULES`. Both coexist. Ordinary rules use extensionless basenames, so a regular `RULES@project.md` or `.mdc` can collide with project sticky context; a regular `RULES.md` or `.mdc` can collide with user sticky context. Disabled rules are omitted. Verify effective discovery before changing any rule.
 - Named rule descriptions are cataloged; bodies load on demand.
-- Skills and commands load on invocation or task match.
+- Project `.omp/skills/` discovery scans every ancestor toward the repository root, closest first; this differs from the nearest-boundary context walk.
+- Ordinary project `.omp/rules/`, `.omp/commands/`, `.omp/prompts/`, and `.omp/extensions/` discovery uses only the session working directory's `.omp/`, without an ancestor walk. Their user/installed-plugin sources are separate.
+- Skills and commands load on invocation or task match after discovery.
 - Project `.omp/agents/*.md`, user agents, and installed plugin agents can supply task workers.
 - Standalone `AGENTS.md` files are a separate ancestor chain: multiple depths may remain active as OMP loads upward from the session working directory.
 - Deeper `<area>/AGENTS.md` nodes can be surfaced through `<dir-context>` pointers. Their bodies are not automatically injected merely because an agent edits below them. A root reminder to read the nearest applicable node is useful defense in depth, not a prerequisite for OMP to discover the pointer.
@@ -28,11 +30,21 @@ OMP reads `.codex/AGENTS.md` only at user scope. A repository's `.codex/AGENTS.m
 
 Do not put `alwaysApply: true` on a routing file under `.omp/rules/`. That turns an on-demand router into full every-turn context and defeats progressive disclosure.
 
+Start OMP at the repository root when relying on that root's ordinary rule routers or project-local commands. A session started in a subtree can still receive ancestor root/sticky context, but root `.omp/rules/` and `.omp/commands/` are not automatically discovered there. Keep essential routes in `.omp/AGENTS.md`; from a subtree, explicitly read the exact routed files when relevant or restart at the root when a project-local command is required. Do not duplicate `.omp/` into subdirectories to compensate, because that creates a new context boundary.
+
 ## Same-depth context and provider guidance
 
 OMP selects one project context file per directory depth. Native `.omp/AGENTS.md` has priority over standalone `AGENTS.md` at that depth. Preserving a provider-managed block in the standalone root does not inject its body.
 
-During setup, preserve the block and add a short capability-specific route in `.omp/AGENTS.md`: when that provider is relevant, read the exact managed region of standalone root `AGENTS.md`. Do not copy the generated body. Inspect OMP's effective prompt to confirm the root route and required sticky rules are active, then follow the route to verify the intended provider region is retrievable. Do not claim both root bodies are automatically active. Preserve applicable ancestor/local guidance at other depths.
+During setup, preserve the block and add a short capability-specific route in `.omp/AGENTS.md`: when that provider is relevant, read the exact managed region of standalone root `AGENTS.md`. Do not copy the generated body. Use the context-verification procedure below to distinguish structural routing checks from observed prompt loading, then follow the route to verify the intended provider region is retrievable. Do not claim both root bodies are automatically active. Preserve applicable ancestor/local guidance at other depths.
+
+## Context verification
+
+1. Record the OMP version, session working directory, active profile/agent directory, selected native boundary, and expected root/sticky/rule sources. Run `validate-context.mjs <absolute-repository> --strict` using `references/script-execution.md`, and inspect the exact routed provider region when relevant. These are structural checks; they do not dump the effective prompt.
+2. For actual prompt observation in an RPC session, send `{"id":"intent-layer-context","type":"get_state"}` and inspect the response's `systemPrompt` text/content blocks. An existing inspection extension can instead expose `ctx.getSystemPrompt()` from its command handler. Check the root route and required project/user sticky content, and record which session/workflow the snapshot represents. A separate audit session does not prove an already-running session or later workflow load. These are RPC/extension APIs, not a dedicated model tool. `/extensions` opens the control dashboard and does not by itself provide a complete prompt dump.
+3. When neither inspection mechanism is available, report `effective_prompt: unverified` alongside the completed structural checks and source-volume estimates; do not install or configure an extension merely to satisfy the audit. Raw file estimates exclude runtime additions such as imports, loaded references, memory, and extensions. A prompt character count is not a token measurement. Do not reload the full context stack during ordinary edits.
+
+For maintainers of this plugin repository, `npm run test:e2e:omp` creates temporary probe extensions using `ctx.getSystemPrompt()` and verifies controlled native loading fixtures without a model. Its result proves those fixtures on the tested OMP version; it does not inspect an unrelated target project's live session.
 
 ## Placement table
 

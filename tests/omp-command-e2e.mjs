@@ -97,19 +97,24 @@ if (versionProbe.status !== 0) {
   throw new Error(`OMP is required for this end-to-end check.\n${versionProbe.stderr || versionProbe.stdout}`);
 }
 
-const root = mkdtempSync(path.join(tmpdir(), 'intent-layer-omp-e2e-'));
-const agentDirectory = path.join(root, 'agent');
+const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'intent-layer-omp-e2e-'));
+const root = path.join(temporaryRoot, 'project');
+const testHome = path.join(temporaryRoot, 'home');
+const agentDirectory = path.join(testHome, '.omp', 'agent');
+// OMP deliberately excludes the user home from project discovery.
+mkdirSync(root, { recursive: true });
+mkdirSync(testHome, { recursive: true });
 let child;
 function cleanup() {
   if (child && child.exitCode === null) child.kill();
   try {
-    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    rmSync(temporaryRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   } catch {
     // A failing assertion reports the retained exact temp path in its surrounding error context.
   }
 }
 process.once('exit', cleanup);
-const registryFile = path.join(root, '.omp', 'plugins', 'installed_plugins.json');
+const registryFile = path.join(testHome, '.omp', 'plugins', 'installed_plugins.json');
 mkdirSync(path.dirname(registryFile), { recursive: true });
 writeFileSync(
   registryFile,
@@ -136,15 +141,15 @@ writeFileSync(
 
 const isolatedEnvironment = {
   ...process.env,
-  USERPROFILE: root,
-  HOME: root,
+  USERPROFILE: testHome,
+  HOME: testHome,
   PI_CONFIG_DIR: '.omp',
   OMP_PROFILE: '',
   PI_PROFILE: '',
-  XDG_DATA_HOME: path.join(root, 'xdg-data'),
-  XDG_STATE_HOME: path.join(root, 'xdg-state'),
-  XDG_CACHE_HOME: path.join(root, 'xdg-cache'),
-  XDG_CONFIG_HOME: path.join(root, 'xdg-config'),
+  XDG_DATA_HOME: path.join(temporaryRoot, 'xdg-data'),
+  XDG_STATE_HOME: path.join(temporaryRoot, 'xdg-state'),
+  XDG_CACHE_HOME: path.join(temporaryRoot, 'xdg-cache'),
+  XDG_CONFIG_HOME: path.join(temporaryRoot, 'xdg-config'),
   PI_CODING_AGENT_DIR: agentDirectory,
   OPENAI_API_KEY: 'intent-layer-command-discovery-placeholder',
 };
@@ -300,6 +305,7 @@ export default function probe(pi) {
         project: prompt.includes('PROJECT_STICKY_MARKER'),
         user: prompt.includes('USER_STICKY_MARKER'),
         helper: output.includes('Usage: node validate-context.mjs') && !result.isError,
+        helperOutput: output,
         promptCharacters: prompt.length
       }), 'info');
     }
@@ -313,7 +319,7 @@ export default function probe(pi) {
   assert.equal(native.route, true, 'Hidden provider guidance needs a targeted root route.');
   assert.equal(native.project, true);
   assert.equal(native.user, true, 'Ordinary project and user sticky rules must coexist.');
-  assert.equal(native.helper, true, 'Native BashTool must execute the installed skill URL with all sibling imports.');
+  assert.equal(native.helper, true, `Native BashTool must execute the installed skill URL with all sibling imports. Output: ${native.helperOutput}`);
   mkdirSync(path.join(root, '.omp', 'rules'), { recursive: true });
   writeFileSync(path.join(root, '.omp', 'rules', 'RULES@project.mdc'), '---\nenabled: true\nalwaysApply: true\n---\nPROJECT_COLLISION_MARKER\n');
   const collision = await probe();
