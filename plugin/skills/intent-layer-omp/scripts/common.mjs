@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, lstatSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -27,6 +27,7 @@ export const ROOT_CONTEXT_CANDIDATES = Object.freeze([
   'AGENTS.md',
   'CLAUDE.md',
   '.claude/CLAUDE.md',
+  'GEMINI.md',
   '.gemini/GEMINI.md',
   '.github/copilot-instructions.md',
 ]);
@@ -747,6 +748,65 @@ export function resolvedDocumentOwner(owner, config) {
   return config.documentEquivalents[owner] || owner;
 }
 
+// Resolve existing ancestors as well as existing files, including directory aliases.
+function ownerIdentity(root, name) {
+  let file = path.resolve(root, name);
+  const tail = [];
+  while (!lstatSync(file, { throwIfNoEntry: false })) {
+    tail.unshift(path.basename(file));
+    file = path.dirname(file);
+  }
+  const physical = path.join(realpathSync(file), ...tail);
+  const relative = path.relative(realpathSync(root), physical);
+  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error('outside repository or repository root');
+  }
+  if (tail.length === 0) {
+    const info = statSync(physical, { bigint: true });
+    if (!info.isFile()) throw new Error('expected a file');
+    if (info.ino) return `inode:${info.dev}:${info.ino}`;
+  }
+  return process.platform === 'win32' ? physical.toLowerCase() : physical;
+}
+
+export function ownerPathIssues(root, config, specification, checklist) {
+  const issues = [];
+  const seen = new Map();
+  const rootGuides = new Set(ROOT_CONTEXT_CANDIDATES.filter(name => name !== '.omp/RULES.md'));
+  const owners = [...new Set([config.specificationRoot, ...specification.declaredFiles])].map(name => ['specification ' + name, name]);
+  for (const name of [INTENT_LAYER_CONFIG, ...ROOT_CONTEXT_CANDIDATES]) owners.push([name, name]);
+  if (checklist) owners.push(['delivery checklist', checklist]);
+  for (const role of EQUIVALENT_DOCUMENT_OWNERS) {
+    const destination = resolvedDocumentOwner(role, config);
+    if (isDeliveryChecklist(destination)) issues.push(`Owner path collision: ${role} maps to a delivery checklist (${destination}).`);
+    owners.push([role, destination]);
+  }
+  for (const [role, name] of owners) {
+    try {
+      const identity = ownerIdentity(root, name);
+      const previous = seen.get(identity);
+      if (previous && !(rootGuides.has(role) && rootGuides.has(previous))) {
+        issues.push(`Owner path collision: ${role} (${name}) shares a destination with ${previous}.`);
+      } else if (!previous) {
+        seen.set(identity, role);
+      }
+    } catch (error) {
+      // Cross-host guides may point outside the project. They are lookup-only here.
+      if (rootGuides.has(role) && role !== '.omp/AGENTS.md' && role !== 'AGENTS.md') continue;
+      issues.push(`Unsafe owner destination for ${role} (${name}): ${error.message}`);
+    }
+  }
+  return issues;
+}
+
+export function isOwnedRouter(file, content) {
+  return file.startsWith('.omp/rules/') && /^<!-- intent-layer:router -->$/m.test(withoutFencedBlocks(content));
+}
+
+export function isDeliveryChecklist(file) {
+  return /^docs\/(?:PHASE[^/]*IMPLEMENTATION(?:_CHECKLIST)?|phases\/(?:PHASE[^/]*|CHANGE-[A-Za-z0-9_-]+))\.md$/i.test(file);
+}
+
 function markdownTableCells(line) {
   const trimmed = line.trim();
   if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) return [];
@@ -778,7 +838,7 @@ export function fencedLineMask(lines) {
     const match = lines[index].match(/^ {0,3}(`{3,}|~{3,})/);
     if (fenceCharacter) {
       mask[index] = true;
-      if (match && match[1][0] === fenceCharacter && match[1].length >= fenceLength) {
+      if (match && match[1][0] === fenceCharacter && match[1].length >= fenceLength && !lines[index].slice(match[0].length).trim()) {
         fenceCharacter = undefined;
         fenceLength = 0;
       }
@@ -795,6 +855,33 @@ export function withoutFencedBlocks(content) {
   const lines = String(content ?? '').replace(/\r\n/g, '\n').split('\n');
   const fenced = fencedLineMask(lines);
   return lines.map((line, index) => (fenced[index] ? '' : line)).join('\n');
+}
+
+// Use full tokens so FR-UI-12 cannot resolve to another domain's UI-12.
+export function requirementIds(text) {
+  return text.match(/\b[A-Z][A-Z0-9_]*(?:-[A-Z][A-Z0-9_]*)*-\d+[A-Za-z0-9_-]*\b/g) || [];
+}
+
+export function markdownTargets(content) {
+  const visible = withoutFencedBlocks(content);
+  const anchors = new Set();
+  const headings = new Set();
+  for (const match of visible.matchAll(/<[^>]+\b(?:id|name)=["']([^"']+)["'][^>]*>/gi)) anchors.add(match[1]);
+  const slugs = new Set();
+  const lines = visible.split('\n');
+  for (const [index, line] of lines.entries()) {
+    const atx = line.match(/^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/);
+    const setext = line.trim() && /^ {0,3}(?:=+|-+)\s*$/.test(lines[index + 1] || '');
+    if (!atx && !setext) continue;
+    const heading = (atx ? atx[1] : line).trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/<[^>]+>|`/g, '');
+    headings.add(heading.toLowerCase());
+    const base = heading.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\s-]/gu, '').replace(/ /g, '-');
+    let slug = base;
+    for (let suffix = 1; slugs.has(slug); suffix++) slug = `${base}-${suffix}`;
+    slugs.add(slug);
+    anchors.add(slug);
+  }
+  return { headings, anchors, ids: new Set(requirementIds(visible)) };
 }
 
 export function hasKavashModularProfileMarker(content) {

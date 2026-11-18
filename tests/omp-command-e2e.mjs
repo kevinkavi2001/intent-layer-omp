@@ -91,11 +91,6 @@ async function runLocalRpcCommand(cwd, environment, commandName, { timeoutMs = 2
   }
 }
 
-const versionProbe = spawnSync('omp', ['--version'], { encoding: 'utf8' });
-if (versionProbe.status !== 0) {
-  throw new Error(`OMP is required for this end-to-end check.\n${versionProbe.stderr || versionProbe.stdout}`);
-}
-
 const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'intent-layer-omp-e2e-'));
 const root = path.join(temporaryRoot, "project with space's");
 const testHome = path.join(temporaryRoot, 'home');
@@ -154,81 +149,90 @@ const isolatedEnvironment = {
   PI_CODING_AGENT_DIR: agentDirectory,
   OPENAI_API_KEY: 'intent-layer-command-discovery-placeholder',
 };
-child = spawn(
-  'omp',
-  ['--mode', 'rpc', '--no-session', '--tools=task', '--no-rules', '--cwd', root],
-  {
-    cwd: root,
-    env: isolatedEnvironment,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  },
-);
+const versionProbe = spawnSync('omp', ['--version'], { encoding: 'utf8', env: isolatedEnvironment });
+if (versionProbe.status !== 0) {
+  throw new Error(`OMP is required for this end-to-end check.\n${versionProbe.stderr || versionProbe.stdout}`);
+}
 
-let stdout = '';
-let stderr = '';
-child.stdout.setEncoding('utf8');
-child.stderr.setEncoding('utf8');
-child.stdout.on('data', (chunk) => {
-  stdout += chunk;
-});
-child.stderr.on('data', (chunk) => {
-  stderr += chunk;
-});
+async function readNativeCatalog(extraArgs = []) {
+  child = spawn(
+    'omp',
+    ['--mode', 'rpc', '--no-session', '--tools=task', '--no-rules', ...extraArgs, '--cwd', root],
+    {
+      cwd: root,
+      env: isolatedEnvironment,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
 
-const responses = await new Promise((resolve, reject) => {
-  const timeout = setTimeout(() => {
-    child.kill();
-    reject(new Error(`Timed out waiting for OMP command/agent discovery.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-  }, 20_000);
-  const received = new Map();
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    stdout += chunk;
+  });
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk;
+  });
 
-  const inspect = () => {
-    for (const line of stdout.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      try {
-        const frame = JSON.parse(line);
-        if (frame.id === 'intent-layer-commands' || frame.id === 'intent-layer-state') {
-          received.set(frame.id, frame);
+  const responses = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      child.kill();
+      reject(new Error(`Timed out waiting for OMP command/agent discovery.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
+    }, 20_000);
+    const received = new Map();
+
+    const inspect = () => {
+      for (const line of stdout.split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        try {
+          const frame = JSON.parse(line);
+          if (frame.id === 'intent-layer-commands' || frame.id === 'intent-layer-state') {
+            received.set(frame.id, frame);
+          }
+          if (received.size === 2) {
+            clearTimeout(timeout);
+            resolve(received);
+            return;
+          }
+        } catch {
+          // RPC stdout can be inspected in the eventual failure message.
         }
-        if (received.size === 2) {
-          clearTimeout(timeout);
-          resolve(received);
-          return;
-        }
-      } catch {
-        // RPC stdout can be inspected in the eventual failure message.
       }
-    }
-  };
-  child.stdout.on('data', inspect);
-  child.once('error', (error) => {
-    clearTimeout(timeout);
-    reject(error);
-  });
-  child.once('exit', (code) => {
-    inspect();
-    if (!stdout.split(/\r?\n/).some((line) => line.includes('intent-layer-commands'))) {
+    };
+    child.stdout.on('data', inspect);
+    child.once('error', (error) => {
       clearTimeout(timeout);
-      reject(new Error(`OMP exited before command discovery completed (${code}).\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-    }
+      reject(error);
+    });
+    child.once('exit', (code) => {
+      inspect();
+      if (!stdout.split(/\r?\n/).some((line) => line.includes('intent-layer-commands'))) {
+        clearTimeout(timeout);
+        reject(new Error(`OMP exited before command discovery completed (${code}).\nstdout:\n${stdout}\nstderr:\n${stderr}`));
+      }
+    });
+
+    child.stdin.write(`${JSON.stringify({ id: 'intent-layer-commands', type: 'get_available_commands' })}\n`);
+    child.stdin.write(`${JSON.stringify({ id: 'intent-layer-state', type: 'get_state' })}\n`);
   });
 
-  child.stdin.write(`${JSON.stringify({ id: 'intent-layer-commands', type: 'get_available_commands' })}\n`);
-  child.stdin.write(`${JSON.stringify({ id: 'intent-layer-state', type: 'get_state' })}\n`);
-});
-
-const exitPromise = child.exitCode !== null ? Promise.resolve(child.exitCode) : new Promise((resolve) => child.once('exit', resolve));
-child.stdin.end();
-const exitedGracefully = await Promise.race([
-  exitPromise.then(() => true),
-  new Promise((resolve) => setTimeout(() => resolve(false), 5_000)),
-]);
-if (!exitedGracefully) {
-  child.kill();
-  await exitPromise;
+  const exitPromise = child.exitCode !== null ? Promise.resolve(child.exitCode) : new Promise((resolve) => child.once('exit', resolve));
+  child.stdin.end();
+  const exitedGracefully = await Promise.race([
+    exitPromise.then(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), 5_000)),
+  ]);
+  if (!exitedGracefully) {
+    child.kill();
+    await exitPromise;
+  }
+  return responses;
 }
 
 try {
+  const responses = await readNativeCatalog();
   const response = responses.get('intent-layer-commands');
   const stateResponse = responses.get('intent-layer-state');
   const commands = response.commands ?? response.data?.commands ?? response.result?.commands ?? [];
@@ -290,18 +294,19 @@ try {
   writeFileSync(path.join(agentDirectory, 'RULES.md'), 'USER_STICKY_MARKER\n');
   const helperCommand = (name, args) => `intent_layer_helper="$(realpath skill://intent-layer-omp/scripts/${name}.mjs)" && node "$intent_layer_helper" ${args}`;
   const quoteShellArgument = (value) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
-  const helperChecks = ['validate-context', 'detect-state', 'analyze-structure', 'estimate-tokens', 'phase-plan-state']
-    .map((name) => ({ name, command: helperCommand(name, '--help'), expected: `Usage: node ${name}.mjs` }));
+  const helperChecks = ['validate-context', 'detect-state', 'analyze-structure', 'estimate-tokens', 'phase-plan-state', 'context-freshness']
+    .map((name) => ({ name, args: '--help', expected: `Usage: node ${name}.mjs` }));
   const helperTarget = path.join(temporaryRoot, "validation target's files");
   mkdirSync(path.join(helperTarget, '.omp'), { recursive: true });
   writeFileSync(path.join(helperTarget, '.omp', 'AGENTS.md'), '# Helper invocation target\n');
   writeFileSync(path.join(helperTarget, '.omp', 'RULES.md'), '# Helper invocation rules\n');
   helperChecks.push({
-    name: 'validate target path',
-    command: helperCommand('validate-context', quoteShellArgument(helperTarget)),
+    name: 'validate-context',
+    args: quoteShellArgument(helperTarget),
     expected: '=== OMP Context Validation ===',
   });
   writeFileSync(path.join(root, '.omp', 'extensions', 'surface-probe.js'), `
+import path from 'node:path';
 import { BashTool, loadSkills, settings } from '@oh-my-pi/pi-coding-agent';
 export default function probe(pi) {
   pi.registerCommand('intent-layer-surface-probe', {
@@ -310,13 +315,25 @@ export default function probe(pi) {
       const prompt = JSON.stringify(ctx.getSystemPrompt());
       const { skills } = await loadSkills({ cwd: ctx.cwd });
       const tool = new BashTool({ cwd: ctx.cwd, settings, skills, getSessionFile: () => undefined });
+      const localWinner = skills.find(skill => skill.name === 'intent-layer-omp');
+      const qualified = skills.find(skill => skill.name === 'intent-layer-omp/intent-layer-omp');
+      const providerRead = await tool.execute('provider-proof', { command: 'cat AGENTS.md' });
+      const retrievedProvider = !providerRead.isError && providerRead.content.some(item => item.type === 'text' && item.text.includes('EXTERNAL_ROOT_MARKER'));
       const helperResults = [];
       for (const check of ${JSON.stringify(helperChecks)}) {
-        const result = await tool.execute('helper-probe-' + check.name, { command: check.command });
+        const quote = ${quoteShellArgument.toString()};
+        const original = ${helperCommand.toString()};
+        const command = qualified
+          ? 'node ' + quote(path.join(path.dirname(qualified.filePath), 'scripts', check.name + '.mjs')) + ' ' + check.args
+          : original(check.name, check.args);
+        const result = await tool.execute('helper-probe-' + check.name, { command });
         const output = result.content.filter(item => item.type === 'text').map(item => item.text).join('\\n');
         helperResults.push({ name: check.name, passed: output.includes(check.expected) && !result.isError, output });
       }
       ctx.ui.notify('INTENT_LAYER_OMP_BOUNDARY ' + JSON.stringify({
+        retrievedProvider,
+        qualifiedPath: qualified?.filePath,
+        barePath: localWinner?.filePath,
         root: prompt.includes('OMP_ROOT_MAP_MARKER'),
         provider: prompt.includes('EXTERNAL_ROOT_MARKER'),
         route: prompt.includes('provider-managed block in standalone'),
@@ -333,6 +350,7 @@ export default function probe(pi) {
   const probe = async () => JSON.parse((await runLocalRpcCommand(root, isolatedEnvironment, 'intent-layer-surface-probe')).replace('INTENT_LAYER_OMP_BOUNDARY ', ''));
   const native = await probe();
   assert.equal(native.root, true);
+  assert.equal(native.retrievedProvider, true, 'Standalone provider guidance must be retrievable on demand.');
   assert.equal(native.provider, false, 'Standalone root is hidden at the same depth.');
   assert.equal(native.route, true, 'Hidden provider guidance needs a targeted root route.');
   assert.equal(native.project, true);
@@ -346,6 +364,30 @@ export default function probe(pi) {
   writeFileSync(path.join(root, '.omp', 'rules', 'RULES@project.mdc'), '---\nenabled: false\nalwaysApply: true\n---\nPROJECT_COLLISION_MARKER\n');
   const disabled = await probe();
   assert.equal(disabled.project, true);
+  const localSkill = path.join(root, '.omp', 'skills', 'intent-layer-omp');
+  mkdirSync(localSkill, { recursive: true });
+  writeFileSync(path.join(localSkill, 'SKILL.md'), '---\nname: intent-layer-omp\ndescription: Local collision fixture\n---\nLocal skill.\n');
+  const shadowed = await probe();
+  assert.equal(path.resolve(shadowed.barePath), path.join(localSkill, 'SKILL.md'));
+  assert.equal(path.resolve(shadowed.qualifiedPath), path.join(installedPluginRoot, 'skills', 'intent-layer-omp', 'SKILL.md'));
+  assert.equal(shadowed.helper, true, JSON.stringify(shadowed.helperOutput));
+  const localAgents = path.join(root, '.omp', 'agents');
+  mkdirSync(localAgents, { recursive: true });
+  writeFileSync(path.join(localAgents, 'shadow.md'), '---\nname: intent-layer-builder\ndescription: Local builder collision fixture\n---\nRead-only fixture.\n');
+  for (const [batch, steps] of [[false, true], [true, false], [true, true], [false, false]]) {
+    const overlay = path.join(temporaryRoot, 'task-shape.yml');
+    writeFileSync(overlay, `task:\n  batch: ${batch}\n  steps: ${steps}\n`);
+    const frames = await readNativeCatalog([`--config=${overlay}`]);
+    const state = frames.get('intent-layer-state');
+    const task = (state.data ?? state.result ?? state).dumpTools.find(tool => tool.name === 'task');
+    assert.match(task.description, /Local builder collision fixture/);
+    const schema = task.parameters ?? task.inputSchema;
+    assert.ok(schema?.properties, 'Missing task wire schema: ' + Object.keys(task));
+    const item = batch ? schema.properties.tasks.items : schema;
+    assert.ok(item.properties[steps ? 'steps' : 'task']);
+    assert.equal(item.properties[steps ? 'task' : 'steps'], undefined);
+    assert.ok(item.properties.solutionSpace);
+  }
   const timeoutProject = path.join(temporaryRoot, 'timeout project');
   mkdirSync(timeoutProject);
   await assert.rejects(
@@ -353,7 +395,7 @@ export default function probe(pi) {
     /Timed out waiting for \/missing-probe-command/,
   );
   rmSync(timeoutProject, { recursive: true, force: true });
-  console.log(`Native effective prompt: ${native.promptCharacters} characters in isolated probe; same-depth routing, sticky coexistence/collision/disabled rules, all five resolved installed helpers, quoted target paths, and timeout cleanup passed.`);
+  console.log(`Native effective prompt: ${native.promptCharacters} characters in isolated probe; same-depth routing, sticky coexistence/collision/disabled rules, targeted provider retrieval, six installed helpers, same-name skill/agent collisions, all four batch/steps schemas, quoted paths and timeout cleanup passed.`);
 
   console.log(
     `OMP ${versionProbe.stdout.trim()} discovered the skill, intent-layer-builder agent, and all ${commandNames.length} namespaced Intent Layer commands; native nested-boundary behavior matched the documented contract.`,

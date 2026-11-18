@@ -3,7 +3,9 @@
 Use OMP 18.1.18 or newer. Resolve an installed helper's physical path before passing it to Node. OMP's native shell can resolve file-backed skill URLs with `realpath`; external programs do not inherit that virtual filesystem. On OMP 18.10.4, passing a literal `skill://` argument to Node fails with `MODULE_NOT_FOUND`.
 
 1. Capture the target repository and checklist as absolute paths. Never assume the current working directory is the installed skill directory.
-2. Through OMP's native `bash` tool, resolve and execute the original installed helper. These examples use its POSIX shell syntax, including on Windows; quote actual target paths for that shell:
+2. Use the marketplace skill's actual catalog name and source path. On collision the catalog may expose `intent-layer-omp/intent-layer-omp` for this package while the bare name belongs to a local skill. Resolve helpers relative to the verified package's physical `SKILL.md` path, or use its attributed URI and check that the resolved script belongs to that same package before executing it. If identity cannot be established, report the ambiguity. The examples below assume verified bare-name ownership.
+
+Through OMP's native `bash` tool, resolve and execute the original installed helper. These examples use its POSIX shell syntax, including on Windows; quote actual target paths for that shell:
 
 ```bash
 intent_layer_helper="$(realpath skill://intent-layer-omp/scripts/validate-context.mjs)" && node "$intent_layer_helper" "<absolute-repository>" --strict
@@ -20,10 +22,10 @@ The quoted resolved path preserves spaces and shell punctuation; `&&` prevents e
 
 If the host cannot resolve the URL but trusted skill attribution or a resource result supplies an absolute source path, run that original file directly with shell-appropriate quoting. Do not scan or glob OMP caches or guess versioned directories.
 
-If neither method works, prefer a byte-preserving filesystem copy of the complete scripts directory from a verified source. Only when no such mechanism exists may source be materialized: read `skill://intent-layer-omp/scripts/<script-name>:raw` and each relative import with complete consecutive raw ranges until EOF. Every script needs `common.mjs`; `validate-context.mjs` also needs `phase-plan-state.mjs` and `context-freshness.mjs`. Copy only source, never wrappers or line labels. Compare original bytes/hashes when available and run `node --check` on every file. If fidelity or completeness cannot be established, stop; syntax success alone is insufficient.
+If neither method works, prefer a byte-preserving filesystem copy of the complete scripts directory from a verified source. Only when no such mechanism exists may source be materialized: use the verified skill attribution to read each complete raw script (bare-name example: `skill://intent-layer-omp/scripts/<script-name>:raw`) and each relative import with complete consecutive raw ranges until EOF. Every script needs `common.mjs`; `phase-plan-state.mjs` also needs `context-freshness.mjs`, and `validate-context.mjs` needs both. Copy only source, never wrappers or line labels. Compare original bytes/hashes when available and run `node --check` on every file. If fidelity or completeness cannot be established, stop; syntax success alone is insufficient.
 
 Use one new temporary directory, absolute script/target paths, and remove only that invocation's verified temporary directory after capturing results. Never change a target repository to make scripts discoverable.
 
 ## Helper scope
 
-All executable helpers support `--help`; invalid options exit 2. `phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository>` reports state; add `--check` to enforce readiness. Repository containment is checked, but specification and source semantics remain the agent's responsibility. The target repository need not use Node.
+Use `--help` for each CLI contract. `phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository>` reports state; add `--check` to enforce readiness. Repository containment is checked, but specification and source semantics remain the agent's responsibility. The target repository need not use Node.

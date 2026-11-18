@@ -5,7 +5,7 @@ argument-hint: "[canonical-specification-root]"
 
 Setup context: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This command creates repository guidance and delivery structure; it never implements product features or creates, selects, migrates, or writes the product specification.
+Use this command's marketplace skill as the router. Resolve its attributed catalog name or file, including the plugin-qualified alias when another skill has the same name. Follow this command; load only reference sections needed for the current step. This command creates repository guidance and delivery structure; it never implements product features or creates, selects, migrates, or writes the product specification.
 
 Hard boundary: if no approved specification exists, do not create `docs/SPEC.md` or any replacement specification. Report the missing prerequisite and continue only non-conflicting context setup when safe.
 
@@ -53,7 +53,7 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    - `<area>/AGENTS.md`: local ownership, entry points, contracts, edit order, focused checks.
    - `.omp/rules/*.md`: optional short on-demand routers; never duplicate requirements/status.
    - Ordinary project rules, commands, prompts, and extensions are working-directory scoped, unlike ancestor-discovered root/sticky context. When root routers or project-local commands are used, add a compact root note to start OMP at the repository root; subtree sessions must explicitly read needed routed files or restart at the root for local commands. Never create nested `.omp/` copies as a workaround.
-   - Never set `alwaysApply: true` on a router; that loads its full body every turn.
+   - Mark new plugin-authored routing rules with `<!-- intent-layer:router -->` below their frontmatter. Preserve independent project rules. Never set `alwaysApply: true` on a router; that loads its full body every turn.
    - If standalone root `AGENTS.md` contains a recognized exact provider-managed marker pair, preserve that region as externally managed and continue reconciling human-authored text outside it.
 
 6. Build or reconcile docs ownership for the declared document profile.
@@ -96,7 +96,7 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    Never install, enable, disable, or configure MCP servers, graph tools, memory, model providers, credentials, telemetry, CI services, or other external systems. Existing project instructions may route future agents to systems user configured separately.
 
 9. Validate.
-   - When standalone root `AGENTS.md` contains provider-managed guidance, preserve its block and add an explicit targeted route from `.omp/AGENTS.md`; same-depth precedence hides the standalone root. Follow the context-verification procedure in `references/omp-surfaces.md`: check structural routing and both sticky scopes, inspect the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()` when available, and otherwise report `effective_prompt: unverified`. Source-volume estimates are not effective-prompt measurements; load provider guidance only for relevant work.
+   - When standalone root `AGENTS.md` contains applicable human or provider guidance (with or without a known marker), preserve it and add an explicit targeted route from `.omp/AGENTS.md`; same-depth precedence hides the standalone root. Follow the context-verification procedure in `references/omp-surfaces.md`: check structural routing and both sticky scopes, inspect the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()` when available, and otherwise report `effective_prompt: unverified`. Source-volume estimates are not effective-prompt measurements; load provider guidance only for relevant work.
    - Follow `references/script-execution.md`; run `validate-context.mjs <absolute-repository> --strict`.
    - Confirm output reports `document_profile`, `specification_root`, `specification_profile`, `specification_files`, and the integrity scope.
    - When Kavash Spec Kit is already installed, recommend running its `check_spec.py` against the resolved root. Do not install Kavash or claim its deep modular validation ran when only Intent Layer's routing parser ran.

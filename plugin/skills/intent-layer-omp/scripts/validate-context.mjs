@@ -15,6 +15,7 @@ import {
   hardcodedAbsolutePaths,
   INTENT_LAYER_WORKFLOW_COMMANDS,
   managedBlockMarkerState,
+  markdownTargets,
   INTENT_LAYER_CONFIG,
   isIgnored,
   isDependencyOwnedPath,
@@ -22,41 +23,49 @@ import {
   nestedOmpBoundaries,
   normalizedMarkdownH2Title,
   ompRuleShadowing,
+  ownerPathIssues,
+  isDeliveryChecklist,
+  isOwnedRouter,
   OPTIONAL_DOCUMENT_OWNERS,
   readGitignore,
   requiredDocumentOwners,
   requiredSurfaceIssues,
   resolveSpecification,
   resolvedDocumentOwner,
+  ROOT_CONTEXT_CANDIDATES,
   specificationExecutionHeadings,
   stripRecognizedManagedBlocks,
   toPosix,
   walkFiles,
   withoutFencedBlocks,
 } from './common.mjs';
-import { phasePlanState } from './phase-plan-state.mjs';
-import { inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, safePlannedPath } from './context-freshness.mjs';
+import { canonicalRowIssues, phasePlanState } from './phase-plan-state.mjs';
+import { inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let targetArgument;
   let strict = false;
+  let ownersOnly = false;
+  let checklist;
   for (const argument of argv) {
     if (argument === '--strict') strict = true;
+    else if (argument.startsWith('--checklist=') && argument.length > '--checklist='.length) checklist = argument.slice('--checklist='.length);
+    else if (argument === '--owners-only') ownersOnly = true;
     else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node validate-context.mjs [repository-path] [--strict]');
+      console.log('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict]');
+      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>]');
       process.exit(2);
     } else if (targetArgument === undefined) targetArgument = argument;
     else {
       console.error(`Unexpected argument: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict]');
+      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>]');
       process.exit(2);
     }
   }
-  return { target: path.resolve(targetArgument || '.'), strict };
+  return { target: path.resolve(targetArgument || '.'), strict, ownersOnly, checklist };
 }
 
 const parsedArguments = parseArguments(process.argv.slice(2));
@@ -64,9 +73,16 @@ const target = parsedArguments.target;
 const strict = parsedArguments.strict;
 assertDirectory(target);
 const projectRoot = findProjectRoot(target);
-const gitignoreRules = readGitignore(projectRoot, target);
 const intentConfig = loadIntentLayerConfig(target);
 const specification = resolveSpecification(target, intentConfig);
+
+const ownershipIssues = ownerPathIssues(target, intentConfig, specification, parsedArguments.checklist);
+if (parsedArguments.ownersOnly) {
+  const issues = [...intentConfig.warnings, ...specification.warnings, ...ownershipIssues];
+  for (const issue of issues) console.error(issue);
+  console.log(`owner_destinations_safe: ${issues.length === 0}`);
+  process.exit(issues.length ? 1 : 0);
+}
 
 function relative(file) {
   return toPosix(path.relative(target, file));
@@ -92,38 +108,11 @@ function hasExactSpecificationLocator(content) {
   );
 }
 
-function h2Section(content, expectedTitle) {
-  const lines = content.replace(/\r\n/g, '\n').split('\n');
-  const visibleLines = withoutFencedBlocks(content).split('\n');
-  const collected = [];
-  let inside = false;
-  for (let index = 0; index < lines.length; index += 1) {
-    const title = normalizedMarkdownH2Title(visibleLines[index]);
-    if (title !== undefined) {
-      if (inside) break;
-      inside = title === expectedTitle.toLowerCase();
-      continue;
-    }
-    if (inside) collected.push(visibleLines[index]);
-  }
-  return inside || collected.length > 0 ? collected.join('\n') : undefined;
-}
-
-function matrixRows(section) {
-  if (!section) return [];
-  return section
-    .split(/\r?\n/)
-    .filter((line) => /^\s*\|/.test(line))
-    .map((line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((cell) => cell.trim()))
-    .filter((cells) => cells[0] !== 'Requirement/constraint' && !cells.every((cell) => /^:?-{3,}:?$/.test(cell)));
-}
-
+const gitignoreRules = readGitignore(projectRoot, target);
 const allFiles = walkFiles(target, { projectRoot, gitignoreRules });
 const allRelative = allFiles.map(relative);
 const localAgents = allRelative.filter((file) => file.endsWith('/AGENTS.md') && !file.startsWith('.omp/') && file !== '.codex/AGENTS.md');
-const phaseFiles = allRelative.filter((file) =>
-  /^docs\/(?:PHASE[^/]*IMPLEMENTATION(?:_CHECKLIST)?|phases\/PHASE[^/]*)\.md$/i.test(file),
-);
+const phaseFiles = allRelative.filter(isDeliveryChecklist);
 const deliveryFileNames = new Set([
   ...DEFAULT_DOCUMENT_OWNERS.map((owner) => resolvedDocumentOwner(owner, intentConfig)),
   ...OPTIONAL_DOCUMENT_OWNERS.map((owner) => resolvedDocumentOwner(owner, intentConfig)),
@@ -142,7 +131,7 @@ const routingSurfaces = allRelative.filter(
 );
 const active = [...new Set([...routingSurfaces, ...deliveryFiles])];
 
-const errors = [];
+const errors = [...ownershipIssues];
 const warnings = [];
 const unverified = [];
 const unverifiedEvidence = new Set();
@@ -293,6 +282,8 @@ function markdownReferenceLinks(content, definitions, file, used = new Set(), re
   return destinations;
 }
 
+let externalRuleTokens = 0;
+const fragmentTargets = new Map();
 for (const file of active) {
   const content = readSurface(file);
   const phase = phaseFiles.includes(file) ? phaseReferenceState(content) : undefined;
@@ -319,16 +310,25 @@ for (const file of active) {
       : historicalUnknown || existsSync(candidate);
     const markdownLinks = links || [...markdownLinkDestinations(referenceText), ...markdownReferenceLinks(referenceText, referenceDefinitions, file, usedReferences, false)];
     for (const link of markdownLinks) {
-      if (!link || link.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
+      if (!link || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
       const withoutAnchor = link.split('#')[0];
-      if (!withoutAnchor || /[{}<>]/.test(withoutAnchor)) continue;
+      if (/[{}<>]/.test(withoutAnchor)) continue;
       let decoded = withoutAnchor;
       try { decoded = decodeURIComponent(withoutAnchor); } catch { /* Keep literal malformed escapes inspectable. */ }
-      const resolved = path.resolve(path.dirname(path.join(target, file)), decoded);
+      const resolved = decoded ? path.resolve(path.dirname(path.join(target, file)), decoded) : path.join(target, file);
       if (planned) {
         if (!safePlannedPath(target, resolved)) errors.push(`Unsafe planned path in ${file}: ${link}`);
       } else if (!referenceExists(resolved)) {
         errors.push(`Broken relative Markdown link in ${file}: ${link}`);
+      } else if (link.includes('#') && /\.md$/i.test(resolved) && !historicalUnknown && safePlannedPath(target, resolved)) {
+        const key = JSON.stringify([referenceRevision, resolved]);
+        if (!fragmentTargets.has(key)) {
+          const body = referenceRevision ? revisionText(target, referenceRevision, resolved) : read(resolved);
+          fragmentTargets.set(key, body === undefined ? undefined : markdownTargets(body).anchors);
+        }
+        let fragment = link.slice(link.indexOf('#') + 1);
+        try { fragment = decodeURIComponent(fragment); } catch { /* Report the invalid fragment. */ }
+        if (fragment && !fragmentTargets.get(key)?.has(fragment)) errors.push(`Broken Markdown fragment in ${file}: ${link}`);
       }
     }
 
@@ -364,12 +364,13 @@ for (const file of active) {
 
   // Count externally managed text too; ownership exclusions are not token exclusions.
   const tokens = approximateTextTokens(read(path.join(target, file)));
+  if (file.startsWith('.omp/rules/') && !isOwnedRouter(file, content)) externalRuleTokens += tokens;
   const budget =
     file === '.omp/AGENTS.md'
       ? 2_000
       : file === '.omp/RULES.md'
         ? 700
-        : file.startsWith('.omp/rules/')
+        : isOwnedRouter(file, content)
           ? 1_500
           : file.endsWith('/AGENTS.md') || file === 'AGENTS.md'
             ? 4_000
@@ -378,7 +379,7 @@ for (const file of active) {
     warnings.push(`${file} is ~${formatTokens(tokens)} tokens; suggested budget is ${budget}.`);
 
   if (
-    (stableSurfaces.has(file) || file.startsWith('.omp/rules/')) &&
+    (stableSurfaces.has(file) || isOwnedRouter(file, content)) &&
     containsChangingStatus(content)
   ) {
     warnings.push(`Changing project status may be duplicated in stable surface: ${file}`);
@@ -480,10 +481,10 @@ for (const file of active.filter((item) => item.startsWith('.omp/rules/') || ite
       }
     }
   }
-  if (!/^\s*description\s*:/mi.test(frontmatter)) {
+  if ((!file.startsWith('.omp/rules/') || isOwnedRouter(file, content)) && !/^\s*description\s*:/mi.test(frontmatter)) {
     warnings.push(`On-demand surface lacks a frontmatter description: ${file}`);
   }
-  if (file.startsWith('.omp/rules/') && /^\s*alwaysApply\s*:\s*true\s*$/mi.test(frontmatter)) {
+  if (isOwnedRouter(file, content) && /^\s*alwaysApply\s*:\s*true\s*$/mi.test(frontmatter)) {
     warnings.push(`Routing rule must not use alwaysApply because its full body would load every turn: ${file}`);
   }
 }
@@ -531,9 +532,9 @@ warnings.push(...ruleShadowing.findings);
 warnings.push(...ruleShadowing.warnings);
 const hasSpecFirstSystem = specification.exists;
 errors.push(...requiredSurfaceIssues(target, intentConfig, hasSpecFirstSystem));
-if (markerState.blocks.some((block) => block.starts > 0) && rootContent.trim() &&
-    !/standalone[^\n]*`AGENTS\.md`|`AGENTS\.md`[^\n]*(?:managed|provider)/i.test(rootContent)) {
-  warnings.push('OMP root shadows standalone AGENTS.md; route its needed provider-managed region explicitly and verify effective loading.');
+if (compatibilityRoot.trim() && compatibilityRoot.trim() !== rootContent.trim() && !/^\s*(?:#.*\n+)?(?:See|Read) [`]?\.omp\/AGENTS\.md[`]?.?\s*$/i.test(compatibilityRoot) && rootContent.trim() &&
+    !/(?:standalone|read|consult|see|follow|load)[^\n]*?(?<![\/\w.-])AGENTS\.md\b|`AGENTS\.md`[^\n]*(?:managed|provider)/i.test(rootContent)) {
+  warnings.push('OMP root shadows standalone AGENTS.md; route its needed human or provider-managed guidance explicitly and verify effective loading.');
 }
 
 for (const [defaultOwner, equivalentOwner] of Object.entries(intentConfig.documentEquivalents)) {
@@ -624,26 +625,29 @@ if (
 
 for (const phaseFile of phaseFiles) {
   const content = read(path.join(target, phaseFile));
-  if (specification.specificationProfile === 'modular') {
-    const moduleMention = specification.modules.some(
-      (module) => content.includes(module.moduleId) || content.includes(module.relativePath),
-    );
-    const exactLocator = hasExactSpecificationLocator(content);
-    if (!moduleMention || !exactLocator) {
-      warnings.push(
-        `Modular phase checklist must cite a declared module ID or path plus an exact heading or requirement ID: ${phaseFile}`,
+  const planState = phasePlanState(content);
+  // Legacy plans have no row-level locators. Archived plans use historical evidence.
+  if (!planState.matrix && planState.lifecycle !== 'completed') {
+    if (specification.specificationProfile === 'modular') {
+      const moduleMention = specification.modules.some(
+        (module) => content.includes(module.moduleId) || content.includes(module.relativePath),
       );
+      const exactLocator = hasExactSpecificationLocator(content);
+      if (!moduleMention || !exactLocator) {
+        warnings.push(
+          `Modular phase checklist must cite a declared module ID or path plus an exact heading or requirement ID: ${phaseFile}`,
+        );
+      }
+    } else if (!/(?:SPEC|specification).{0,80}(?:section|heading|requirement|version|status)/is.test(content)) {
+      warnings.push(`Phase checklist lacks clear specification traceability: ${phaseFile}`);
     }
-  } else if (!/(?:SPEC|specification).{0,80}(?:section|heading|requirement|version|status)/is.test(content)) {
-    warnings.push(`Phase checklist lacks clear specification traceability: ${phaseFile}`);
   }
   if (!/\bAcceptance\b/i.test(content) || !/\bEvidence\b/i.test(content)) {
     warnings.push(`Phase checklist lacks acceptance or evidence structure: ${phaseFile}`);
   }
 
-  const matrix = h2Section(content, 'requirement implementation matrix');
-  const visibleContent = withoutFencedBlocks(content);
-  const planState = phasePlanState(content);
+  const matrix = planState.matrix;
+  if (matrix && planState.lifecycle !== 'completed') warnings.push(...canonicalRowIssues(matrix, target, path.join(target, phaseFile), specification));
   for (const issue of planState.fieldIssues) {
     if (planState.blocks.length) warnings.push(`Invalid phase validation field in ${phaseFile}: ${issue}`);
   }
@@ -658,85 +662,7 @@ for (const phaseFile of phaseFiles) {
     warnings.push(`Phase checklist must keep its requirement matrix and formal validation block together: ${phaseFile}`);
   }
   if (matrix !== undefined && validation !== undefined) {
-    for (const column of [
-      'Requirement/constraint',
-      'Exact canonical source',
-      'Required closure',
-      'Current repository evidence',
-      'Planned target',
-      'Verification',
-      'Work package/disposition',
-    ]) {
-      if (!matrix.includes(column)) warnings.push(`Phase requirement matrix lacks column "${column}": ${phaseFile}`);
-    }
-    const rows = matrixRows(matrix);
-    const matrixLabels = new Set();
-    const matrixEntries = [];
-    if (rows.length === 0) warnings.push(`Phase requirement matrix has no implementation rows: ${phaseFile}`);
-    for (const row of rows) {
-      const label = row[0] || '(unlabeled row)';
-      if (row.length < 7) {
-        warnings.push(`Phase requirement matrix row has fewer than seven fields (${label}): ${phaseFile}`);
-        continue;
-      }
-      if (!row[2] || /^(?:pending|tbd|unknown)$/i.test(row[2])) {
-        warnings.push(`Phase requirement matrix row lacks required closure (${label}): ${phaseFile}`);
-      }
-      if (!row[5] || /^(?:pending|tbd|unknown|none)$/i.test(row[5])) {
-        warnings.push(`Phase requirement matrix row lacks verification evidence (${label}): ${phaseFile}`);
-      }
-      if (matrixLabels.has(label)) warnings.push(`Phase requirement matrix has duplicate row label (${label}): ${phaseFile}`);
-      matrixLabels.add(label);
-      const packageIds = row[6].match(/\bWP-[A-Z0-9._-]+\b/gi) ?? [];
-      const noChange = row[6].match(/\b(?:no[- ]change|not applicable|n\/a)\b/i);
-      if (packageIds.length === 0 && !noChange) {
-        warnings.push(`Phase requirement matrix row has no work-package or no-change disposition (${label}): ${phaseFile}`);
-      } else if (packageIds.length === 0 && noChange) {
-        const reason = row[6].replace(noChange[0], '').replace(/^[\s:;,.()\-]+|[\s:;,.()\-]+$/g, '');
-        if (reason.length < 5) warnings.push(`Phase requirement matrix no-change disposition lacks evidence (${label}): ${phaseFile}`);
-      }
-      matrixEntries.push({ label, packageIds });
-      for (const packageId of packageIds) {
-        const escaped = packageId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        if (!new RegExp(`^ {0,3}###\\s+${escaped}(?::|\\s|$)`, 'im').test(visibleContent)) {
-          warnings.push(`Phase requirement matrix has orphan work-package disposition ${packageId} (${label}): ${phaseFile}`);
-        }
-      }
-    }
-    const workPackageSections = [...visibleContent.matchAll(/^ {0,3}###\s+(WP-[A-Z0-9._-]+)(?::|\s|$)([\s\S]*?)(?=^ {0,3}###\s+|^ {0,3}##\s+|(?![\s\S]))/gim)];
-    const workPackageRows = new Map();
-    const workPackageIds = new Set();
-    const matrixEntriesByLabel = new Map(matrixEntries.map((entry) => [entry.label, entry]));
-    for (const match of workPackageSections) {
-      const packageId = match[1].toUpperCase();
-      if (workPackageIds.has(packageId)) warnings.push(`Phase checklist has duplicate work-package ID (${match[1]}): ${phaseFile}`);
-      workPackageIds.add(packageId);
-      const mapping = match[2].match(/^\s*-\s+Requirement rows:\s*(\S.*)$/im)?.[1]?.trim();
-      if (!mapping) {
-        warnings.push(`Phase work package has no requirement-row mapping (${match[1]}): ${phaseFile}`);
-        continue;
-      }
-      const labels = mapping.split(/[,;]/).map((label) => label.trim()).filter(Boolean);
-      workPackageRows.set(match[1].toUpperCase(), new Set(labels));
-      for (const label of labels) {
-        if (!matrixLabels.has(label)) {
-          warnings.push(`Phase work package maps unknown requirement row ${label} (${match[1]}): ${phaseFile}`);
-          continue;
-        }
-        const assignedPackages = matrixEntriesByLabel.get(label)?.packageIds.map((packageId) => packageId.toUpperCase()) ?? [];
-        if (!assignedPackages.includes(match[1].toUpperCase())) {
-          warnings.push(`Phase work package maps row ${label} not assigned to it by the matrix (${match[1]}): ${phaseFile}`);
-        }
-      }
-    }
-    for (const entry of matrixEntries) {
-      for (const packageId of entry.packageIds) {
-        const mappedRows = workPackageRows.get(packageId.toUpperCase());
-        if (mappedRows && !mappedRows.has(entry.label)) {
-          warnings.push(`Phase matrix row ${entry.label} is not mapped back from ${packageId}: ${phaseFile}`);
-        }
-      }
-    }
+    warnings.push(...planState.matrixIssues.map(issue => `${issue}: ${phaseFile}`));
     for (const [field, value] of [
       ['Status', planState.status],
       ['Validated plan digest', planState.recordedDigest],
@@ -758,7 +684,7 @@ for (const phaseFile of phaseFiles) {
     if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !/^sha256:[a-f0-9]{64}$/.test(planState.recordedDigest)) {
       warnings.push(`Passing phase plan validation lacks a SHA-256 plan digest: ${phaseFile}`);
     }
-    if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !planState.implementationReady) warnings.push(`Passing phase validation is not internally consistent: ${phaseFile}`);
+    if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !planState.validationConsistent) warnings.push(`Passing phase validation is not internally consistent: ${phaseFile}`);
     if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !planState.digestMatches) {
       warnings.push(`Passing phase plan validation digest does not match normalized plan content: ${phaseFile}`);
     }
@@ -815,6 +741,11 @@ console.log(`owner_absence_waivers: ${Object.keys(intentConfig.ownerAbsenceWaive
 console.log(`ignore_engine: ${gitignoreRules.usedGit ? 'git' : 'nested-gitignore-fallback'}`);
 console.log(`active_omp_agent_directory_source: ${ruleShadowing.source}`);
 console.log(`sticky_rule_shadowing_findings: ${ruleShadowing.findings.length}`);
+const alternateRoots = ROOT_CONTEXT_CANDIDATES.filter(file =>
+  !['.omp/AGENTS.md', '.omp/RULES.md', 'AGENTS.md'].includes(file) && existsSync(path.join(target, file))
+);
+if (alternateRoots.length) console.log(`other_root_context_candidates: ${alternateRoots.join(', ')} (verify applicable provider routes in the effective session)`);
+console.log(`external_rule_source_tokens: ${externalRuleTokens}`);
 console.log(`active_context_files_checked: ${active.length}`);
 console.log(`errors: ${errors.length}`);
 for (const issue of errors) console.log(`  ERROR: ${issue}`);

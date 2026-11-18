@@ -4,7 +4,6 @@ import path from 'node:path';
 import {
   approximateFileTokens,
   assertDirectory,
-  fileSize,
   findProjectRoot,
   formatTokens,
   isIgnored,
@@ -77,50 +76,31 @@ function ignored(file) {
   return isIgnored(toPosix(path.relative(projectRoot, file)), { gitignoreRules, extraIgnoredDirs });
 }
 
-function listDirectories(directory, depth = 0, output = []) {
-  if (depth > maxDepth) return output;
-  let entries = [];
-  try {
-    entries = readdirSync(directory, { withFileTypes: true });
-  } catch {
-    return output;
-  }
-  output.push(directory);
+function scan(directory, depth, summaries) {
+  const direct = { files: 0, tokens: 0, boundaries: [], agents: [] };
+  const inclusive = { files: 0, tokens: 0 };
+  let entries;
+  try { entries = readdirSync(directory, { withFileTypes: true }); } catch { return inclusive; }
   for (const entry of entries) {
     const full = path.join(directory, entry.name);
-    if (entry.isDirectory() && !ignored(full)) listDirectories(full, depth + 1, output);
-  }
-  return output;
-}
-
-function scan(directory, recursive = true) {
-  const result = { bytes: 0, files: 0, boundaries: [], agents: [] };
-  function visit(current) {
-    let entries = [];
-    try {
-      entries = readdirSync(current, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const full = path.join(current, entry.name);
-      if (ignored(full)) continue;
-      if (entry.isDirectory()) {
-        if (recursive) visit(full);
+    if (ignored(full)) continue;
+    if (entry.isDirectory()) {
+      const child = scan(full, depth + 1, summaries);
+      inclusive.files += child.files;
+      inclusive.tokens += child.tokens;
+    } else if (entry.isFile()) {
+      if (SOURCE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+        direct.files++;
+        direct.tokens += approximateFileTokens(full);
       }
-      else if (entry.isFile()) {
-        if (SOURCE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
-          result.files += 1;
-          result.bytes += fileSize(full);
-          result.tokens = (result.tokens || 0) + approximateFileTokens(full);
-        }
-        if (isBoundaryFile(entry.name)) result.boundaries.push(relative(full));
-        if (entry.name === 'AGENTS.md') result.agents.push(relative(full));
-      }
+      if (isBoundaryFile(entry.name)) direct.boundaries.push(relative(full));
+      if (entry.name === 'AGENTS.md') direct.agents.push(relative(full));
     }
   }
-  visit(directory);
-  return result;
+  inclusive.files += direct.files;
+  inclusive.tokens += direct.tokens;
+  if (depth <= maxDepth) summaries.push({ directory, direct, inclusive });
+  return inclusive;
 }
 
 const semanticNames = new Set([
@@ -147,10 +127,10 @@ const semanticNames = new Set([
   'web',
   'workers',
 ]);
-const summaries = listDirectories(target)
-  .map((directory) => {
-    const direct = scan(directory, false);
-    const inclusive = scan(directory, true);
+const directories = [];
+scan(target, 0, directories);
+const summaries = directories
+  .map(({ directory, direct, inclusive }) => {
     const tokens = direct.tokens || 0;
     const signals = [];
     if (tokens >= 20_000) signals.push('large-source-volume');

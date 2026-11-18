@@ -5,7 +5,7 @@ argument-hint: "<current-state-question>"
 
 Research request: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This is descriptive, read-only research by default. It does not authorize specification edits, phase planning, implementation, external-tool configuration, or adoption of generated documentation.
+Use this command's marketplace skill as the router. Resolve its attributed catalog name or file, including the plugin-qualified alias when another skill has the same name. Follow this command; load only reference sections needed for the current step. This is descriptive, read-only research by default. It does not authorize specification edits, phase planning, implementation, external-tool configuration, or adoption of generated documentation.
 
 1. Confirm the target is a meaningful existing implementation. If the repository is empty, scaffold-only, or effectively greenfield, report that current-state research has little evidence to recover and stop rather than inventing architecture.
 2. Resolve repository instructions and existing owners. Read the smallest relevant root/local context, manifests, source, tests, configuration, migrations, task runners, CI, and established documentation. Resolve the configured specification only when the question depends on approved intent; do not require a specification for purely descriptive code research.

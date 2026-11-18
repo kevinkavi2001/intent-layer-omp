@@ -5,25 +5,25 @@ argument-hint: "<phase>"
 
 Phase implementation: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This command authorizes implementation of the named phase only; it does not authorize specification amendment or the next phase.
+Use this command's marketplace skill as the router. Resolve its attributed catalog name or file, including the plugin-qualified alias when another skill has the same name. Follow this command; load only reference sections needed for the current step. This command authorizes implementation of the named phase only; it does not authorize specification amendment or the next phase.
 
-1. Use the current injected root map; reread it only if missing, from another repository, or potentially changed. Load targeted context: `PROGRESS.md`, active `CURRENT_TASK.md`, requested phase checklist, relevant roadmap phase, affected decisions/scenarios/glossary/rules, applicable mutable design source, and nearest local `AGENTS.md`.
+1. Use the current injected root map; reread it only if missing, from another repository, or potentially changed. Load targeted context: `PROGRESS.md`, active `CURRENT_TASK.md`, requested phase or follow-up checklist, applicable roadmap entry when present, affected decisions/scenarios/glossary/rules, applicable mutable design source, and nearest local `AGENTS.md`.
 2. Enforce the formal readiness gate before any product-code edit.
    - Follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository> --check`.
    - Require `PASS` or `PASS_WITH_WARNINGS`, a matching normalized plan digest, no unresolved blocking findings, and still-current specification/repository evidence bases.
    - Revalidate when canonical scope/version, source structure, contracts, paths, symbols, dependencies, ownership, commands, or plan content changed materially outside an approved transition. Follow `Baseline versus remaining assumptions` in `references/phase-plan-validation.md`: planned renames/deletions preserve pre-change evidence; record observed transitions and verify remaining assumptions. A commit hash change alone is not a blocker.
    - A failed, missing, or stale gate blocks implementation. Return the exact next action; do not silently self-validate and continue in the same command.
 3. Verify implementation entry conditions, complete matrix closure, work packages, ownership, validation commands, smoke scenario, and exit criteria. Every in-scope matrix row must map to work or an evidence-backed no-change disposition; every work package must cite rows. In modular mode, every canonical source must include a declared module ID or path plus exact heading or requirement IDs.
-4. Before starting each work package, re-read that package's exact canonical source and the exact sections/IDs in its `Required closure`; do not rely on the matrix summary, a prior model summary, or memory. Compare its pre-change `Current repository evidence` and recorded approved transitions with current source/configuration and focused capability-routed evidence. Verify assumptions still needed by this package. Unexpected drift blocks affected work and requires revalidation; approved implementation progress alone does not.
+4. Before starting each work package, use that package's exact canonical source and `Required closure` text; reuse already-read ranges with the same revision/hash while visible, and read any missing or changed sections; do not rely on the matrix summary, a prior model summary, or memory. Compare its pre-change `Current repository evidence` and recorded approved transitions with current source/configuration and focused capability-routed evidence. Verify assumptions still needed by this package. Unexpected drift blocks affected work and requires revalidation; approved implementation progress alone does not.
 5. Overwrite checkpoint using all 11 canonical fields in order: Status, Phase, Work package, Current step, Goal, Scope and non-goals, Working files, Decisions made, Validation completed, Blockers, and Next exact action. Keep under 100 lines.
 6. Own integration centrally.
    - Main retains phase interpretation, shared schemas/interfaces/migrations, dependency order, central manifests/registries, integration, and final validation.
    - Complete shared prerequisites before dependent waves.
    - Keep sequential or tightly coupled work inline.
 7. Delegate only when at least two work packages are genuinely independent.
-   - Follow `/intent-layer-omp:delegate-task` using one batched `task` call per wave and generic `intent-layer-builder`.
+   - Follow `/intent-layer-omp:delegate-task` using the advertised task schema and verified plugin builder.
    - Give each builder only the matrix rows and exact canonical closure relevant to its package, plus settled contracts and disjoint target ownership. Do not pass the full specification, full matrix, or unrelated packages.
-   - Children re-read named exact sources, inspect current targets, self-review, run focused proof, and never delegate.
+   - Children inspect named sources and current targets, self-review and report assigned proof. The parent runs deferred checks after the wave.
 8. Integrate each wave before dependents. Send corrections to the same child using the available peer-messaging mechanism from `/intent-layer-omp:delegate-task` while context remains; centralize conflicts and shared-file edits.
 9. Implement phase tests. Each matrix row must identify observable verification. Tests defend behavior, boundary, invariant, transition, precedence, migration, compatibility, or plausible failure; do not add tests for plumbing/source text/incidental defaults.
    - Read `references/progressive-debugging.md` only when a failure's cause is uncertain, the first evidence-backed fix fails, or the same normalized failure class occurs twice. Direct failures follow the shortest reproduce-fix-verify path without a hypothesis quota.

@@ -178,13 +178,13 @@ Before editing:
 - required tools and validation commands are available;
 - task checkpoint is active.
 
-Before each work package, re-read its exact canonical source and all exact required-closure locators, then verify current target evidence. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan changes—including any matrix disposition change—and unexpected source drift require revalidation. Approved source transitions preserve the baseline: follow `Baseline versus remaining assumptions` in [phase-plan-validation.md](phase-plan-validation.md). Permitted digest-safe updates are unfenced work-package checkbox state, values on existing unfenced `- Evidence:` fields, completion-evidence rows, and closeout lifecycle/revision metadata inside `Completion evidence`. Literal examples in fenced plan content remain part of the approved digest.
+For each package use the exact canonical text and required closure. Reuse already-read ranges while their recorded source revision or content hash still matches and their full text remains in session context. Fetch missing, changed or compacted-away ranges before editing. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan changes—including any matrix disposition change—and unexpected source drift require revalidation. Approved source transitions preserve the baseline: follow `Baseline versus remaining assumptions` in [phase-plan-validation.md](phase-plan-validation.md). Permitted digest-safe updates are unfenced work-package checkbox state, values on existing unfenced `- Evidence:` fields, completion-evidence rows, and closeout lifecycle/revision metadata inside `Completion evidence`. Literal examples in fenced plan content remain part of the approved digest.
 
 ## 6. Delegated execution
 
 Main agent performs sequential and shared work. Use `/intent-layer-omp:delegate-task` for a wave containing two or more independent slices.
 
-Pass each builder only its relevant matrix rows, exact canonical source/closure locators, settled contracts, targets, and verification. Do not send the full matrix or specification. Builders must re-read exact canonical sections before editing.
+Pass each builder only its relevant matrix rows, exact canonical source/closure locators, settled contracts, targets, and verification. Do not send the full matrix or specification. Builders read exact missing sections in their own session; the parent can reuse unchanged evidence.
 
 After each wave:
 
@@ -208,6 +208,16 @@ Apply [spec-impact-gate.md](spec-impact-gate.md) before making an unexpected cha
 
 Never edit an approved spec to match an accidental implementation choice.
 
+### Changes after closeout
+
+Resolve the affected requirement IDs and actual consumers through current source, tests, configuration, stored data and available graph/LSP references. Follow dependencies in either direction across any number of phases. Check future roadmap dependencies without drafting their checklists. A phase number records origin; it never determines impact or delivery order.
+
+- Classify a feature addition, removal or behavior change through the amendment command. With exact approval, update the current canonical requirements wherever they live. A defect against existing approved intent skips amendment.
+- Freeze every completed checklist, including its verification results, original spec basis and digest. Historical inspection may use `phase-plan-state.mjs <checklist> --archive --check`. A legacy checklist with missing lifecycle is read-only until its state is established from closeout/progress and history. Only an independently confirmed open legacy plan may be marked active and revalidated.
+- Choose one delivery owner for the change. Use an existing open phase only when its approved scope covers the change or a scope amendment explicitly adds it. List materially affected open checklists in the proposed downstream edits. When authorized, set their validation status to `NOT_VALIDATED`, record the changed assumption and require revalidation before further implementation. Preserve passing plans whose assumptions still hold. For an immediate change outside those scopes, propose one uniquely named follow-up, for example `CHANGE-export-format`. Preserve existing phase numbers and order. After the user requests planning, create its checklist under the established convention or `docs/phases/CHANGE-<id>.md`. Resolve this ID or exact path through the same phase, validation, implementation, recovery and closeout commands as a numbered phase.
+- Reuse an existing follow-up for the same request on retry. Check its ID, requirement/amendment, affected origins and dependencies before editing. Avoid replacing an active checkpoint for unrelated work. Record delivery order in the existing roadmap/progress owners as applicable. Include only affected code, migrations, callers, regression cases and proof in the new matrix. Keep unaffected work out of its scope.
+- Validate the follow-up and obtain explicit implementation authorization naming the follow-up. The implementation command checks its current digest; the user need not quote it. Close it with its own evidence. A change can touch code written in many completed phases without reopening any of them.
+
 ## 8. Phase closeout
 
 Close only from fresh evidence:
@@ -221,7 +231,7 @@ Close only from fresh evidence:
 7. Resolve or explicitly authorize deferrals.
 8. Update only changed canonical delivery owners; never edit an approved unified file or any file in an approved modular set without separate authorized amendment.
 9. Update progress owner with phase status, material evidence, remaining blocker, and next safe focus.
-10. Freeze completed checklist as historical regression evidence. Set `Phase lifecycle: completed` and `Evidence revision: <immutable Git commit>` inside `Completion evidence`, keeping pre-change locators tied to `Baseline revision`. If no appropriate committed snapshot exists, report unavailable historical verification; do not invent revisions or create unauthorized commits.
+10. Freeze completed checklist as historical regression evidence. Set `Phase lifecycle: completed` and `Evidence revision: <immutable Git commit>` inside `Completion evidence`, keeping pre-change locators tied to `Baseline revision`. Verify the exact tested paths at closeout with the snapshot check in the closeout command. If no appropriate committed snapshot exists, report unavailable historical verification; do not invent revisions or create unauthorized commits.
 11. Reset checkpoint to idle.
 12. Do not begin or pre-plan next phase without user request.
 

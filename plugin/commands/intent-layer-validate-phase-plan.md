@@ -5,12 +5,12 @@ argument-hint: "<phase>"
 
 Phase-plan validation: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This command validates readiness only. It does not authorize implementation, amend canonical intent, or edit product code.
+Use this command's marketplace skill as the router. Resolve its attributed catalog name or file, including the plugin-qualified alias when another skill has the same name. Follow this command; load only reference sections needed for the current step. This command validates readiness only. It does not authorize implementation, amend canonical intent, or edit product code.
 
-1. Resolve one concrete phase checklist, its configured specification root/profile, roadmap phase, related canonical sources, repository instructions, and the current source/tests/configuration named by the plan. Reject an ambiguous or missing phase file.
+1. Resolve one concrete phase checklist, its configured specification root/profile, applicable roadmap entry if present, related canonical sources, repository instructions, and the current source/tests/configuration named by the plan. Reject an ambiguous or missing phase file. Apply the same gate to a named follow-up. Inspect lifecycle before writing a verdict. A completed checklist is historical and cannot be revalidated for new implementation.
 2. Follow `references/script-execution.md` and run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository>` to compute the current normalized plan digest. Treat the digest as change detection only, never as semantic proof.
 3. Validate canonical scope and required closure.
-   - Resolve every in-scope requirement/constraint and all dependencies, acceptance criteria, cross-cutting obligations, and applicable non-goals needed to implement it safely. Put those closure-source locators in that requirement/constraint row's `Required closure`; do not create separate rows for closure sources unless they are independently in-scope requirements or constraints.
+   - Resolve every in-scope requirement/constraint and all dependencies, acceptance criteria, cross-cutting obligations, and applicable non-goals needed to implement it safely. Record the source revision or scoped content hash once per distinct canonical source so subsequent packages can reuse current reads. Put those closure-source locators in that requirement/constraint row's `Required closure`; do not create separate rows for closure sources unless they are independently in-scope requirements or constraints.
    - Require exactly one matrix row for every in-scope requirement/constraint. That row must have an exact canonical locator and a work-package or evidence-backed no-change disposition. No-change is a disposition inside the row, never an alternative to creating the row.
    - Fail on missing closure, orphan matrix rows, invented IDs, duplicated ownership, or a planned target that cannot be traced to canonical scope.
 4. Validate current repository reality using `references/evidence-routing.md`.

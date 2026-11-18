@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { phasePlanState, planDigest, VALIDATION_FIELDS } from '../plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs';
-import { inspectCommands, safePlannedPath, phaseReferenceState } from '../plugin/skills/intent-layer-omp/scripts/context-freshness.mjs';
+import { matchesTestedSnapshot, revisionContains, inspectCommands, safePlannedPath, phaseReferenceState } from '../plugin/skills/intent-layer-omp/scripts/context-freshness.mjs';
 import {
   activeOmpAgentDirectory,
   INTENT_LAYER_WORKFLOW_COMMAND_NAMES,
@@ -340,7 +340,7 @@ function phasePlanFixture(status = 'NOT_VALIDATED', digest = 'pending') {
     '',
     '| Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |',
     '|---|---|---|---|---|---|---|',
-    '| REQ-1 | `docs/SPEC.md` heading `Product behavior` | acceptance and security headings | `src/lib.rs` symbol `READY` | `src/lib.rs` symbol `READY` | `cargo test` | WP-1 |',
+    '| REQ-1 | `docs/SPEC.md` heading `Product behavior` | docs/SPEC.md#product-behavior | `src/lib.rs` symbol `READY` | `src/lib.rs` symbol `READY` | `cargo test` | WP-1 |',
     '',
     '## 5. Work packages',
     '',
@@ -365,6 +365,7 @@ function phasePlanFixture(status = 'NOT_VALIDATED', digest = 'pending') {
     'Revalidation triggers: material scope, source, symbol, contract, dependency, ownership, command, or plan change',
     '',
     '## Completion evidence',
+    'Phase lifecycle: active',
     '',
     '| Requirement/gate | Implemented or no-change evidence | Automated proof | Smoke/manual proof | Result | Date |',
     '|---|---|---|---|---|---|',
@@ -478,6 +479,7 @@ test('materialized phase-plan helper keeps its complete dependency closure', () 
   try {
     write(root, 'repository/docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', phasePlanFixture());
     write(root, 'materialized/common.mjs', readFileSync(path.join(skillRoot, 'scripts', 'common.mjs'), 'utf8'));
+    write(root, 'materialized/context-freshness.mjs', readFileSync(path.join(skillRoot, 'scripts', 'context-freshness.mjs'), 'utf8'));
     write(root, 'materialized/phase-plan-state.mjs', readFileSync(phaseState, 'utf8'));
 
     const inPlace = run(phaseState, checklist, '--repository', repository);
@@ -662,7 +664,7 @@ test('requires closure, current-reality validation, exact re-reading, bounded de
   assert.match(validate, /stale symbols/i);
   assert.match(validate, /future file or symbol is not current evidence/i);
   assert.match(validate, /lacks named test evidence/i);
-  assert.match(implement, /re-read that package's exact canonical source/i);
+  assert.match(implement, /reuse already-read ranges with the same revision/i);
   assert.match(delegate, /only this task's requirement rows/i);
   assert.match(delegate, /never the full matrix or full specification/i);
   assert.match(closeout, /Convert every requirement matrix row/i);
@@ -689,8 +691,8 @@ test('makes spec-impact classification agent-owned and Kavash handoff approval-g
   assert.match(gate, /Approve AMEND-<id> exactly as shown/);
   assert.match(gate, /Only `\/intent-layer-omp:intent-layer-amend` performs this section/);
   assert.match(implement, /Do not draft or apply the canonical diff, ask for amendment approval/);
-  assert.match(amend, /initial proposal pass is read-only/i);
-  assert.match(amend, /Do not write any file during this proposal pass/i);
+  assert.match(amend, /initial proposal pass is read-only by default/i);
+  assert.match(amend, /Only with explicit persistence authorization/i);
   assert.match(amend, /read `skill:\/\/kavash-spec-kit`/i);
   assert.match(amend, /follow its `Explicit amendment of an approved specification` route/i);
   assert.match(amend, /never authorize implementation/i);
@@ -888,7 +890,7 @@ test('literal checkbox and evidence changes in fenced examples invalidate phase 
 test('escaped pipes and alignment markers in phase matrices preserve work-package mappings', () => {
   const root = createValidProject();
   const draft = phasePlanFixture()
-    .replace('acceptance and security headings', 'acceptance and security headings; expected label `A\\|B`')
+    .replace('`cargo test` | WP-1', '`cargo test` expected label `A\\|B` | WP-1')
     .replace('|---|---|---|---|---|---|---|', '|:---|---:|:---:|---|---|---|---|');
   const validated = draft
     .replace('Status: NOT_VALIDATED', 'Status: PASS')
@@ -943,7 +945,7 @@ test('context validation ignores fenced matrix and work-package impostors', () =
     '',
   ].join('\n');
   const real = phasePlanFixture()
-    .replace('acceptance and security headings', 'pending')
+    .replace('docs/SPEC.md#product-behavior', 'pending')
     .replace('| `cargo test` | WP-1 |', '| pending | WP-99 |');
   write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', `${fake}${real}`);
 
@@ -1203,7 +1205,7 @@ test('rejects malformed modern phase closure, orphan packages, conflated evidenc
   const invalidRoot = createValidProject();
   const malformed = phasePlanFixture()
     .replace('Current repository evidence', 'Observed repository')
-    .replace('acceptance and security headings', 'pending')
+    .replace('docs/SPEC.md#product-behavior', 'pending')
     .replace('| `cargo test` | WP-1 |', '| pending | WP-99 |')
     .replace('- Requirement rows: REQ-1\n', '');
   write(invalidRoot, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', malformed);
@@ -1824,7 +1826,7 @@ test('rejects malformed recognized provider-managed markers', () => {
 
 test('rejects alwaysApply on on-demand rule routers', () => {
   const root = createValidProject();
-  write(root, '.omp/rules/docs.md', '---\ndescription: Route documentation work\nalwaysApply: true\n---\n\nRead docs owner.\n');
+  write(root, '.omp/rules/docs.md', '---\ndescription: Route documentation work\nalwaysApply: true\n---\n<!-- intent-layer:router -->\n\nRead docs owner.\n');
   const result = run(validator, root, '--strict');
   assert.equal(result.status, 1);
   assert.match(result.stdout, /Routing rule must not use alwaysApply/);
@@ -1835,7 +1837,7 @@ test('requires on-demand frontmatter at the start of the file', () => {
   write(
     root,
     '.omp/rules/docs.md',
-    '# Not frontmatter\n\n---\ndescription: Mid-file pseudo-frontmatter\nalwaysApply: false\n---\n',
+    '# Not frontmatter\n\n---\ndescription: Mid-file pseudo-frontmatter\nalwaysApply: false\n---\n<!-- intent-layer:router -->\n',
   );
   const result = run(validator, root, '--strict');
   assert.equal(result.status, 1);
@@ -2238,12 +2240,13 @@ test('approved source transitions preserve baseline evidence and completed phase
   let result = run(validator, root, '--strict');
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(phasePlanState(plan).implementationReady, true);
-  plan = plan.replace('## Completion evidence', `## Completion evidence\n\nPhase lifecycle: completed\nEvidence revision: ${revision}\n\nObserved proof: \`src/retired.rs\`. Historical command: \`npm run retired-gate\`.`);
+  plan = plan.replace('Phase lifecycle: active', `Phase lifecycle: completed\nEvidence revision: ${revision}\n\nObserved proof: \`src/retired.rs\`. Historical command: \`npm run retired-gate\`.`);
   rmSync(path.join(root, 'src/retired.rs'));
   write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', plan);
   result = run(validator, root, '--strict');
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(phasePlanState(plan).implementationReady, true, 'Closeout metadata must preserve digest');
+  assert.equal(phasePlanState(plan).archiveConsistent, true);
+  assert.equal(phasePlanState(plan).implementationReady, false);
   // Existence today must not pass as proof of existence in the recorded revision.
   write(root, 'src/not-in-history.rs', '// created later\n');
   write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', plan.replace('Observed proof: `src/retired.rs`', 'Observed proof: `src/not-in-history.rs`'));
@@ -2472,7 +2475,12 @@ test('review A3: reference indirection preserves absent planned targets and prot
 });
 
 test('review C1: entry workflows reuse injected roots and keep stale-context fallbacks', () => {
-  const files = [path.join(pluginRoot, 'agents/intent-layer-builder.md'), path.join(skillRoot, 'references/delegation-workflow.md'),
+  for (const file of [path.join(pluginRoot, 'agents/intent-layer-builder.md'), path.join(skillRoot, 'references/delegation-workflow.md')]) {
+    const child = readFileSync(file, 'utf8');
+    assert.match(child, /current contents are visible/);
+    assert.match(child, /READY_FOR_VERIFICATION/);
+  }
+  const files = [
     ...['delegate-task', 'intent-layer-implement', 'intent-layer-closeout', 'intent-layer-recover'].map(name => path.join(pluginRoot, 'commands', `${name}.md`))];
   for (const file of files) {
     const content = readFileSync(file, 'utf8');
@@ -2481,4 +2489,129 @@ test('review C1: entry workflows reuse injected roots and keep stale-context fal
     assert.match(content, /changed|fresh/, file);
     assert.match(content, /nearest applicable local|nearest local|local nodes/, file);
   }
+});
+
+function passingPlan(draft) {
+  return draft.replace('Status: NOT_VALIDATED', 'Status: PASS')
+    .replace('Validated plan digest: pending', `Validated plan digest: ${planDigest(draft)}`);
+}
+
+test('closed delivery IDs reject implementation while an independently validated follow-up can proceed', () => {
+  for (const origins of [[5, 6, 7], [2, 4, 9], [31]]) {
+    const root = createValidProject();
+    const history = new Map();
+    for (const id of origins) {
+      const file = `docs/phases/PHASE${id}.md`;
+      const draft = phasePlanFixture().replace('Phase 1:', `Phase ${id}:`);
+      const closed = passingPlan(draft).replace('Phase lifecycle: active', 'Phase lifecycle: completed');
+      write(root, file, closed);
+      history.set(file, closed);
+      assert.equal(run(phaseState, file, '--repository', root, '--check').status, 1);
+      assert.equal(run(phaseState, file, '--repository', root, '--archive', '--check').status, 0);
+    }
+    const future = origins.at(-1) + 1;
+    const roadmap = `# Roadmap\n\nPhase ${future}: deliver the already promised scope.\n`;
+    write(root, 'docs/ROADMAP.md', roadmap);
+    const file = 'docs/phases/CHANGE-export-format.md';
+    const draft = phasePlanFixture().replace('Phase 1: Readiness', 'CHANGE-export-format')
+      .replace('Canonical scope:', `Affected origins: ${origins.join(', ')}\n\nCanonical scope:`);
+    write(root, file, draft);
+    assert.equal(run(phaseState, file, '--repository', root, '--check').status, 1);
+    write(root, file, passingPlan(draft));
+    assert.equal(run(phaseState, file, '--repository', root, '--check').status, 0);
+    for (const [archive, bytes] of history) assert.equal(readFileSync(path.join(root, archive), 'utf8'), bytes);
+    assert.equal(readFileSync(path.join(root, 'docs/ROADMAP.md'), 'utf8'), roadmap);
+  }
+});
+
+test('custom delivery paths require active lifecycle, full matrix, and real row-specific canonical locations', () => {
+  const root = createValidModularProject();
+  const file = 'custom/change.md';
+  const draft = phasePlanFixture().replace('`docs/SPEC.md` heading `Product behavior` | docs/SPEC.md#product-behavior', 'readiness#product-behavior | readiness#product-behavior');
+  const check = plan => {
+    write(root, file, passingPlan(plan));
+    return run(phaseState, file, '--repository', root, '--check');
+  };
+  assert.equal(check(draft).status, 0);
+  for (const broken of [draft.replace('readiness#product-behavior | readiness', 'delivery#product-behavior | readiness'),
+    draft.replace('| readiness#product-behavior | `src', '| readiness#invented | `src'),
+    draft.replace('Phase lifecycle: active', 'Phase lifecycle: pending'),
+    draft.replace('Phase lifecycle: active', 'Phase lifecycle: active\nPhase lifecycle: completed'),
+    draft.replace(/## 3\.[\s\S]*?(?=## 5\.)/, ''), draft.replace('- Requirement rows: REQ-1', '- Requirement rows: WRONG')]) {
+    assert.equal(check(broken).status, 1, broken);
+  }
+});
+
+test('owner preflight blocks canonical and delivery aliases before writes, including hard links', () => {
+  const root = createValidModularProject();
+  const cfg = '.omp/intent-layer.json';
+  const original = JSON.parse(readFileSync(path.join(root, cfg)));
+  const canonical = 'docs/spec/domains/readiness.md';
+  const source = readFileSync(path.join(root, canonical));
+  for (const dest of [canonical, 'docs/PROGRESS.md', '.omp/AGENTS.md']) {
+    write(root, cfg, JSON.stringify({ ...original, documentEquivalents: { 'docs/CURRENT_TASK.md': dest } }));
+    assert.equal(run(validator, root, '--owners-only').status, 1, dest);
+  }
+  write(root, cfg, JSON.stringify(original));
+  linkSync(path.join(root, '.omp/AGENTS.md'), path.join(root, 'CLAUDE.md'));
+  assert.equal(run(validator, root, '--owners-only').status, 0);
+  const alias = 'docs/checklist-alias.md';
+  linkSync(path.join(root, canonical), path.join(root, alias));
+  assert.equal(run(validator, root, '--owners-only', '--checklist=' + alias).status, 1);
+  assert.deepEqual(readFileSync(path.join(root, canonical)), source);
+});
+
+test('fenced literal whitespace participates in the digest while transport newlines normalize', () => {
+  const original = '## Plan\n\n```text\nsample  \n\n\nliteral\n```\n';
+  assert.notEqual(planDigest(original), planDigest(original.replace('sample  ', 'sample')));
+  assert.notEqual(planDigest(original), planDigest(original.replace('\n\n\n', '\n\n')));
+  assert.equal(planDigest(original), planDigest(original.replaceAll('\n', '\r\n')));
+});
+
+test('unmarked independent OMP rules have a source cost and retain their native sticky policy', () => {
+  const root = createValidProject();
+  write(root, '.omp/rules/format.md', '---\nalwaysApply: true\n---\nPreserve the project formatting convention.\n');
+  const valid = run(validator, root, '--strict');
+  assert.equal(valid.status, 0, valid.stdout);
+  assert.ok(Number(outputField(valid.stdout, 'external_rule_source_tokens')) > 0);
+  write(root, 'AGENTS.md', '# Compatibility context\nUse the local graph for callers.\n');
+  write(root, 'CLAUDE.md', 'Consult the existing project code graph when tracing callers.\n');
+  const shadowed = run(validator, root, '--strict');
+  assert.match(shadowed.stdout, /shadows standalone AGENTS/);
+  assert.match(shadowed.stdout, /other_root_context_candidates: CLAUDE.md/);
+});
+
+test('scoped proof compares contents, honors nested repository paths, and detects untracked inputs', () => {
+  const root = createValidProject();
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  write(root, 'component/code.txt', 'tested\n');
+  git('add', 'component');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'tested');
+  const revision = git('rev-parse', 'HEAD');
+  const component = path.join(root, 'component');
+  assert.equal(revisionContains(component, revision, path.join(component, 'code.txt')), true);
+  assert.equal(matchesTestedSnapshot(component, revision, ['code.txt']), true);
+  git('update-index', '--assume-unchanged', 'component/code.txt');
+  write(root, 'component/code.txt', 'hidden change\n');
+  assert.equal(matchesTestedSnapshot(component, revision, ['code.txt']), false);
+  git('update-index', '--no-assume-unchanged', 'component/code.txt');
+  write(root, 'component/code.txt', 'changed\n');
+  assert.equal(matchesTestedSnapshot(component, revision, ['code.txt']), false);
+  write(root, 'component/code.txt', 'tested\n');
+  write(root, 'component/new.txt', 'untracked\n');
+  assert.equal(matchesTestedSnapshot(component, revision, ['code.txt', 'new.txt']), false);
+  assert.equal(matchesTestedSnapshot(component, revision, ['../component/code.txt', '../docs']), false);
+});
+
+test('relative and same-file fragments resolve against real headings including duplicate slugs', () => {
+  const root = createValidProject();
+  write(root, 'docs/DECISIONS.md', '# Decisions\n\n## Choice\n\n## Choice\n\n[Second](#choice-1) [Spec](SPEC.md#product-behavior)\n');
+  assert.equal(run(validator, root, '--strict').status, 0);
+  write(root, 'docs/DECISIONS.md', '# Decisions\n\n[Missing](#choice-2)\n');
+  assert.match(run(validator, root, '--strict').stdout, /Broken Markdown fragment/);
 });

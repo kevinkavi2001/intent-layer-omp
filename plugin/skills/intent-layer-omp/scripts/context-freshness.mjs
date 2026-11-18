@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { normalizedMarkdownH2Title, withoutFencedBlocks } from './common.mjs';
 
 // Explicit metadata avoids treating incidental prose saying "completed" as an archive.
@@ -16,25 +17,74 @@ export function phaseReferenceState(content) {
     const matches = [...text.matchAll(new RegExp(`^${name}:[ \\t]*(.*)$`, 'gmi'))];
     return matches.length === 1 ? matches[0][1].trim() : undefined;
   };
-  const completed = field(completion, 'Phase lifecycle')?.toLowerCase() === 'completed';
+  const lifecycle = field(completion, 'Phase lifecycle')?.toLowerCase() || 'unknown';
+  const completed = lifecycle === 'completed';
   const revision = field(completion, 'Evidence revision');
   const baselineRevision = field(visible, 'Baseline revision');
-  return { completed, revision, baselineRevision };
+  return { completed, lifecycle, revision, baselineRevision };
+}
+
+function git(target, args) {
+  return spawnSync('git', ['-C', target, ...args], {
+    windowsHide: true, encoding: 'utf8', timeout: 30_000, maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
+const snapshots = new Map();
+
+function snapshot(target, revision) {
+  if (!/^(?:[a-f0-9]{7,40}|[a-f0-9]{64})$/i.test(revision || '')) return undefined;
+  const key = JSON.stringify([target, revision]);
+  if (snapshots.has(key)) return snapshots.get(key);
+  const top = git(target, ['rev-parse', '--show-toplevel']);
+  const tree = git(target, ['ls-tree', '-r', '-t', '-z', '--name-only', '--full-tree', `${revision}^{commit}`]);
+  const result = top.status === 0 && tree.status === 0
+    ? { root: path.resolve(top.stdout.trimEnd()), paths: new Set(tree.stdout.split('\0').filter(Boolean)) }
+    : undefined;
+  snapshots.set(key, result);
+  return result;
 }
 
 export function revisionAvailable(target, revision) {
-  if (!/^[a-f0-9]{7,40}$/i.test(revision || '')) return false;
-  return spawnSync('git', ['-C', target, 'cat-file', '-e', `${revision}^{commit}`],
-    { windowsHide: true, stdio: 'ignore', timeout: 10_000 }).status === 0;
+  return Boolean(snapshot(target, revision));
 }
 
 export function revisionContains(target, revision, file) {
-  // Only immutable Git object IDs are accepted, never option-shaped refs.
-  if (!/^[a-f0-9]{7,40}$/i.test(revision || '')) return false;
-  const relative = path.relative(target, file).split(path.sep).join('/');
-  if (relative === '..' || relative.startsWith('../') || path.isAbsolute(relative)) return false;
-  return spawnSync('git', ['-C', target, 'cat-file', '-e', `${revision}:${relative}`],
-    { windowsHide: true, stdio: 'ignore', timeout: 10_000 }).status === 0;
+  const tree = snapshot(target, revision);
+  return Boolean(tree?.paths.has(path.relative(tree.root, file).split(path.sep).join('/')));
+}
+
+export function revisionText(target, revision, file) {
+  if (!revisionContains(target, revision, file)) return undefined;
+  const tree = snapshot(target, revision);
+  const relative = path.relative(tree.root, file).split(path.sep).join('/');
+  const result = git(target, ['show', `${revision}:${relative}`]);
+  return result.status === 0 ? result.stdout : undefined;
+}
+
+// Run immediately after the checks, against the explicit inputs those checks exercised.
+export function matchesTestedSnapshot(target, revision, paths) {
+  if (!revisionAvailable(target, revision) || paths.length === 0) return false;
+  if (paths.some(file => !file || path.isAbsolute(file) || !safePlannedPath(target, path.resolve(target, file)))) return false;
+  const args = ['--', ...paths];
+  // Git may skip content comparisons for assume-unchanged or sparse entries.
+  const flags = git(target, ['--literal-pathspecs', 'ls-files', '-v', '-z', ...args]);
+  if (flags.status !== 0 || flags.stdout.split('\0').some(entry => /^[a-zS] /.test(entry))) return false;
+  const diff = git(target, ['--literal-pathspecs', 'diff', '--quiet', '--no-ext-diff', revision, ...args]);
+  const extra = git(target, ['--literal-pathspecs', 'ls-files', '--others', '-z', ...args]);
+  return diff.status === 0 && extra.status === 0 && extra.stdout === '';
+}
+
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  const [target, revision, ...paths] = process.argv.slice(2);
+  if (!target || target === '--help' || !revision || !paths.length) {
+    console.log('Usage: node context-freshness.mjs <repository> <evidence-commit> <tested-relative-path> [...]');
+    process.exitCode = target === '--help' ? 0 : 2;
+  } else {
+    const matches = matchesTestedSnapshot(path.resolve(target), revision, paths);
+    console.log(`tested_snapshot_matches: ${matches}`);
+    if (!matches) process.exitCode = 1;
+  }
 }
 
 export function phaseReferenceLines(content) {

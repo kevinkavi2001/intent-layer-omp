@@ -168,7 +168,7 @@ The validator checks matrix completeness, orphan requirements/work packages, cur
 /intent-layer-omp:intent-layer-implement 1
 ```
 
-The main agent first requires a current passing plan verdict and matching digest. It re-reads every package's exact canonical source and required closure, owns shared contracts/integration/final proof, and may give a subagent only the relevant matrix rows when at least two slices are genuinely independent.
+The main agent first requires a current passing plan verdict and matching digest. It reuses current exact canonical sections and reads missing closure for each package, owns shared contracts/integration/final proof, and may give a subagent only the relevant matrix rows when at least two slices are genuinely independent.
 
 Implementation proof is proportional. Renderable or executable artifacts are run in their natural environment and directly observed once, then rechecked only after a change. Direct failures use the shortest reproduce-fix-verify path; uncertain or repeated failures conditionally load progressive debugging, and the same normalized failure class occurring twice stops silent retries and forces disclosure plus a materially different diagnostic or replan.
 
@@ -180,7 +180,7 @@ Clear `NO_AMENDMENT` work continues automatically. For `AMENDMENT_REQUIRED`, imp
 /intent-layer-omp:intent-layer-amend AMEND-<id>
 ```
 
-The command begins read-only. It resolves the repository/user-selected available workflow before showing the complete amendment and focused canonical diff, then asks one exact approval question naming that workflow. If none is selected, the bundled authorized-amendment procedure works without an external skill. Only when Kavash is selected and explicitly authorized does the command read `skill://kavash-spec-kit` and use its explicit-amendment route. It never selects Kavash's rewrite or codebase-synchronization modes. If approved, it changes only listed canonical sections, required coordinated modular metadata, and affected downstream owners; then it validates and marks affected phase plans stale. Amendment approval never authorizes implementation.
+The command begins read-only. It resolves the repository/user-selected available workflow before showing the complete amendment and focused canonical diff, then asks one exact approval question naming that workflow. If none is selected, the bundled authorized-amendment procedure works without an external skill. Only when Kavash is selected and explicitly authorized does the command read `skill://kavash-spec-kit` and use its explicit-amendment route. It never selects Kavash's rewrite or codebase-synchronization modes. If approved, it changes only listed canonical sections, required coordinated modular metadata, and affected downstream owners; then it validates and resets materially affected open plans to `NOT_VALIDATED`. Completed checklists remain historical. Deliver a correction in one open plan whose approved scope covers it. If no open plan covers the work, propose one named follow-up (such as `CHANGE-export-format`) for the affected implementation, consumers and tests. Use its ID for validation, implementation and closeout. Scheduled phases retain their numbers. A defect against existing approved behavior uses the same delivery route without a spec amendment. Amendment approval never authorizes implementation.
 
 ### Step 8: close Phase 1
 
@@ -264,7 +264,7 @@ All bundled workflow commands use the marketplace prefix `/intent-layer-omp:`. B
 | `/intent-layer-omp:intent-layer-validate-phase-plan <phase>` | Validate matrix completeness and current repository reality | No | No |
 | `/intent-layer-omp:intent-layer-implement <phase>` | Implement one authorized phase with tests and proof | Yes | No |
 | `/intent-layer-omp:intent-layer-amend [change-or-amendment-id]` | Decide spec impact, propose first, and after exact approval coordinate a focused amendment and affected owners | No | Only after exact amendment approval |
-| `/intent-layer-omp:intent-layer-closeout <phase>` | Verify exit criteria and freeze phase evidence | No, except fixes needed to satisfy current phase | No |
+| `/intent-layer-omp:intent-layer-closeout <phase>` | Verify exit criteria and freeze phase evidence | No; report missing implementation proof | No |
 | `/intent-layer-omp:intent-layer-update-docs [change]` | Update changed canonical owners only | No | No |
 | `/intent-layer-omp:intent-layer-recover [task]` | Recover after interruption, compaction, or handoff | Continues the active authorized task when safe | No |
 | `/intent-layer-omp:delegate-task [work]` | Run at least two independent bounded slices | Yes | No |
@@ -629,7 +629,7 @@ The plugin package exposes only `agents/`, `commands/`, and `skills/`.
 ## Development
 
 Commands below develop this plugin repository only; they are not generated as target-project validation commands.
-`npm run eval:skill` and `npm run test:e2e:omp` require a working `omp` executable on `PATH`; both fail with an explicit preflight error when it is unavailable. The evaluation harness is synthetic model-routing/behavior coverage. The model-free end-to-end test verifies real OMP command/agent discovery, native context/sticky boundaries, all five CLI helpers through resolved installed paths, quoted installation/target paths containing spaces and apostrophes, and process closure before timeout-fixture cleanup.
+`npm run eval:skill` and `npm run test:e2e:omp` require a working `omp` executable on `PATH`; both fail with an explicit preflight error when it is unavailable. The evaluation harness is synthetic model-routing/behavior coverage. The model-free end-to-end test verifies real OMP command/agent discovery, native context/sticky boundaries, targeted retrieval of provider guidance, all six CLI helpers through resolved installed paths, same-name skill and agent collisions, four batch/steps schema combinations, quoted paths and timeout cleanup.
 
 ```bash
 npm test

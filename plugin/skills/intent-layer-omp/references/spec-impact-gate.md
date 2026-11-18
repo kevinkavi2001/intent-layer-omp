@@ -57,6 +57,8 @@ Only `/intent-layer-omp:intent-layer-amend` performs this section. Detection-onl
 
 For `AMENDMENT_REQUIRED`, prepare the complete proposal required by `references/spec-integrity.md` plus a focused canonical diff. List every file and canonical locator that would change, including mechanically required modular version/lifecycle synchronization. Separately list downstream owners that may need changes.
 
+Return the exact proposal in chat unless the user authorizes saving it at an established review location. For resumed or partially applied amendments, use the proposal, approval and preimage checks in the amendment command.
+
 Before approval, resolve the repository/user-selected workflow and check availability. If none is selected, name the bundled `spec-integrity.md` Authorized amendment procedure as the default. If a selected external workflow is unavailable, report that and offer the bundled route before obtaining approval; never substitute workflows after approval. Then ask exactly one approval question in this form:
 
 ```text
@@ -86,7 +88,7 @@ After the canonical amendment is valid, update only downstream owners included i
 - Decisions, scenarios, roadmap, glossary, design owner, phase checklist, and derived indexes only when their owned facts changed.
 - Never copy product requirements into project instructions or execution status into the specification.
 
-Run Intent Layer strict context validation when context or documentation changed. Any affected phase plan is stale after a canonical amendment: reconcile the phase checklist, obtain a new formal validation verdict and digest, and require a fresh explicit implementation invocation. Amendment approval never authorizes product implementation.
+Run Intent Layer strict context validation when context or documentation changed. Use the Changes after closeout section of `phased-delivery.md` to route corrections and approved amendments. Revalidate materially affected open plans and require a fresh explicit implementation invocation. Amendment approval never authorizes product implementation.
 
 ## Closeout backstop
 

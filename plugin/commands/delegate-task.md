@@ -5,17 +5,17 @@ argument-hint: "<work>"
 
 Delegation request: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step.
+Use this command's marketplace skill as the router. Resolve its attributed catalog name or file, including the plugin-qualified alias when another skill has the same name. Follow this command; load only reference sections needed for the current step.
 
 ## Controller contract
 
 Main agent owns top-level scope, project intent, shared contracts, dependency graph, file ownership, integration, review routing, and final validation. Subagents implement bounded slices; they do not decide product behavior or redesign shared architecture.
 
 1. Load only enough project context to control the work.
-   - Use current injected root instructions; read `.omp/AGENTS.md` only if absent, from another repository, or potentially changed. Read current status, active checkpoint, relevant phase checklist, `docs/AGENTS.md`, and applicable local nodes/rules/scenarios. Resolve the configured specification root; load exact unified ranges through an index when useful or exact modular ranges through the root registry.
+   - Use current injected root instructions; read `.omp/AGENTS.md` only if absent, from another repository, or potentially changed. Read current status, active checkpoint, relevant phase checklist, the docs router when present, and applicable local nodes/rules/scenarios. Resolve the configured specification root; load exact unified ranges through an index when useful or exact modular ranges through the root registry.
    - Follow repository-configured capabilities through `references/evidence-routing.md`. Repository owners remain authoritative for intent/state. Do not install or configure code-graph, memory, model, credential, telemetry, or external-service systems.
 
-2. Determine whether delegation is valid.
+2. Before inline work or dispatch, establish the user's implementation authorization. For a numbered phase, named follow-up or any slice belonging to a phase, enforce the implementation command's active lifecycle, passing `phase-plan-state.mjs <checklist> --repository <repository> --check`, current evidence and scope. Direct delegation cannot authorize or reopen phase work. For standalone work, require a separately authorized bounded task. Determine whether delegation is valid.
    - Need at least two genuinely independent runnable slices.
    - Do not delegate a shared prerequisite every slice needs; complete it in the main agent first.
    - Do not delegate the top-level plan, architecture interpretation, or integration.
@@ -28,10 +28,11 @@ Main agent owns top-level scope, project intent, shared contracts, dependency gr
    - Shared schemas, contracts, registries, lockfiles, central manifests, and integration files remain main-agent-owned unless a wave has exactly one owner and dependents wait.
    - Start a later wave only after its prerequisites are integrated and validated.
 
-4. Dispatch one batched `task` call per independent wave using `intent-layer-builder`.
+4. Inspect the current `task` schema and agent catalog. Verify the effective `intent-layer-builder` belongs to this marketplace package using the discovered definition path or provider attribution. A project/user definition may win a name collision. When the catalog exposes only a name and description, resolve the winning definition through the active agent roots (nearest OMP project, user, enabled OMP extensions, marketplace in precedence order). Check frontmatter names even when filenames differ. If the winner is shadowed or cannot be established, keep authorized work inline.
+   - With `tasks[]`, dispatch one batch per wave. With a single-task schema, issue individual calls using the advertised fields and carry the necessary shared constraints in each assignment. Where `steps` replaces `task`, put the assignment sections in an ordered array of nonempty strings and omit `task`. Provide `solutionSpace` at the advertised level when present. Use only supported fields.
    - Verify required child capabilities. Agent frontmatter selects built-ins; MCP, extension, and custom tools remain additive by default, subject to parent/session restrictions and configuration. An allowlist does not exclude them. Use an approved exact CLI fallback or retain capability-dependent work in the parent when necessary.
 
-Shared `context` contains only genuinely shared contracts and constraints, never the wave's matrix rows. It must use:
+When supported, shared `context` contains only genuinely shared contracts and constraints, never the wave's matrix rows. It must use:
 
 ```text
 # Goal
@@ -45,7 +46,7 @@ Shared `context` contains only genuinely shared contracts and constraints, never
 
 ```
 
-Every item's `task` string must use:
+Use these sections in the advertised `task` string or `steps` array:
 
 ```text
 # Target
@@ -79,11 +80,11 @@ Do not paste source files, the full specification, or unrelated matrix rows. Chi
    - work only its named target;
    - avoid child delegation;
    - self-review its change;
-   - run focused validation, not an unrelated project-wide suite;
+   - run assigned focused validation when the child execution contract permits it. Otherwise return `READY_FOR_VERIFICATION` and the exact pending checks for the parent;
    - report in at most 12 lines:
 
 ```text
-Status: DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED
+Status: DONE | DONE_WITH_CONCERNS | READY_FOR_VERIFICATION | NEEDS_CONTEXT | BLOCKED
 Files changed: <paths or none>
 Validation: <exact command or scenario and result>
 Concerns: <none or concise risk/context request>
@@ -99,7 +100,7 @@ Concerns: <none or concise risk/context request>
    - Check wave outputs against shared contracts and file ownership.
    - Resolve conflicts centrally.
    - Run conditional general or security review only when change risk warrants it.
-   - Run integrated tests and a real smoke scenario covering the requested outcome.
+   - Run every deferred slice check against the integrated files and attribute its result to the parent before accepting the slice. Run integrated tests and a real smoke scenario covering the requested outcome.
    - Update established phase/progress/checkpoint owners from evidence, preserve immutable spec, then reset checkpoint only when complete.
 
 No mandatory worktrees, commit-per-slice, mandatory TDD, progress ledger, or review subagent after every trivial edit. Use configured isolation when available and useful; without isolation, parallel writes are allowed only on disjoint files.

@@ -101,7 +101,7 @@ For a coordinated modular set, the authorized revision must also:
 2. Update affected canonical text, registry ownership or dependencies, and traceability together.
 3. Increment the root spec-set version and write the same version and lifecycle state to every declared module, even when some module text is otherwise unchanged.
 4. Validate from the root manifest.
-5. Publish or commit the complete coordinated change as one reviewable revision.
+5. Keep the full coordinated edit reviewable together. Commit, publish or push only under separate explicit authorization. If interrupted, compare each approved preimage and intended result before resuming.
 
 Never leave a modular set with mixed versions or lifecycle states.
 

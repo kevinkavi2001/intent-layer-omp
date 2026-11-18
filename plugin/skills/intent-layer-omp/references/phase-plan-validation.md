@@ -68,13 +68,15 @@ Validated at: timestamp/date
 Revalidation triggers: material assumptions whose change invalidates this result
 ```
 
-Follow [script-execution.md](script-execution.md) and run `phase-plan-state.mjs <absolute-phase-file> --repository <absolute-repository>` to calculate the plan digest. Mechanically, the helper excludes the entire `Phase plan validation` and `Completion evidence` H2 sections (including their headings), normalizes list-checkbox state outside fences, and blanks values on unfenced `- Evidence:` lines. Literal checkbox and evidence-like text inside fenced plan examples remains digest-bearing. It also normalizes line endings, trailing whitespace, and excess blank lines. It cannot know whether a field existed at validation time or whether text in an excluded section is really evidence.
+Follow [script-execution.md](script-execution.md) and run `phase-plan-state.mjs <absolute-phase-file> --repository <absolute-repository>` to calculate the plan digest. Mechanically, the helper excludes the entire `Phase plan validation` and `Completion evidence` H2 sections (including their headings), normalizes list-checkbox state outside fences, and blanks values on unfenced `- Evidence:` lines. Literal checkbox and evidence-like text inside fenced plan examples remains digest-bearing. It normalizes line endings throughout and insignificant whitespace only outside fenced literals. It cannot know whether a field existed at validation time or whether text in an excluded section is really evidence.
 
 The permitted implementation updates are narrower: checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`. Do not move requirements into excluded sections or use an evidence field to change the plan. Matrix disposition/source/closure/current/planned/verification edits, work-package mappings, commands, acceptance, and other plan-bearing text require revalidation. Run the helper with `--check` before implementation to require exactly one complete validation block, no near-miss validation headings, a matching digest, no blocking findings, and warning content consistent with `PASS` or `PASS_WITH_WARNINGS`.
 
 After upgrading from the earlier normalization behavior, plans with literal checkbox or evidence-like lines inside fenced plan content can have a different computed digest. Run `/intent-layer-omp:intent-layer-validate-phase-plan` again; do not merely replace the recorded digest while retaining the old approval.
 
 The state check proves only structural gate consistency and that plan-bearing checklist text matches the validated version. It does not prove specification or repository assumptions remain current.
+
+Implementation additionally requires exactly one explicit active lifecycle and a valid requirement matrix. Use `--archive --check` for structural inspection of completed plans. Older archives with a legacy digest remain historical; report limits without refreshing their approvals.
 
 Each of the eight validation fields must occur exactly once and have a nonempty value. Duplicate or conflicting fields invalidate the gate; the first value never wins.
 
@@ -99,7 +101,7 @@ Revalidate when a material dependency changes outside an approved transition:
 
 A repository commit change alone is not a blocker. Unrelated changes do not invalidate the plan. Record a commit or workspace identity as audit context, then inspect whether relevant evidence changed.
 
-If stale, set the validation block to `NOT_VALIDATED` or record a new `FAIL`, revise the checklist only within already-approved authority, and rerun validation. Checklist revision cannot act as a specification amendment.
+For an open checklist that is stale, set the validation block to `NOT_VALIDATED` or record a new `FAIL`, revise the checklist only within already-approved authority, and rerun validation. Checklist revision cannot act as a specification amendment.
 
 Do not normalize a disposition change out of the digest. Reclassifying `WP-1` as `no-change`, adding/removing a package, or changing its reason changes the accepted plan and must invalidate the gate.
 

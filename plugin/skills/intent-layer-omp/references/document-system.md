@@ -169,7 +169,7 @@ If scenario and spec disagree, spec wins and scenario is stale. Never treat a fu
 2. Retrieve required canonical closure and derive one matrix row per in-scope item from approved spec, roadmap, decisions, scenarios, current code, and project rules. Keep current evidence distinct from planned targets.
 3. Formally validate canonical closure, matrix completeness, current repository reality, and execution quality. Store verdict, normalized plan digest, evidence bases, findings, warnings, and revalidation triggers only here.
 4. Mark it active through `PROGRESS.md`; do not duplicate the matrix or validation block there.
-5. Require a current `PASS` or `PASS_WITH_WARNINGS` plus matching digest before implementation, then re-read exact canonical closure for each work package.
+5. Require a current `PASS` or `PASS_WITH_WARNINGS` plus matching digest before implementation, then load any missing or changed canonical closure for each work package.
 6. Update checkbox/evidence only after code and validation prove it.
 7. Close by converting every matrix row to requirement-level implementation/no-change, automated, and smoke/manual proof; then record phase gates, deferrals, and exit criteria.
 8. Set `Phase lifecycle: completed` and an immutable `Evidence revision` in its `Completion evidence` section, then freeze the checklist as historical regression evidence. Do not treat it as current status.

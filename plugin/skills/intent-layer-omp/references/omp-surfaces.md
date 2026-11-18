@@ -36,7 +36,7 @@ Start OMP at the repository root when relying on that root's ordinary rule route
 
 OMP selects one project context file per directory depth. Native `.omp/AGENTS.md` has priority over standalone `AGENTS.md` at that depth. Preserving a provider-managed block in the standalone root does not inject its body.
 
-During setup, preserve the block and add a short capability-specific route in `.omp/AGENTS.md`: when that provider is relevant, read the exact managed region of standalone root `AGENTS.md`. Do not copy the generated body. Use the context-verification procedure below to distinguish structural routing checks from observed prompt loading, then follow the route to verify the intended provider region is retrievable. Do not claim both root bodies are automatically active. Preserve applicable ancestor/local guidance at other depths.
+During setup, preserve applicable human and provider instructions, including unmarked guidance. Inspect other discovered same-depth candidates for relevant instructions when replacing the effective root. For displaced guidance, add a short capability-specific route in `.omp/AGENTS.md`: when that provider is relevant, read the exact managed region of standalone root `AGENTS.md`. Do not copy the generated body. Use the context-verification procedure below to distinguish structural routing checks from observed prompt loading, then follow the route to verify the intended provider region is retrievable. Do not claim both root bodies are automatically active. Preserve applicable ancestor/local guidance at other depths.
 
 ## Context verification
 

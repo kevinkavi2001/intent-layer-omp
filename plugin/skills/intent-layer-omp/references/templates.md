@@ -594,7 +594,7 @@ Do not append routine session logs.
 
 ## Phase implementation checklist
 
-Default path: `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md`. Follow established equivalent convention when present. Create one phase at a time.
+Default to `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md` for numbered work or `docs/phases/CHANGE-<id>.md` for a named follow-up. Use the delivery ID in the title and body. For a follow-up, record the originating requirements/amendment, affected prior work and dependencies under Canonical scope. Follow an established equivalent convention when present. Create one phase at a time.
 
 ````markdown
 # Phase {N}: {Name} - Implementation Checklist
@@ -609,7 +609,7 @@ Canonical scope:
 
 - Specification root/profile: `{specification-root}` - `{unified|modular}` - version/status {metadata}
 - Spec sources: {unified exact headings/IDs, or modular module IDs/paths + exact headings/IDs}
-- Roadmap phase: `ROADMAP.md` {heading}
+- Roadmap entry: {exact owner and heading when present}
 - Related decisions: {links/topics}
 - Related scenarios: {IDs}
 - Detailed engineering rules: {sections}
@@ -644,6 +644,8 @@ Every in-scope requirement or constraint must have one row. `Required closure` n
 | {ID or stable local label} | `{root/module + exact heading/ID}` | {dependency/acceptance/cross-cutting/non-goal locators} | `{observed path/symbol/test/config, or N/A with reason}` | `{planned path/symbol/behavior}` | `{test/scenario/gate}` | `{WP-ID, or no-change with proof}` |
 
 Matrix rules:
+
+- Write each canonical source and closure as `module-id#heading-slug`, `repository/path.md#REQ-1`, a Markdown section link, or a named module/path with an exact heading or requirement ID. Separate multiple locators with semicolons. Use `N/A - <specific reason>` for empty closure. Record the revision/hash once per source in the validation basis.
 
 - Required closure comes from the canonical source graph, not from a summary or remembered phase title.
 - Every row maps to one or more work packages or has an evidence-backed no-change/not-applicable disposition.
@@ -749,6 +751,8 @@ After closeout, set `Phase lifecycle: completed` and `Evidence revision: <immuta
 ---
 description: Route {domain} tasks to exact canonical context without loading full documents.
 ---
+
+<!-- intent-layer:router -->
 
 For {domain} work:
 

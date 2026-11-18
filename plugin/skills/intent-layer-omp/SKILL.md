@@ -5,11 +5,12 @@ description: Load only after the user explicitly invokes a bundled command or na
 
 # Intent Layer for OMP
 
-Use only for an explicit Intent Layer setup, audit, maintenance request, or bundled command. Never load for ordinary coding, specification authoring, or external-system installation and configuration. Never copy this skill body into sticky project context.
+Never copy this skill body into sticky project context.
 
 ## Shared contract
 
 - Inspect repository instructions and current source before changing context. Detect the target stack from its own manifests, tests, configuration, and CI.
+- Before overwriting any delivery owner, resolve its role and run the installed `validate-context.mjs <repository> --owners-only` preflight (include `"--checklist=<resolved-path>"` when creating or updating a phase or follow-up checklist) immediately before the write. Recheck after config, link or worktree changes. Stop on unsafe destinations.
 - One fact, one canonical owner. Preserve established equivalent owners. Obtain explicit confirmation before deleting, replacing, or destructively consolidating user-authored context or documentation. Preserve unique guidance during merges.
 - Approved specifications are immutable outside an exactly authorized amendment. Specification approval, plan validation, implementation authorization, and amendment authorization are separate.
 - Keep context small: exact specification ranges, applicable local nodes, and affected owner sections. Reuse unchanged session evidence. Current source owns implementation facts; repository owners own intent/state; configured durable memory supplies historical context.
@@ -25,7 +26,7 @@ Supported runtime baseline: OMP 18.1.18 or newer; recheck discovery on upgrades.
 
 ## Workflow routing
 
-The invoked command owns its procedure. Do not preload its whole reference list. Read a reference only for the condition below, selecting its relevant heading rather than the whole document. References elaborate commands; they do not add another authorization gate.
+For changes to closed work, use only the Changes after closeout section of `references/phased-delivery.md`. A named follow-up uses the same commands as a phase. The invoked command owns its procedure. Read only the relevant heading when the condition below applies.
 
 | Command | Conditional detail |
 |---|---|
@@ -58,7 +59,7 @@ Additional conditional resources:
 - Implementation and closeout: run `phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository> --check`. Verify canonical closure and remaining assumptions. Approved planned changes advance execution; unexpected drift or a plan change requires revalidation. Record fresh requirement-level proof; never claim structural checks establish semantic correctness.
 - Missing or ambiguous canonical intent blocks only spec-dependent work. Kavash's optional checker can validate a modular set more deeply; otherwise report routing-only validation and perform semantic review.
 
-During setup/audits, follow the context-verification procedure in `references/omp-surfaces.md`: run structural checks, then inspect the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()` when available. Otherwise report `effective_prompt: unverified`. `estimate-tokens.mjs` measures source volume, not combined runtime context with imports, loaded references, graph guidance, memory, and extensions. Do not reload the full stack during normal edits. Prefer root about 2,000 tokens, sticky about 700, router about 1,500, local node about 4,000, checkpoint under 100 lines.
+For setup/audits, use the effective-prompt check in `references/omp-surfaces.md`. Report `effective_prompt: unverified` when unavailable. Token estimates measure source volume. Prefer root about 2,000 tokens, sticky about 700, router about 1,500, local node about 4,000, checkpoint under 100 lines.
 
 ## Attribution
 

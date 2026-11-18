@@ -11,6 +11,9 @@ import {
   loadIntentLayerConfig,
   nestedOmpBoundaries,
   ompRuleShadowing,
+  ownerPathIssues,
+  isDeliveryChecklist,
+  isOwnedRouter,
   OPTIONAL_DOCUMENT_OWNERS,
   parseRepositoryArguments,
   readGitignore,
@@ -78,7 +81,7 @@ for (const file of allFiles.map(relative)) {
   if (
     resolvedOwners.includes(file) ||
       resolvedOptionalOwners.includes(file) ||
-    /^docs\/(?:PHASE[^/]*IMPLEMENTATION(?:_CHECKLIST)?|phases\/PHASE[^/]*)\.md$/i.test(file)
+    isDeliveryChecklist(file)
   ) {
     activeFiles.push(file);
   }
@@ -123,7 +126,7 @@ for (const file of activeFiles) {
   const matches = hardcodedAbsolutePaths(content);
   for (const match of matches) hardcodedPaths.push(`${file}: ${match}`);
   if (
-    (file === '.omp/AGENTS.md' || file === '.omp/RULES.md' || file.startsWith('.omp/rules/')) &&
+    (file === '.omp/AGENTS.md' || file === '.omp/RULES.md' || isOwnedRouter(file, rawContent)) &&
     containsChangingStatus(content)
   ) {
     statusWarnings.push(file);
@@ -131,7 +134,7 @@ for (const file of activeFiles) {
 }
 
 const hasOmpRoot = nonEmpty('.omp/AGENTS.md');
-const requiredIssues = requiredSurfaceIssues(target, intentConfig, specification.exists);
+const requiredIssues = [...requiredSurfaceIssues(target, intentConfig, specification.exists), ...ownerPathIssues(target, intentConfig, specification)];
 const mechanicalIssues =
   requiredIssues.length +
   duplicateBackups.length +

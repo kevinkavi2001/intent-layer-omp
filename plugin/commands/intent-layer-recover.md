@@ -5,7 +5,7 @@ argument-hint: "[task]"
 
 Recovery context: $ARGUMENTS
 
-Use the installed `intent-layer-omp` skill as a compact router. Follow this command; load only reference sections needed for the current step. This is recovery, not routine startup.
+Use this command's marketplace skill as the router. Resolve its attributed catalog name or file, including the plugin-qualified alias when another skill has the same name. Follow this command; load only reference sections needed for the current step. This is recovery, not routine startup.
 
 For source freshness, follow `Baseline versus remaining assumptions` in `references/phase-plan-validation.md`: approved transitions are progress; unexpected drift or changed plan text requires revalidation.
 
@@ -24,7 +24,7 @@ For source freshness, follow `Baseline versus remaining assumptions` in `referen
    - Term: matching `GLOSSARY.md` entry.
    Do not load complete docs set or history archive.
 7. Route current-code questions through `references/evidence-routing.md` when available: source/configuration for present facts, focused tests/runtime proof, native LSP, exact search, and configured repository-wide graph intelligence as supporting evidence; configured durable memory is historical evidence only and never authority over repository owners.
-8. When a phase is active, follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository>` for formal validation status/digest consistency. The agent must separately inspect the named specification/repository evidence bases and compare them with current reality; the helper does not perform that comparison. A stale or failed plan requires revalidation before implementation. Run the smallest other check that resolves uncertain execution state. Do not claim old validation remains fresh.
+8. When a phase is active, follow `references/script-execution.md`; run `phase-plan-state.mjs <absolute-phase-checklist> --repository <absolute-repository>` for formal validation status/digest consistency. The agent must separately inspect the named specification/repository evidence bases and compare them with current reality; the helper does not perform that comparison. Only a materially stale open plan needs revalidation. For completed work follow `Changes after closeout` in `references/phased-delivery.md`. Recover the chosen follow-up ID, amended scope and last proven package. For an interrupted amendment, retrieve the exact approved diff and workflow, the user's matching approval, and unchanged preimages from the session or authorized review record. An ID or summary alone cannot authorize writes. Follow the amendment command on a partial application. Run the smallest other check that resolves uncertain execution state. Do not claim old validation remains fresh.
 9. Reconcile checkpoint:
    - If task is active and valid, overwrite stale fields with exact current state and next action.
    - If completed/abandoned, reset to idle and update progress only if material status changed.

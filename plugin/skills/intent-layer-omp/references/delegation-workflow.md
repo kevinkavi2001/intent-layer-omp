@@ -45,13 +45,13 @@ Never outsource top-level planning to a blank child. If every slice needs one mi
 
 ### `intent-layer-builder`
 
-Owns one bounded slice:
+Owns one authorized bounded slice:
 
 - inspect current target and project context;
 - implement named behavior;
 - add or update slice tests;
 - self-review;
-- run focused validation;
+- run permitted focused validation or return the exact checks deferred to the parent;
 - return concise status.
 
 Does not own shared architecture, product decisions, integration, project-wide docs, or child delegation.
@@ -80,7 +80,7 @@ Keep work inline when:
 2. Pull shared prerequisites into main-agent work or a prior single-owner package.
 3. Group ready nodes with disjoint files into one wave.
 4. Cap normal writing wave at 2 to 4 agents. Wider fan-out requires real independent subsystems.
-5. Dispatch one `tasks[]` batch so OMP applies one shared context contract.
+5. Follow the advertised task schema. Batch where `tasks[]` exists, otherwise send separate assignments with the required shared constraints. Check builder provenance, `steps` and `solutionSpace` as directed by the delegation command.
 6. Integrate and check wave before dispatching dependents.
 
 Example:
@@ -129,7 +129,7 @@ Project rules, exact canonical references, non-goals, forbidden edits, risk boun
 Settled interfaces, ownership map, dependency state, validation expectations.
 ```
 
-Use this shape for every child's `task` string:
+Use these sections in the advertised `task` string or ordered `steps` array, sending exactly one of those fields:
 
 ```text
 # Target
@@ -153,7 +153,7 @@ Do not paste source files, the full specification, or unrelated matrix rows. Fre
 
 Every child must:
 
-1. Use the current repository root instructions already injected into the child session. Read `.omp/AGENTS.md` only when absent, from another repository, or potentially changed; non-OMP hosts may need this fallback too.
+1. Use the effective root path supplied by the parent. Read it unless the current contents are visible. OMP can omit project context files from worker sessions.
 2. Follow named truth owners relevant to its slice.
 3. Read nearest applicable local `AGENTS.md` before editing.
 4. Inspect current target code and tests.
@@ -161,11 +161,11 @@ Every child must:
 6. Use only tools actually available in its child session. Frontmatter selects built-ins; MCP, extension, and custom tools are additive by default, subject to parent/session restrictions and configuration. The allowlist does not exclude them. Plan-mode/restricted sessions can suppress additive capabilities, and OMP's `task.enableLsp` setting can disable `lsp` despite the allowlist. The parent must verify required child tools or provide a project-approved exact CLI/search fallback that the worker can run through `bash`; otherwise retain capability-dependent work in the parent or report the blocker.
 7. Never install or configure MCP or memory.
 8. Work only named targets.
-9. Run focused validation.
+9. Run permitted focused validation or hand exact deferred checks to the parent.
 10. Return at most 12 lines:
 
 ```text
-Status: DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED
+Status: DONE | DONE_WITH_CONCERNS | READY_FOR_VERIFICATION | NEEDS_CONTEXT | BLOCKED
 Files changed: <paths or none>
 Validation: <exact command or scenario and result>
 Concerns: <none or concise risk/context request>
@@ -174,6 +174,7 @@ Concerns: <none or concise risk/context request>
 ### Status semantics
 
 - `DONE`: all slice acceptance met and focused proof passed.
+- `READY_FOR_VERIFICATION`: host-deferred proof awaits parent execution.
 - `DONE_WITH_CONCERNS`: slice complete, but named integration risk remains.
 - `NEEDS_CONTEXT`: a decision, contract, or ownership answer is missing.
 - `BLOCKED`: tooling, dependency, conflict, or prerequisite prevents completion.
@@ -204,7 +205,7 @@ Before claiming completion, main agent must:
 
 - verify outputs respect shared contracts and file ownership;
 - resolve every non-`DONE` status;
-- run integrated automated checks;
+- run and attribute any deferred slice checks, then run integrated automated checks;
 - exercise the real requested behavior or phase smoke scenario;
 - verify phase or task exit criteria;
 - convert every assigned requirement row into observed completion proof during closeout;
