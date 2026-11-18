@@ -645,7 +645,7 @@ Every in-scope requirement or constraint must have one row. `Required closure` n
 
 Matrix rules:
 
-- Write each canonical source and closure as `module-id#heading-slug`, `repository/path.md#REQ-1`, a Markdown section link, or a named module/path with an exact heading or requirement ID. Separate multiple locators with semicolons. Use `N/A - <specific reason>` for empty closure. Record the revision/hash once per source in the validation basis.
+- Write each canonical source and closure as `module-id#heading-slug`, `repository/path.md#REQ-1`, a Markdown section link, or a named module/path with an exact heading or requirement ID. Separate multiple locators with semicolons. Use `N/A - <specific reason>` for empty closure. Record the helper-generated section hashes once in the validation block.
 
 - Required closure comes from the canonical source graph, not from a summary or remembered phase title.
 - Every row maps to one or more work packages or has an evidence-backed no-change/not-applicable disposition.
@@ -704,6 +704,11 @@ Main prerequisite: {shared contract or none}
 - [ ] Failure/recovery path: {steps/result}
 - [ ] Regression surfaces: {existing behavior that must remain}
 
+## Exit criteria
+
+- [ ] EXIT-1: {first mandatory behavioral or verification gate}
+- [ ] EXIT-2: {next mandatory gate; enumerate all applicable gates with unique IDs}
+
 ## 9. Closeout
 
 - [ ] Every requirement matrix row has an implemented/no-change disposition and exact proof.
@@ -723,6 +728,7 @@ Main prerequisite: {shared contract or none}
 Status: NOT_VALIDATED
 Validated plan digest: pending
 Specification basis: pending
+Canonical section hashes: pending
 Repository evidence basis: pending
 Blocking findings: pending
 Non-blocking warnings: pending
@@ -736,7 +742,7 @@ Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side check
 Phase lifecycle: active
 Evidence revision: pending
 
-During closeout, convert every requirement matrix row into one or more proof rows. Do not infer a pass from a completed package checkbox.
+During closeout, use the exact matrix label or exit ID in column one. Record observed implementation evidence, automated and smoke proof (or `N/A - specific reason` for an inapplicable method), `PASS` and ISO date. Convert every requirement matrix row and every mandatory exit gate into proof rows. Do not infer a pass from a completed package checkbox.
 
 | Requirement/gate | Implemented or no-change evidence | Automated proof | Smoke/manual proof | Result | Date |
 |---|---|---|---|---|---|

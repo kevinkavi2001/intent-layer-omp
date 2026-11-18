@@ -434,7 +434,7 @@ npm test
 node plugin/skills/intent-layer-omp/scripts/detect-state.mjs <TARGET_PROJECT>
 node plugin/skills/intent-layer-omp/scripts/analyze-structure.mjs <TARGET_PROJECT>
 node plugin/skills/intent-layer-omp/scripts/estimate-tokens.mjs <TARGET_PROJECT>
-node plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs <PHASE_CHECKLIST> --check
+node plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs <PHASE_CHECKLIST> --repository <TARGET_PROJECT> --check
 node plugin/skills/intent-layer-omp/scripts/validate-context.mjs <TARGET_PROJECT> --strict
 ```
 
@@ -635,7 +635,10 @@ Commands below develop this plugin repository only; they are not generated as ta
 npm test
 npm run eval:skill
 npm run test:e2e:omp
+npm run test:workflow:omp
 ```
+
+`test:workflow:omp` runs an installed marketplace payload in three real OMP processes. It interrupts implementation after a checkpoint, resumes the same session, tests the changed caller, and revalidates a dependent open phase. It verifies the closed checklists byte for byte. The default provider scripts the model's tool calls and needs no credentials. To exercise model judgment on the same disposable project, set `ANTHROPIC_API_KEY` and pass `-- --model=anthropic/<model-id>` to the npm command. This opt-in mode sends the fixture and workflow instructions to Anthropic and uses paid API calls.
 
 The suite verifies packaging metadata, command discovery, script materialization, generic builder restrictions, agent-owned specification-impact verdicts, approval-gated Kavash handoff, unified and modular immutable-spec protection, complete docs templates, external-system boundary, strict Rust/Python/JavaScript fixture behavior, profile-aware phase traceability, modular registry routing, spec execution-status rejection, cross-language path and declared-command freshness, routing, sticky-rule hygiene, fenced plan-digest integrity, state detection, and script syntax.
 

@@ -29,3 +29,5 @@ Use one new temporary directory, absolute script/target paths, and remove only t
 ## Helper scope
 
 Use `--help` for each CLI contract. `phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository>` reports state; add `--check` to enforce readiness. Repository containment is checked, but specification and source semantics remain the agent's responsibility. The target repository need not use Node.
+
+Use `--print-basis` during formal validation, `--closeout` after recording proof while the phase is active, and `--archive --check` after marking it completed. The closeout check requires dated proof for every matrix row and mandatory exit gate, plus checked work packages with evidence. The agent must run and observe the claimed checks.

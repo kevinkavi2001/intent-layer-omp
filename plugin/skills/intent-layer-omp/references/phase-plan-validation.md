@@ -76,7 +76,7 @@ After upgrading from the earlier normalization behavior, plans with literal chec
 
 The state check proves only structural gate consistency and that plan-bearing checklist text matches the validated version. It does not prove specification or repository assumptions remain current.
 
-Implementation additionally requires exactly one explicit active lifecycle and a valid requirement matrix. Use `--archive --check` for structural inspection of completed plans. Older archives with a legacy digest remain historical; report limits without refreshing their approvals.
+A repository-aware gate compares hashes for cited canonical sections and dependencies. Use `--print-basis` during formal validation. Unpinned open plans need one revalidation. Refresh hashes only after reviewing changed requirements. Implementation additionally requires exactly one explicit active lifecycle and a valid requirement matrix. Use `--archive --check` for structural inspection of completed plans. Older archives with a legacy digest remain historical; report limits without refreshing their approvals.
 
 Each of the eight validation fields must occur exactly once and have a nonempty value. Duplicate or conflicting fields invalidate the gate; the first value never wins.
 
@@ -102,6 +102,8 @@ Revalidate when a material dependency changes outside an approved transition:
 A repository commit change alone is not a blocker. Unrelated changes do not invalidate the plan. Record a commit or workspace identity as audit context, then inspect whether relevant evidence changed.
 
 For an open checklist that is stale, set the validation block to `NOT_VALIDATED` or record a new `FAIL`, revise the checklist only within already-approved authority, and rerun validation. Checklist revision cannot act as a specification amendment.
+
+For an older open checklist, derive any missing exit criteria from the approved scope and give each a stable ID before formal validation. Verify the affected rows before recording fresh section hashes. Keep completed checklists frozen and report historical proof gaps separately.
 
 Do not normalize a disposition change out of the digest. Reclassifying `WP-1` as `no-change`, adding/removing a package, or changing its reason changes the accepted plan and must invalidate the gate.
 

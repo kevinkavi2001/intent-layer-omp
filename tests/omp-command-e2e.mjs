@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
+import { ompEnvironment } from './fixtures/omp-environment.mjs';
 import { INTENT_LAYER_WORKFLOW_COMMAND_NAMES } from '../plugin/skills/intent-layer-omp/scripts/common.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -136,7 +137,7 @@ writeFileSync(
 );
 
 const isolatedEnvironment = {
-  ...process.env,
+  ...ompEnvironment(testHome),
   USERPROFILE: testHome,
   HOME: testHome,
   PI_CONFIG_DIR: '.omp',

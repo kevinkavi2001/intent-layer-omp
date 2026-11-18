@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -63,10 +63,23 @@ export function revisionText(target, revision, file) {
 }
 
 // Run immediately after the checks, against the explicit inputs those checks exercised.
-export function matchesTestedSnapshot(target, revision, paths) {
-  if (!revisionAvailable(target, revision) || paths.length === 0) return false;
-  if (paths.some(file => !file || path.isAbsolute(file) || !safePlannedPath(target, path.resolve(target, file)))) return false;
-  const args = ['--', ...paths];
+export function matchesTestedSnapshot(target, revision, paths, { baseline, deleted = [] } = {}) {
+  const all = [...paths, ...deleted];
+  if (!all.length || !revisionAvailable(target, revision)) return false;
+  if (all.some(file => !file || path.isAbsolute(file) || !safePlannedPath(target, path.resolve(target, file)))) return false;
+  const tree = snapshot(target, revision);
+  for (const name of paths) {
+    const relative = path.relative(tree.root, path.resolve(target, name)).split(path.sep).join('/');
+    if (relative && !tree.paths.has(relative)) return false;
+  }
+  if (deleted.length) {
+    if (!revisionAvailable(target, baseline) || git(target, ['merge-base', '--is-ancestor', baseline, revision]).status !== 0) return false;
+    for (const name of deleted) {
+      const file = path.resolve(target, name);
+      if (lstatSync(file, { throwIfNoEntry: false }) || revisionContains(target, revision, file) || !revisionContains(target, baseline, file)) return false;
+    }
+  }
+  const args = ['--', ...all];
   // Git may skip content comparisons for assume-unchanged or sparse entries.
   const flags = git(target, ['--literal-pathspecs', 'ls-files', '-v', '-z', ...args]);
   if (flags.status !== 0 || flags.stdout.split('\0').some(entry => /^[a-zS] /.test(entry))) return false;
@@ -76,12 +89,29 @@ export function matchesTestedSnapshot(target, revision, paths) {
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  const [target, revision, ...paths] = process.argv.slice(2);
-  if (!target || target === '--help' || !revision || !paths.length) {
-    console.log('Usage: node context-freshness.mjs <repository> <evidence-commit> <tested-relative-path> [...]');
+  const [target, revision, ...args] = process.argv.slice(2);
+  let baseline;
+  const paths = [];
+  const deleted = [];
+  let literal = false;
+  let invalid = false;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (!literal && arg === '--') literal = true;
+    else if (!literal && arg === '--baseline') {
+      if (baseline || !args[index + 1]) invalid = true;
+      baseline = args[++index];
+    } else if (!literal && arg === '--deleted') {
+      if (!args[index + 1]) invalid = true;
+      deleted.push(args[++index]);
+    } else if (!literal && arg.startsWith('--')) invalid = true;
+    else paths.push(arg);
+  }
+  if (!target || target === '--help' || !revision || invalid || (!paths.length && !deleted.length) || Boolean(baseline) !== Boolean(deleted.length)) {
+    console.log('Usage: node context-freshness.mjs <repository> <evidence-commit> [tested-relative-path ...] [--baseline <commit> --deleted <path> ...]');
     process.exitCode = target === '--help' ? 0 : 2;
   } else {
-    const matches = matchesTestedSnapshot(path.resolve(target), revision, paths);
+    const matches = matchesTestedSnapshot(path.resolve(target), revision, paths, { baseline, deleted });
     console.log(`tested_snapshot_matches: ${matches}`);
     if (!matches) process.exitCode = 1;
   }

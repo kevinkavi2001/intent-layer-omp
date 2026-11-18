@@ -20,7 +20,7 @@ Use this command's marketplace skill as the router. Resolve its attributed catal
    - dependency graph/waves;
    - bounded work packages that reference their matrix rows and contain exact `Target`, ordered `Change`, observable `Acceptance`, tests, focused proof, and non-overlapping ownership inside parallel waves;
    - security, privacy, accessibility, UX states, applicable visual-design alignment, observability, error handling, rollback/recovery, migration, and data preservation when applicable;
-   - integrated automated gate, real smoke scenario, regression surfaces, concrete deliverable, closeout criteria, an initialized validation block, and an initially empty completion-evidence table.
+   - integrated automated gate, real smoke scenario, regression surfaces, concrete deliverable, `## Exit criteria` listing every mandatory gate as `- [ ] EXIT-ID: observable criterion`, an initialized validation block, and an initially empty completion-evidence table.
    Every path, file extension, manifest, and validation command must come from target repository evidence. Use neutral placeholders until resolved; omit non-applicable gates only with a reason.
 7. Check matrix closure before accepting the draft: no in-scope canonical item omitted, no orphan row, no work package without requirement rows, no duplicate implementation ownership, and every no-change/not-applicable disposition has present evidence. Tests must defend observable contracts and plausible phase risks; do not mandate TDD ordering unless project policy requires it.
 8. Keep approved requirements in the configured unified file or owning modular module; link exact sections/IDs rather than copying. Never edit any approved specification file, even to fix wording or add implementation notes.

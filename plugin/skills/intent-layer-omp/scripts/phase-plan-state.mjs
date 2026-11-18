@@ -21,9 +21,13 @@ function parseArguments(argv) {
   let repositoryArgument;
   let check = false;
   let archive = false;
+  let closeout = false;
+  let printBasis = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--check') check = true;
+    else if (argument === '--closeout') closeout = true;
+    else if (argument === '--print-basis') printBasis = true;
     else if (argument === '--archive') archive = true;
     else if (argument === '--repository') {
       repositoryArgument = argv[index + 1];
@@ -39,7 +43,7 @@ function parseArguments(argv) {
         process.exit(2);
       }
     } else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive]');
+      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
@@ -52,11 +56,16 @@ function parseArguments(argv) {
   }
   if (!fileArgument) {
     console.error('Phase checklist path is required.');
-    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive]');
+    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis]');
     process.exit(2);
   }
   const repository = repositoryArgument ? path.resolve(repositoryArgument) : undefined;
+  if (Number(archive) + Number(closeout) + Number(printBasis) > 1 || ((closeout || printBasis) && !repository)) {
+    console.error('Select one gate mode. Closeout and basis generation require --repository.');
+    process.exit(2);
+  }
   return {
+    closeout, printBasis,
     file: path.isAbsolute(fileArgument) ? path.resolve(fileArgument) : path.resolve(repository || '.', fileArgument),
     repository,
     check,
@@ -265,9 +274,127 @@ function matrixIssues(matrix, visibleContent) {
   return warnings;
 }
 
+function exitGates(content, planned, requireChecked) {
+  const issues = [];
+  if (withoutFencedBlocks(content).split('\n').filter(line => normalizedMarkdownH2Title(line) === 'exit criteria').length > 1) {
+    issues.push('Duplicate exit criteria sections');
+  }
+  const gates = h2Section(content, 'exit criteria') || '';
+  const entries = gates.split('\n').filter(line => line.trim());
+  if (!entries.length) issues.push('No explicit exit criteria; identify every mandatory gate before validation');
+  const gateIds = new Set();
+  for (const line of entries) {
+    const gate = line.match(/^\s*[-*]\s+\[([ xX])\]\s+([\w.-]+):\s+(.+)$/);
+    if (!gate || !concrete(gate[3])) {
+      issues.push('Expected exit criterion: - [ ] GATE-ID: observable criterion');
+      continue;
+    }
+    if (gateIds.has(gate[2]) || planned.has(gate[2])) issues.push(`Duplicate gate or requirement ID: ${gate[2]}`);
+    gateIds.add(gate[2]);
+    if (requireChecked && gate[1] === ' ') issues.push(`Unchecked exit criterion: ${gate[2]}`);
+  }
+  return { gateIds, issues };
+}
+
+function completionIssues(content, matrix) {
+  const visible = withoutFencedBlocks(content);
+  const planned = new Set(matrixRows(matrix).map(row => row[0]));
+  const issues = [];
+  if (visible.split('\n').filter(line => normalizedMarkdownH2Title(line) === 'completion evidence').length !== 1) {
+    issues.push('Expected exactly one completion evidence section');
+  }
+  for (const wp of visible.matchAll(/^ {0,3}###\s+(WP-[\w.-]+)[^\n]*\n([\s\S]*?)(?=^ {0,3}#{1,3}\s|(?![\s\S]))/gim)) {
+    if (!/^\s*[-*]\s+\[x\]/im.test(wp[2]) || /^\s*[-*]\s+\[ \]/m.test(wp[2])) issues.push(`Unchecked work package: ${wp[1]}`);
+    const evidence = [...wp[2].matchAll(/^[ \t]*-[ \t]+Evidence:[ \t]*(.*)$/gim)];
+    if (evidence.length !== 1 || !concrete(evidence[0][1])) issues.push(`Missing or ambiguous work-package evidence: ${wp[1]}`);
+  }
+  const { gateIds, issues: gateIssues } = exitGates(content, planned, true);
+  issues.push(...gateIssues);
+  const expected = new Set([...planned, ...gateIds]);
+  const proven = new Set();
+  const proof = h2Section(content, 'completion evidence');
+  const columns = ['Requirement/gate', 'Implemented or no-change evidence', 'Automated proof', 'Smoke/manual proof', 'Result', 'Date'];
+  const rows = matrixRows(proof);
+  if (rows.shift()?.join('|') !== columns.join('|')) issues.push('Missing or malformed completion evidence table');
+  for (const [id, observed, auto, manual, result, date, ...extra] of rows) {
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? Date.parse(date) : NaN;
+    const failure = !expected.has(id) || extra.length || !concrete(observed) ||
+      !proofMethod(auto) || !proofMethod(manual) || !/^PASS$/i.test(result || '') ||
+      (!concrete(auto) && !concrete(manual)) ||
+      !Number.isFinite(parsedDate) || new Date(parsedDate).toISOString().slice(0, 10) !== date;
+    if (failure) issues.push(`Invalid completion proof: ${id}`);
+    else proven.add(id);
+  }
+  for (const id of expected) if (!proven.has(id)) issues.push(`Missing completion proof: ${id}`);
+  return issues;
+}
+
+function concrete(value) {
+  return Boolean(value?.trim()) && !/^(?:[-?]+|pending\b|tbd\b|unknown\b|none\b|n\/a\b|skipped\b|fail(?:ed)?$|not (?:run|tested|applicable)\b|\{)/i.test(value.trim());
+}
+
+function proofMethod(value) {
+  const exemption = value?.match(/^N\/A\s*[-:]\s*(.+)$/i);
+  return exemption ? concrete(exemption[1]) : concrete(value);
+}
+
+function canonicalPage(text) {
+  const page = markdownTargets(text);
+  const raw = text.replace(/\r\n/g, '\n').split('\n');
+  const preamble = { slug: '@preamble', start: 0, end: page.sections[0]?.start ?? raw.length };
+  const regions = new Map();
+  const headingAt = new Map(page.sections.map(section => [section.start, section]));
+  let current = preamble;
+  const parents = [];
+  function index(key, region) {
+    if (!regions.has(key)) regions.set(key, new Set());
+    regions.get(key).add(region);
+  }
+  for (const [n, line] of withoutFencedBlocks(text).split('\n').entries()) {
+    if (headingAt.has(n)) {
+      current = headingAt.get(n);
+      while (parents.length && parents.at(-1).level >= current.level) parents.pop().end = n;
+      parents.push(current);
+      index('heading:' + current.title, current);
+      index('anchor:' + current.slug, current);
+    }
+    for (const id of requirementIds(line)) index('id:' + id, current);
+    for (const match of line.matchAll(/<[^>]+\b(?:id|name)=["']([^"']+)["'][^>]*>/gi)) index('anchor:' + match[1], current);
+  }
+  for (const region of parents) region.end = raw.length;
+  return { ...page, raw, regions };
+}
+
+function collectSections(page, keys, owner, label, basis) {
+  for (const key of keys) {
+    const regions = page.regions.get(key);
+    if (regions?.size !== 1) return false;
+    const [region] = regions;
+    const name = owner + '#' + region.slug;
+    if (!basis.has(name)) {
+      const bytes = page.raw.slice(region.start, region.end).join('\n');
+      basis.set(name, { hash: createHash('sha256').update(bytes).digest('hex'), rows: new Set() });
+    }
+    basis.get(name).rows.add(label);
+  }
+  return true;
+}
+
+export function compareBasis(block, current) {
+  let recorded;
+  try { recorded = JSON.parse(validationField(block, 'Canonical section hashes')); } catch { /* Unpinned legacy plan. */ }
+  if (!recorded || Array.isArray(recorded) || typeof recorded !== 'object') return ['Canonical section hashes missing or invalid; formally revalidate this open plan'];
+  const issues = [];
+  for (const [name, { hash, rows }] of current) {
+    if (recorded[name] !== hash) issues.push(`Canonical section changed or unpinned: ${name} (review rows ${[...rows].join(', ')})`);
+  }
+  for (const name of Object.keys(recorded)) if (!current.has(name)) issues.push(`Obsolete canonical section pin: ${name}`);
+  return issues;
+}
+
 // Each semicolon-separated locator has its own owner. Accept exact heading
 // and ID locators as well as module-or-path#fragment and Markdown links.
-export function canonicalRowIssues(matrix, repository, checklist, specification) {
+export function canonicalRowIssues(matrix, repository, checklist, specification, basis) {
   if (!matrix || !specification.exists) return [];
   const issues = [];
   const owners = new Map([[specification.rootRelative, specification.rootRelative]]);
@@ -305,16 +432,18 @@ export function canonicalRowIssues(matrix, repository, checklist, specification)
         }
         const failure = () => issues.push(`Unresolved canonical ${kind} for ${label}: ${locator}`);
         if (!files.has(owner)) { failure(); continue; }
-        if (!targets.has(owner)) targets.set(owner, markdownTargets(readFileSync(path.join(repository, owner), 'utf8')));
+        if (!targets.has(owner)) targets.set(owner, canonicalPage(readFileSync(path.join(repository, owner), 'utf8')));
         const page = targets.get(owner);
         if (anchor) {
           try { anchor = decodeURIComponent(anchor); } catch { failure(); continue; }
-          if (!page.anchors.has(anchor) && !page.ids.has(anchor)) failure();
+          const key = page.anchors.has(anchor) ? 'anchor:' + anchor : 'id:' + anchor;
+          if (!page.regions.has(key) || (basis && !collectSections(page, [key], owner, label, basis))) failure();
           continue;
         }
         const headings = [...locator.matchAll(/\bheading\s+`([^`]+)`/gi)].map(match => match[1].toLowerCase());
         const ids = requirementIds(locator.replace(/\bheading\s+`[^`]+`/gi, ''));
         if ((!ids.length && !headings.length) || ids.some(id => !page.ids.has(id)) || headings.some(title => !page.headings.has(title))) failure();
+        else if (basis && !collectSections(page, [...headings.map(h => 'heading:' + h), ...ids.map(id => 'id:' + id)], owner, label, basis)) failure();
       }
     }
   }
@@ -353,6 +482,7 @@ export function phasePlanState(content) {
   const lifecycle = phaseReferenceState(content).lifecycle;
   const matrix = h2Section(content, 'requirement implementation matrix');
   const issues = matrixIssues(matrix, withoutFencedBlocks(content));
+  const proofIssues = completionIssues(content, matrix);
   const validationConsistent =
     blocks.length === 1 &&
     headingIssues.length === 0 &&
@@ -363,7 +493,7 @@ export function phasePlanState(content) {
     noBlockingFindings &&
     warningsMatchStatus && issues.length === 0;
   return {
-    lifecycle, matrix, matrixIssues: issues, validationConsistent,
+    lifecycle, matrix, proofIssues, matrixIssues: issues, validationConsistent,
     digest,
     blocks,
     status,
@@ -380,7 +510,7 @@ export function phasePlanState(content) {
     headingIssues,
     fieldIssues,
     implementationReady: validationConsistent && lifecycle === 'active',
-    archiveConsistent: validationConsistent && lifecycle === 'completed',
+    archiveConsistent: validationConsistent && lifecycle === 'completed' && !proofIssues.length,
   };
 }
 
@@ -403,13 +533,28 @@ function main() {
   }
   const content = readFileSync(options.file, 'utf8');
   const state = phasePlanState(content);
+  const basis = new Map();
+  if (!options.repository) state.implementationReady = false;
   if (options.repository && state.lifecycle === 'active') {
     const config = loadIntentLayerConfig(options.repository);
     const spec = resolveSpecification(options.repository, config);
-    const issues = canonicalRowIssues(state.matrix, options.repository, options.file, spec);
+    const issues = canonicalRowIssues(state.matrix, options.repository, options.file, spec, basis);
     if (!spec.exists) issues.push('Missing canonical specification for this repository');
     state.matrixIssues.push(...config.warnings, ...spec.warnings, ...ownerPathIssues(options.repository, config, spec, options.file), ...issues);
+    if (!options.printBasis && ['PASS', 'PASS_WITH_WARNINGS'].includes(state.status)) {
+      state.matrixIssues.push(...compareBasis(state.blocks[0], basis));
+    }
+    state.matrixIssues.push(...exitGates(content, new Set(matrixRows(state.matrix).map(row => row[0])), false).issues);
     if (state.matrixIssues.length) state.implementationReady = false;
+  }
+  if (options.printBasis) {
+    if (state.lifecycle !== 'active' || state.matrixIssues.length || !basis.size) {
+      console.error(['Cannot pin canonical sections', ...state.matrixIssues].join('\n'));
+      process.exitCode = 1;
+    } else {
+      console.log('Canonical section hashes: ' + JSON.stringify(Object.fromEntries([...basis].map(([name, entry]) => [name, entry.hash]))));
+    }
+    return;
   }
   console.log('=== Phase Plan State ===');
   console.log(`file: ${options.file}`);
@@ -426,10 +571,16 @@ function main() {
   console.log(`warnings_match_status: ${state.warningsMatchStatus}`);
   console.log(`phase_lifecycle: ${state.lifecycle}`);
   for (const issue of state.matrixIssues) console.log(`matrix_issue: ${issue}`);
+  if (options.closeout || state.lifecycle === 'completed') {
+    for (const issue of state.proofIssues) console.log(`completion_issue: ${issue}`);
+  }
+  const closeoutReady = state.implementationReady && !state.proofIssues.length;
+  if (options.closeout) console.log(`closeout_ready: ${closeoutReady}`);
   console.log(`archive_consistent: ${state.archiveConsistent}`);
   console.log(`implementation_ready: ${state.implementationReady}`);
   console.log('note: digest validity does not prove that specification or repository assumptions remain current.');
 
+  if (options.closeout && !closeoutReady) process.exitCode = 1;
   if (options.check && !(options.archive ? state.archiveConsistent : state.implementationReady)) process.exitCode = 1;
 }
 

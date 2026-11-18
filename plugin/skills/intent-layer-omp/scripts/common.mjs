@@ -865,6 +865,7 @@ export function requirementIds(text) {
 export function markdownTargets(content) {
   const visible = withoutFencedBlocks(content);
   const anchors = new Set();
+  const sections = [];
   const headings = new Set();
   for (const match of visible.matchAll(/<[^>]+\b(?:id|name)=["']([^"']+)["'][^>]*>/gi)) anchors.add(match[1]);
   const slugs = new Set();
@@ -880,8 +881,10 @@ export function markdownTargets(content) {
     for (let suffix = 1; slugs.has(slug); suffix++) slug = `${base}-${suffix}`;
     slugs.add(slug);
     anchors.add(slug);
+    const level = atx ? line.trimStart().match(/^#+/)[0].length : lines[index + 1].trimStart().startsWith('=') ? 1 : 2;
+    sections.push({ title: heading.toLowerCase(), slug, start: index, level });
   }
-  return { headings, anchors, ids: new Set(requirementIds(visible)) };
+  return { headings, anchors, sections, ids: new Set(requirementIds(visible)) };
 }
 
 export function hasKavashModularProfileMarker(content) {

@@ -39,7 +39,7 @@ import {
   walkFiles,
   withoutFencedBlocks,
 } from './common.mjs';
-import { canonicalRowIssues, phasePlanState } from './phase-plan-state.mjs';
+import { canonicalRowIssues, compareBasis, phasePlanState } from './phase-plan-state.mjs';
 import { inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
@@ -647,7 +647,19 @@ for (const phaseFile of phaseFiles) {
   }
 
   const matrix = planState.matrix;
-  if (matrix && planState.lifecycle !== 'completed') warnings.push(...canonicalRowIssues(matrix, target, path.join(target, phaseFile), specification));
+  if (matrix && planState.lifecycle !== 'completed') {
+    const pins = new Map();
+    warnings.push(...canonicalRowIssues(matrix, target, path.join(target, phaseFile), specification, pins));
+    if (['PASS', 'PASS_WITH_WARNINGS'].includes(planState.status)) {
+      for (const issue of compareBasis(planState.blocks[0], pins)) {
+        if (issue.startsWith('Canonical section hashes missing')) unverifiedEvidence.add(`${phaseFile}: ${issue}`);
+        else warnings.push(`${phaseFile}: ${issue}`);
+      }
+    }
+  }
+  if (planState.lifecycle === 'completed') {
+    for (const issue of planState.proofIssues) unverifiedEvidence.add(`Historical closeout gap in ${phaseFile}: ${issue}`);
+  }
   for (const issue of planState.fieldIssues) {
     if (planState.blocks.length) warnings.push(`Invalid phase validation field in ${phaseFile}: ${issue}`);
   }
