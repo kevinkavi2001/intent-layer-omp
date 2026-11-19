@@ -16,7 +16,7 @@ Main agent owns top-level scope, project intent, shared contracts, dependency gr
    - Follow repository-configured capabilities through `references/evidence-routing.md`. Repository owners remain authoritative for intent/state. Do not install or configure code-graph, memory, model, credential, telemetry, or external-service systems.
 
 2. Before inline work or dispatch, establish the user's implementation authorization. For a numbered phase, named follow-up or any slice belonging to a phase, enforce the implementation command's active lifecycle, passing `phase-plan-state.mjs <checklist> --repository <repository> --check`, current evidence and scope. Direct delegation cannot authorize or reopen phase work. For standalone work, require a separately authorized bounded task. Determine whether delegation is valid.
-   - Need at least two genuinely independent runnable slices.
+   - Need at least two genuinely independent runnable slices for initial fan-out. One replacement is allowed to finish a previously authorized wave when a completed worker is non-resumable, with the same scope, acceptance and ownership; this never authorizes new work.
    - Do not delegate a shared prerequisite every slice needs; complete it in the main agent first.
    - Do not delegate the top-level plan, architecture interpretation, or integration.
    - If work is small, sequential, or shares files heavily, implement inline instead.
@@ -72,9 +72,9 @@ When the advertised `task` schema exposes `solutionSpace` (as in OMP 18.10.4), s
 }
 ```
 
-Describe the actual assignment's open choices, not its size. With `auto` thinking enabled, this text becomes the classifier input; omission falls back to the task prompt. Omit the field on older hosts whose schema does not expose it, including the 18.1.18 baseline.
+Describe the actual assignment's open choices, not its size. With `auto` thinking enabled, this text becomes the classifier input. Current OMP 18.22.2 requires the field in its advertised task schema; omission is invalid. Older optional implementations may fall back to the prompt. Omit it only on hosts whose schema does not expose it, including the 18.1.18 baseline.
 
-Do not paste source files, the full specification, or unrelated matrix rows. Children start fresh, re-read each named exact canonical source/closure, and inspect current workspace, repository context, and nearest local `AGENTS.md` themselves.
+Supply the effective root instruction path and relevant ancestor-node paths in Constraints. Do not paste source files, the full specification, or unrelated matrix rows. Children start fresh, re-read each named exact canonical source/closure, and inspect current workspace, repository context, and the applicable ancestor `AGENTS.md` lineage themselves.
 
 5. Require every child to:
    - work only its named target;
@@ -94,7 +94,7 @@ Concerns: <none or concise risk/context request>
    - Read concise delivered summaries first.
    - Full output remains at `agent://<id>`; open it only for failures, concerns, or missing evidence.
    - Do not read every `history://` transcript.
-   - For a correction, use the available peer-messaging mechanism to reach the same agent: on newer OMP (source-checked on 18.10.4), `write` to `agent://<child-id>` with exact feedback as content; on older OMP exposing `hub` (including 18.1.18), use its advertised send operation. If neither is available, report the coordination blocker and retain the correction in the parent.
+    - For a correction, first inspect the host's resumability result. Message the same resumable agent: on newer OMP, `write` to `agent://<child-id>` with exact feedback as content; on older OMP exposing `hub` (including 18.1.18), use its advertised send operation. Completed isolated workers cannot be revived on OMP 18.22.2. When non-resumable or messaging fails, correct inline or dispatch a replacement with the prior result, current files, remaining acceptance and unchanged ownership. Never retry messaging a known non-resumable ID or change isolation settings to revive it.
 
 7. Integrate and verify.
    - Check wave outputs against shared contracts and file ownership.

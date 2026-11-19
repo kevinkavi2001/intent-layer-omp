@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ompEnvironment } from './fixtures/omp-environment.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const pluginRoot = path.join(repositoryRoot, 'plugin');
@@ -35,8 +36,18 @@ if (!Number.isInteger(options.trials) || options.trials < 1 || options.trials > 
   console.error('--trials must be an integer from 1 through 6.');
   process.exit(2);
 }
+if (!options.model) {
+  console.error('Pass --model=anthropic/<model-id>; evaluations use isolated settings and environment credentials, never the operator\'s default model or login.');
+  process.exit(2);
+}
+const workspace = mkdtempSync(path.join(tmpdir(), 'intent-layer-skill-eval-'));
+process.once('exit', () => rmSync(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+let environment;
+try { environment = ompEnvironment(path.join(workspace, 'home'), options.model); }
+catch (error) { console.error(error.message); process.exit(2); }
 
 const ompPreflight = spawnSync('omp', ['--version'], {
+  env: environment,
   encoding: 'utf8',
   timeout: 15_000,
   windowsHide: true,
@@ -57,7 +68,6 @@ if (!description) {
   process.exit(2);
 }
 
-const workspace = mkdtempSync(path.join(tmpdir(), 'intent-layer-skill-eval-'));
 const removeAnsi = (value) => value.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/gu, '');
 let systemPromptSequence = 0;
 
@@ -71,6 +81,11 @@ function runOmp(prompt, systemPrompt) {
     '--no-skills',
     '--no-rules',
     '--no-extensions',
+    '--no-context-files',
+    '--no-title',
+    '--offline',
+    '--max-time=90s',
+    '--max-cost=0.15',
     '--mode',
     'text',
     '--system-prompt',
@@ -80,21 +95,18 @@ function runOmp(prompt, systemPrompt) {
   ];
   if (options.model) args.push(`--model=${options.model}`);
   args.push(prompt);
-  let lastFailure;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const result = spawnSync('omp', args, {
-      cwd: workspace,
-      encoding: 'utf8',
-      maxBuffer: 4 * 1024 * 1024,
-      timeout: 180_000,
-      windowsHide: true,
-    });
-    const output = removeAnsi(`${result.stdout ?? ''}\n${result.stderr ?? ''}`).trim();
-    if (result.error) lastFailure = result.error;
-    else if (result.status === 0) return output;
-    else lastFailure = new Error(`omp exited ${result.status}: ${output.slice(-800)}`);
-  }
-  throw lastFailure;
+  const result = spawnSync('omp', args, {
+    cwd: workspace,
+    env: environment,
+    encoding: 'utf8',
+    maxBuffer: 4 * 1024 * 1024,
+    timeout: 120_000,
+    windowsHide: true,
+  });
+  const output = removeAnsi(`${result.stdout ?? ''}\n${result.stderr ?? ''}`).trim();
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`omp exited ${result.status}: ${output.slice(-800)}`);
+  return output;
 }
 
 function parseRouting(output) {

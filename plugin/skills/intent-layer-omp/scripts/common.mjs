@@ -274,7 +274,21 @@ function globRegex(pattern) {
   return new RegExp(`${prefix}${translated}(?:/.*)?$`);
 }
 
-export function readGitignore(projectRoot, scopeRoot = projectRoot) {
+export function createDirectoryInventory(readDirectory = directory => readdirSync(directory, { withFileTypes: true })) {
+  const cache = new Map();
+  return {
+    get directoriesRead() { return cache.size; },
+    read(directory) {
+      const key = path.resolve(directory);
+      if (!cache.has(key)) {
+        try { cache.set(key, readDirectory(key)); } catch { cache.set(key, []); }
+      }
+      return cache.get(key);
+    },
+  };
+}
+
+export function readGitignore(projectRoot, scopeRoot = projectRoot, { inventory = createDirectoryInventory() } = {}) {
   const rules = [];
   const ignoreFiles = new Set();
   const resolvedProjectRoot = path.resolve(projectRoot);
@@ -284,15 +298,28 @@ export function readGitignore(projectRoot, scopeRoot = projectRoot) {
       ? requestedScope
       : resolvedProjectRoot;
 
-  function discover(directory) {
-    let entries = [];
-    try {
-      entries = readdirSync(directory, { withFileTypes: true });
-    } catch {
-      return;
+  const ignoredPaths = new Set();
+  const trackedPaths = new Set();
+  const trackedDirectories = new Set();
+  const gitOptions = { encoding: 'utf8', windowsHide: true, timeout: 30_000, maxBuffer: 32 * 1024 * 1024 };
+  const ignored = spawnSync('git', ['-C', resolvedProjectRoot, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'], gitOptions);
+  if (ignored.status === 0) {
+    for (const item of ignored.stdout.split('\0').filter(Boolean)) ignoredPaths.add(toPosix(item).replace(/^\.\//, ''));
+    const tracked = spawnSync('git', ['-C', resolvedProjectRoot, 'ls-files', '--cached', '-z'], gitOptions);
+    if (tracked.status === 0) {
+      for (const item of tracked.stdout.split('\0').filter(Boolean)) {
+        const normalized = toPosix(item);
+        trackedPaths.add(normalized);
+        const segments = normalized.split('/');
+        for (let end = 1; end < segments.length; end += 1) trackedDirectories.add(segments.slice(0, end).join('/'));
+      }
+      return { rules, ignoredPaths, trackedPaths, trackedDirectories, usedGit: true };
     }
-    for (const entry of entries) {
-      if (entry.name === '.git' || entry.name === 'node_modules') continue;
+  }
+
+  function discover(directory) {
+    for (const entry of inventory.read(directory)) {
+      if (entry.name === '.git' || DEPENDENCY_OWNED_DIRS.has(entry.name)) continue;
       const full = path.join(directory, entry.name);
       if (entry.isDirectory()) discover(full);
       else if (entry.isFile() && entry.name === '.gitignore') ignoreFiles.add(full);
@@ -333,30 +360,7 @@ export function readGitignore(projectRoot, scopeRoot = projectRoot) {
     }
   }
 
-  const ignoredPaths = new Set();
-  const git = spawnSync(
-    'git',
-    ['-C', resolvedProjectRoot, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
-    { encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 },
-  );
-  if (git.status === 0) {
-    for (const item of git.stdout.split('\0').filter(Boolean)) ignoredPaths.add(toPosix(item).replace(/^\.\//, ''));
-  }
-  const trackedPaths = new Set();
-  const trackedDirectories = new Set();
-  if (git.status === 0) {
-    const tracked = spawnSync('git', ['-C', resolvedProjectRoot, 'ls-files', '--cached', '-z'],
-      { encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
-    if (tracked.status === 0) {
-      for (const item of tracked.stdout.split('\0').filter(Boolean)) {
-        const normalized = toPosix(item);
-        trackedPaths.add(normalized);
-        const segments = normalized.split('/');
-        for (let end = 1; end < segments.length; end += 1) trackedDirectories.add(segments.slice(0, end).join('/'));
-      }
-    }
-  }
-  return { rules, ignoredPaths, trackedPaths, trackedDirectories, usedGit: git.status === 0 };
+  return { rules, ignoredPaths, trackedPaths, trackedDirectories, usedGit: false };
 }
 
 export function isTrackedPath(relativePath, ignoreContext) {
@@ -447,16 +451,11 @@ export function duplicateContextBackups(relativePaths) {
 export function nestedOmpBoundaries(target, options = {}) {
   const root = path.resolve(target);
   const projectRoot = options.projectRoot || findProjectRoot(root);
-  const ignoreContext = options.gitignoreRules || readGitignore(projectRoot, root);
+  const inventory = options.inventory || createDirectoryInventory();
+  const ignoreContext = options.gitignoreRules || readGitignore(projectRoot, root, { inventory });
   const boundaries = [];
   function walk(directory) {
-    let entries = [];
-    try {
-      entries = readdirSync(directory, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
+    for (const entry of inventory.read(directory)) {
       if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
       const full = path.join(directory, entry.name);
       if (entry.name === '.git' || isDependencyOwnedPath(path.relative(projectRoot, full), ignoreContext)) continue;
@@ -1110,18 +1109,13 @@ export function resolveSpecification(target, config = loadIntentLayerConfig(targ
 export function walkFiles(root, options = {}) {
   const absoluteRoot = path.resolve(root);
   const projectRoot = options.projectRoot || findProjectRoot(absoluteRoot);
-  const gitignoreRules = options.gitignoreRules || readGitignore(projectRoot, absoluteRoot);
+  const inventory = options.inventory || createDirectoryInventory();
+  const gitignoreRules = options.gitignoreRules || readGitignore(projectRoot, absoluteRoot, { inventory });
   const files = [];
 
   function walk(directory, depth) {
     if (options.maxDepth !== undefined && depth > options.maxDepth) return;
-    let entries = [];
-    try {
-      entries = readdirSync(directory, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
+    for (const entry of inventory.read(directory)) {
       const full = path.join(directory, entry.name);
       const projectRelative = toPosix(path.relative(projectRoot, full));
       if (isIgnored(projectRelative, { gitignoreRules, extraIgnoredDirs: options.extraIgnoredDirs })) continue;

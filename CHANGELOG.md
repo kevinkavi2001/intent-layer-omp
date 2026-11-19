@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Publish development payload `2.4.0-dev.2`, keeping OMP 18.1.18 adapters while verifying native integration on 18.22.2. Correct child LSP write-check versus tool availability, required `solutionSpace`, and non-resumable isolated-worker correction handling.
+- Resolve requirement definitions independently of cross-references, support heading-qualified IDs and explicit/table definitions, and reject duplicate canonical-ID matrix ownership without forbidding distinct constraints under one heading.
+- Block closeout on every unchecked mandatory plan item. Keep post-gate administrative steps as numbered prose, preserve completed archives, and document scoped migration/revalidation for older open checklists.
+- Match checkpoints to current requests and authorization; preserve interrupted delivery state in the earlier open checklist, resume only requested work, and define bounded recovery reads, applicable instruction ancestry and follow-up impact records without a parallel progress system.
+- Support approved durable amendment review records with exact diff/digest/preimages and original approval provenance; never treat an editable approval assertion as consent.
+- Correct Bun file execution and conservatively classify unresolved Bun/Yarn binaries. Query Git before fallback ignore traversal and reuse an invocation directory inventory across audit passes.
+- Repair recovery-template fence nesting and nested `.omp/` boundary guidance. Keep generated reference routes pointed at the attributed installed skill instead of nonexistent project-local reference files.
+- Add tool-enabled model evaluations for read-only recovery, capability routing, task suspension, real compaction, bounded reads and isolated-result corrections, plus an explicitly labelled offline harness smoke test. Isolate synthetic evaluation settings/credentials and require an explicit live model with cost/time limits.
+
 - Resolve file-backed skill URLs with native `realpath` before passing physical helper paths to Node; verify all five CLI helpers from an installed plugin path containing spaces/apostrophes and validate a similarly quoted target path. Wait for RPC process closure on failures so temporary fixture cleanup does not race a running OMP process.
 - Keep literal checkbox and evidence-like changes inside fenced plan examples digest-bearing, while preserving ordinary execution-evidence updates. Existing plans containing those literal lines require revalidation under the corrected digest. Accept escaped pipes and aligned separators in phase requirement matrices without shifting their work-package mappings.
 
@@ -11,7 +20,7 @@
 
 - Fix verified follow-up review findings: fence-aware spec/status checks shared by both helpers, reference-link validation preserving phase reference scope, conservative handling of unquoted Make/Just prose, all GNU make default boundary filenames, common Unix absolute-root detection, empty project-agent body warnings, and reuse of fresh injected root context. Preserve Kavash's unnumbered registry-heading contract and OMP's source-defined profile validation.
 
-Development package version: `2.4.0-dev.1`. This identifies the current development contents separately from tagged release `2.3.0`.
+Development package version: `2.4.0-dev.2`. This identifies the current development contents separately from tagged release `2.3.0`.
 
 - Complete the twelve OMP compatibility and reliability fixes against OMP 18.1.18: scope-specific sticky identities, explicit routing for hidden provider-managed root guidance, unique nonempty validation fields, direct installed helper execution, a compact conditional skill router, separate planned/current/historical paths, scoped command inspection, nonempty required owners and checkpoint state, baseline-preserving approved transitions, workflow-specific verification, per-child traceability, and a bundled amendment route when no external workflow is selected.
 - Add regression coverage and model-free native OMP probes for effective context, sticky coexistence/collisions, disabled rules, and direct skill URL execution with the complete helper dependency closure. Unsupported commands and unavailable historical revisions remain explicitly unverified for semantic review.

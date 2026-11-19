@@ -303,6 +303,13 @@ function completionIssues(content, matrix) {
   if (visible.split('\n').filter(line => normalizedMarkdownH2Title(line) === 'completion evidence').length !== 1) {
     issues.push('Expected exactly one completion evidence section');
   }
+  let section;
+  for (const [index, line] of visible.split('\n').entries()) {
+    section = normalizedMarkdownH2Title(line) ?? section;
+    if (section === 'phase plan validation' || section === 'completion evidence') continue;
+    const unchecked = line.match(/^\s*[-*+]\s+\[ \]\s+(.+)$/);
+    if (unchecked) issues.push(`Unchecked mandatory checklist item at line ${index + 1}: ${unchecked[1]}`);
+  }
   for (const wp of visible.matchAll(/^ {0,3}###\s+(WP-[\w.-]+)[^\n]*\n([\s\S]*?)(?=^ {0,3}#{1,3}\s|(?![\s\S]))/gim)) {
     if (!/^\s*[-*]\s+\[x\]/im.test(wp[2]) || /^\s*[-*]\s+\[ \]/m.test(wp[2])) issues.push(`Unchecked work package: ${wp[1]}`);
     const evidence = [...wp[2].matchAll(/^[ \t]*-[ \t]+Evidence:[ \t]*(.*)$/gim)];
@@ -343,6 +350,8 @@ function canonicalPage(text) {
   const raw = text.replace(/\r\n/g, '\n').split('\n');
   const preamble = { slug: '@preamble', start: 0, end: page.sections[0]?.start ?? raw.length };
   const regions = new Map();
+  const definitions = new Map();
+  const occurrences = new Map();
   const headingAt = new Map(page.sections.map(section => [section.start, section]));
   let current = preamble;
   const parents = [];
@@ -350,6 +359,11 @@ function canonicalPage(text) {
     if (!regions.has(key)) regions.set(key, new Set());
     regions.get(key).add(region);
   }
+  const addId = (map, id, region) => {
+    if (!map.has(id)) map.set(id, new Set());
+    map.get(id).add(region);
+  };
+  let definitionTable = false;
   for (const [n, line] of withoutFencedBlocks(text).split('\n').entries()) {
     if (headingAt.has(n)) {
       current = headingAt.get(n);
@@ -358,18 +372,35 @@ function canonicalPage(text) {
       index('heading:' + current.title, current);
       index('anchor:' + current.slug, current);
     }
-    for (const id of requirementIds(line)) index('id:' + id, current);
-    for (const match of line.matchAll(/<[^>]+\b(?:id|name)=["']([^"']+)["'][^>]*>/gi)) index('anchor:' + match[1], current);
+    for (const id of requirementIds(line)) addId(occurrences, id, current);
+    // A mention in prose or a traceability table is not a definition. Accept
+    // ID-led headings/items, explicit anchors, and statement-bearing ID tables.
+    const plain = line.replace(/^\s*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+)?/, '')
+      .replace(/^(?:<[^>]+>\s*)+/, '').replace(/[*`]/g, '');
+    const firstId = requirementIds(plain)[0];
+    if (firstId && plain.startsWith(firstId) && /^(?:$|\s|[.:\-])/.test(plain.slice(firstId.length))) {
+      addId(definitions, firstId, current);
+    }
+    if (/^\s*\|/.test(line)) {
+      const cells = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim().replace(/[*`]/g, ''));
+      if (/^(?:id|requirement(?: id)?|requirement\/constraint)$/i.test(cells[0])) {
+        definitionTable = cells.slice(1).some(cell => /^(?:description|statement|text|behavior|rule|constraint|requirement)$/i.test(cell));
+      } else if (definitionTable && requirementIds(cells[0]).includes(cells[0])) {
+        addId(definitions, cells[0], current);
+      }
+    } else if (line.trim()) definitionTable = false;
+    for (const match of line.matchAll(/<[^>]+\b(?:id|name)=["']([^"']+)["'][^>]*>/gi)) {
+      index('anchor:' + match[1], current);
+      if (requirementIds(match[1]).includes(match[1])) addId(definitions, match[1], current);
+    }
   }
   for (const region of parents) region.end = raw.length;
-  return { ...page, raw, regions };
+  for (const [id, found] of definitions) regions.set('id:' + id, found);
+  return { ...page, raw, regions, definitions, occurrences };
 }
 
-function collectSections(page, keys, owner, label, basis) {
-  for (const key of keys) {
-    const regions = page.regions.get(key);
-    if (regions?.size !== 1) return false;
-    const [region] = regions;
+function collectSections(page, sections, owner, label, basis) {
+  for (const region of sections) {
     const name = owner + '#' + region.slug;
     if (!basis.has(name)) {
       const bytes = page.raw.slice(region.start, region.end).join('\n');
@@ -378,6 +409,25 @@ function collectSections(page, keys, owner, label, basis) {
     basis.get(name).rows.add(label);
   }
   return true;
+}
+
+function resolveSections(page, headings, ids) {
+  const selected = [];
+  for (const heading of headings) {
+    const found = page.regions.get('heading:' + heading);
+    if (found?.size !== 1) return undefined;
+    selected.push([...found][0]);
+  }
+  const scopes = [...selected];
+  for (const id of ids) {
+    // An exact heading can disambiguate an unfamiliar ID format used in that
+    // section. Unqualified IDs must name a definition, never a mere reference.
+    const found = page.definitions.get(id) ?? (headings.length ? page.occurrences.get(id) : undefined);
+    const scoped = [...(found ?? [])].filter(region => !scopes.length || scopes.some(parent => region.start >= parent.start && region.start < parent.end));
+    if (scoped.length !== 1) return undefined;
+    selected.push(scoped[0]);
+  }
+  return selected.length ? [...new Set(selected)] : undefined;
 }
 
 export function compareBasis(block, current) {
@@ -404,6 +454,7 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
   }
   const files = new Set(specification.canonicalFiles);
   const targets = new Map();
+  const sourceOwners = new Map();
   for (const [label, source, closure] of matrixRows(matrix)) {
     for (const [kind, cell] of [['source', source], ['closure', closure]]) {
       if (!cell) continue;
@@ -434,16 +485,32 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
         if (!files.has(owner)) { failure(); continue; }
         if (!targets.has(owner)) targets.set(owner, canonicalPage(readFileSync(path.join(repository, owner), 'utf8')));
         const page = targets.get(owner);
+        let sections;
+        let ids;
         if (anchor) {
           try { anchor = decodeURIComponent(anchor); } catch { failure(); continue; }
           const key = page.anchors.has(anchor) ? 'anchor:' + anchor : 'id:' + anchor;
-          if (!page.regions.has(key) || (basis && !collectSections(page, [key], owner, label, basis))) failure();
-          continue;
+          const found = page.regions.get(key);
+          if (found?.size === 1) sections = [...found];
+          ids = requirementIds(anchor).includes(anchor) ? [anchor] : [];
+          if (!ids.length && sections?.length) {
+            const title = sections[0].title || '';
+            const headingId = requirementIds(title.toUpperCase())[0];
+            if (headingId && title.toUpperCase().startsWith(headingId)) ids = [headingId];
+          }
+        } else {
+          const headings = [...locator.matchAll(/\bheading\s+`([^`]+)`/gi)].map(match => match[1].toLowerCase());
+          ids = requirementIds(locator.replace(/\bheading\s+`[^`]+`/gi, ''));
+          sections = resolveSections(page, headings, ids);
         }
-        const headings = [...locator.matchAll(/\bheading\s+`([^`]+)`/gi)].map(match => match[1].toLowerCase());
-        const ids = requirementIds(locator.replace(/\bheading\s+`[^`]+`/gi, ''));
-        if ((!ids.length && !headings.length) || ids.some(id => !page.ids.has(id)) || headings.some(title => !page.headings.has(title))) failure();
-        else if (basis && !collectSections(page, [...headings.map(h => 'heading:' + h), ...ids.map(id => 'id:' + id)], owner, label, basis)) failure();
+        if (!sections?.length) { failure(); continue; }
+        if (basis) collectSections(page, sections, owner, label, basis);
+        if (kind === 'source') for (const id of ids) {
+          const identity = owner + '#' + id;
+          const previous = sourceOwners.get(identity);
+          if (previous && previous !== label) issues.push(`Duplicate canonical requirement ownership: ${identity} (${previous}, ${label}); use one matrix row with all required packages`);
+          else sourceOwners.set(identity, label);
+        }
       }
     }
   }

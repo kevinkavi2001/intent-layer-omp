@@ -216,10 +216,23 @@ export function inspectCommands(target, entries, files = []) {
         if (kind === 'bun' && args[0] === 'test') continue;
         if (!script || script.startsWith('-') || args.some((arg) => /^(?:--workspaces|-ws|-r|--recursive|--if-present|--filter(?:=|$)|--workspace(?:=|$))/.test(arg))) { unknown(); continue; }
         const packageFile = path.join(cwd, 'package.json');
-        if (!existsSync(packageFile)) { errors.push(`Package script command is referenced in ${file}, but no package.json exists at its working directory: ${cwd}`); continue; }
+        if (kind === 'bun') {
+          const source = path.resolve(cwd, script);
+          if (existsSync(source) && statSync(source).isFile()) continue;
+        }
+        if (!existsSync(packageFile)) {
+          if (kind === 'bun' || kind === 'yarn') unknown();
+          else errors.push(`Package script command is referenced in ${file}, but no package.json exists at its working directory: ${cwd}`);
+          continue;
+        }
         try {
           const scripts = JSON.parse(read(packageFile)).scripts || {};
-          if (!Object.hasOwn(scripts, script)) errors.push(`Missing package script referenced in ${file}: ${script} (${packageFile})`);
+          if (!Object.hasOwn(scripts, script)) {
+            // Bun and Yarn can resolve executables beyond package scripts. A
+            // different machine's PATH or dependency install is not proof of absence.
+            if (kind === 'bun' || kind === 'yarn') unknown();
+            else errors.push(`Missing package script referenced in ${file}: ${script} (${packageFile})`);
+          }
         } catch (error) { errors.push(`Cannot parse package.json for command in ${file}: ${error.message}`); }
       } else if (kind === 'cargo') {
         if (!/^(build|check|clippy|doc|fmt|run|test)$/.test(args[0] || '')) { unknown(); continue; }

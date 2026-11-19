@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   approximateTextTokens,
   assertDirectory,
   containsChangingStatus,
+  createDirectoryInventory,
   DEFAULT_DOCUMENT_OWNERS,
   DEFAULT_IGNORED_DIRS,
   duplicateContextBackups,
@@ -108,8 +109,9 @@ function hasExactSpecificationLocator(content) {
   );
 }
 
-const gitignoreRules = readGitignore(projectRoot, target);
-const allFiles = walkFiles(target, { projectRoot, gitignoreRules });
+const inventory = createDirectoryInventory();
+const gitignoreRules = readGitignore(projectRoot, target, { inventory });
+const allFiles = walkFiles(target, { projectRoot, gitignoreRules, inventory });
 const allRelative = allFiles.map(relative);
 const localAgents = allRelative.filter((file) => file.endsWith('/AGENTS.md') && !file.startsWith('.omp/') && file !== '.codex/AGENTS.md');
 const phaseFiles = allRelative.filter(isDeliveryChecklist);
@@ -219,7 +221,7 @@ if (!markerState.valid) {
 const duplicateBackups = duplicateContextBackups(allRelative);
 for (const file of duplicateBackups) errors.push(`Duplicate or backup context node: ${file}`);
 
-const nestedOmp = nestedOmpBoundaries(target, { projectRoot, gitignoreRules });
+const nestedOmp = nestedOmpBoundaries(target, { projectRoot, gitignoreRules, inventory });
 for (const directory of nestedOmp) errors.push(`Nested non-empty OMP project boundary: ${directory}/`);
 
 function markdownLinkDestinations(content) {
@@ -504,13 +506,7 @@ for (const [line, files] of normalizedLines) {
 }
 
 function findGeneratedNodes(directory) {
-  let entries = [];
-  try {
-    entries = readdirSync(directory, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const entry of entries) {
+  for (const entry of inventory.read(directory)) {
     const full = path.join(directory, entry.name);
     if (entry.name === '.git' || isDependencyOwnedPath(path.relative(projectRoot, full), gitignoreRules)) continue;
     if (entry.isDirectory()) findGeneratedNodes(full);

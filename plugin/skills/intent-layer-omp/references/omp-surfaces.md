@@ -12,7 +12,7 @@ Supported baseline: OMP 18.1.18 or newer. Recheck these behaviors on upgrades; o
 - Skills and commands load on invocation or task match after discovery.
 - Project `.omp/agents/*.md`, user agents, and installed plugin agents can supply task workers.
 - Standalone `AGENTS.md` files are a separate ancestor chain: multiple depths may remain active as OMP loads upward from the session working directory.
-- Deeper `<area>/AGENTS.md` nodes can be surfaced through `<dir-context>` pointers. Their bodies are not automatically injected merely because an agent edits below them. A root reminder to read the nearest applicable node is useful defense in depth, not a prerequisite for OMP to discover the pointer.
+- Deeper `<area>/AGENTS.md` nodes can be surfaced through `<dir-context>` pointers. Their bodies are not automatically injected merely because an agent edits below them. A root reminder to read the applicable ancestor-node lineage is useful defense in depth, not a prerequisite for OMP to discover the pointer.
 - Native OMP project settings are separate from context discovery: they are working-directory scoped, use the current working directory's `.omp/`, and do not search ancestors.
 - Installed plugin commands and agents need not be copied into each target repository.
 
@@ -118,7 +118,7 @@ repo/
     AGENTS.md              # only when test area has distinct rules
 ```
 
-Local nodes are semantic, not one per directory. Root explicitly says to read the nearest applicable node before editing.
+Local nodes are semantic, not one per directory. Root explicitly says to read the applicable ancestor-node lineage before editing.
 
 A modular repository replaces the conventional `docs/SPEC.md` entry with a configured root such as `docs/spec/SPEC.md` and the semantic modules declared by that manifest. The manifest is the canonical ownership registry. Any `docs/SPEC_INDEX.md` remains optional, derived, and non-canonical.
 

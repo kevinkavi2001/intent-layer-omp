@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   assertDirectory,
   containsChangingStatus,
+  createDirectoryInventory,
   DEFAULT_DOCUMENT_OWNERS,
   duplicateContextBackups,
   findProjectRoot,
@@ -50,8 +51,9 @@ function nonEmpty(relativePath) {
   return existsSync(file) && read(file).trim().length > 0;
 }
 
-const gitignoreRules = readGitignore(projectRoot, target);
-const allFiles = walkFiles(target, { projectRoot, gitignoreRules });
+const inventory = createDirectoryInventory();
+const gitignoreRules = readGitignore(projectRoot, target, { inventory });
+const allFiles = walkFiles(target, { projectRoot, gitignoreRules, inventory });
 const intentConfig = loadIntentLayerConfig(target);
 const specification = resolveSpecification(target, intentConfig);
 const rootFiles = ROOT_CONTEXT_CANDIDATES.filter(nonEmpty);
@@ -70,7 +72,7 @@ const activeFiles = allFiles
 
 const compatibilityRoots = rootFiles.filter((file) => !['.omp/AGENTS.md', '.omp/RULES.md', 'AGENTS.md'].includes(file));
 const duplicateBackups = duplicateContextBackups(allFiles.map(relative));
-const nestedOmpFiles = nestedOmpBoundaries(target, { projectRoot, gitignoreRules });
+const nestedOmpFiles = nestedOmpBoundaries(target, { projectRoot, gitignoreRules, inventory });
 const ruleShadowing = ompRuleShadowing(target);
 const statusWarnings = [];
 const resolvedOwners = DEFAULT_DOCUMENT_OWNERS.map((owner) => resolvedDocumentOwner(owner, intentConfig));

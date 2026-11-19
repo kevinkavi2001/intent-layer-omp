@@ -54,7 +54,7 @@ Equivalence keys may name a required/default owner or an optional owner such as 
 
 `ownerAbsenceWaivers` is an owner-to-reason object for a full-document-profile repository that intentionally omits one known default non-core role. Optional roles need no waiver. Each reason must contain 10-240 characters. The three core owners, `docs/CURRENT_TASK.md`, `docs/PROGRESS.md`, and `docs/RULES.md`, cannot be waived. A role cannot have both an equivalent and a waiver. A waiver is stale and must be removed if the default owner later appears. The small document profile already makes non-core owners conditional, so it cannot use absence waivers.
 
-This configuration affects Intent Layer validation only. It does not create an OMP project boundary or change OMP runtime behavior.
+The configuration keys affect Intent Layer validation, not OMP settings. However, placing this file in a previously absent `.omp/` makes that directory nonempty and can select a new OMP project-context boundary. Keep it at the intended repository root; never create a nested `.omp/` merely for this file.
 
 ## Canonical ownership
 
@@ -86,7 +86,7 @@ For normal implementation:
 2. Read `docs/PROGRESS.md`.
 3. Read `docs/CURRENT_TASK.md` only when active.
 4. Read current phase checklist when task belongs to that phase.
-5. Read nearest applicable local `AGENTS.md` before editing.
+5. Read the applicable ancestor `AGENTS.md` lineage, including the nearest node before editing.
 6. In unified mode, use `docs/SPEC_INDEX.md` when useful and load exact headings. In modular mode, use the root registry and load only affected declared modules and exact headings or requirement IDs.
 7. Load only affected `ROADMAP.md` phase, `DECISIONS.md` topic, `SCENARIOS.md` flow, `GLOSSARY.md` term, `docs/RULES.md` section, or established design source.
 8. Inspect current source, tests, configuration, LSP, and already-configured graph tools for implementation facts.
@@ -101,7 +101,7 @@ Use `docs/SESSION_START.md` only after interruption, compaction, handoff, or unc
 2. Read `PROGRESS.md`.
 3. Read active `CURRENT_TASK.md` and verify named files still match.
 4. Inspect working-tree state with available repository tools.
-5. Read nearest local context.
+5. Read the applicable ancestor context lineage.
 6. Load one targeted truth source through a unified index/range or modular manifest/module range, `ROADMAP.md`, `DECISIONS.md`, or `SCENARIOS.md`.
 7. Run smallest check that proves uncertain state.
 

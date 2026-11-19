@@ -22,9 +22,9 @@ Intent Layer never creates, selects, migrates, or rewrites the configured unifie
 ## Progressive context loading
 
 1. Read `docs/PROGRESS.md` for current phase, focus, blocker, and latest material validation.
-2. If `docs/CURRENT_TASK.md` is active, resume from its next action after verifying named files.
-3. Read current `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md` only when task belongs to that phase.
-4. Before editing, manually read nearest applicable local `AGENTS.md`.
+2. If `docs/CURRENT_TASK.md` is active, match its delivery/goal/scope to the latest request and verify named files and original authorization before resuming. A checkpoint never authorizes unrelated edits; suspend existing work before an authorized task switch.
+3. Read current `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md` only when task belongs to that phase. For recovery, inspect headings and read global guardrails, validation, current package/rows, unmet dependencies and unresolved gates; omit completed-package detail unless needed. Planning, formal validation and closeout still cover the whole required scope.
+4. Before editing, manually read the applicable ancestor `AGENTS.md` lineage, including the nearest node.
 5. Resolve `{specification-root}`. Use `docs/SPEC_INDEX.md` and an exact heading range in unified mode, or the root registry and exact declared module headings/requirement IDs in modular mode.
 6. Load only affected roadmap phase, decision topic, scenario, glossary entry, detailed rule section, or design source.
 7. Use `docs/SESSION_START.md` only for interruption, compaction, handoff, or unclear state.
@@ -69,6 +69,7 @@ For any unexpected implementation change, the agent compares the exact change wi
 - When a configured provider is needed, read its exact managed region in standalone root `AGENTS.md` if present; OMP loads this root map instead of that file at the same depth. Preserve provider content there and avoid copying it here.
 
 - Route evidence questions by capability: current source/configuration for present facts, repository-wide graph intelligence for structural relationships, native LSP for point-level language facts, exact search for literals and paths, native OMP tools for mutation/testing/Git/review, and configured durable memory for historical rationale.
+- Read only the applicable ancestor-node lineage for each target, including intermediate nodes. A nearest node refines rather than erases parent constraints. Give fresh workers the effective root and relevant ancestor paths.
 - Start from a named file, symbol, or area; broaden only when targeted evidence cannot safely answer the task.
 - Prefer symbol, range, or structural context over full-source reads. Reuse unchanged session evidence; re-read after changes or when another range is needed.
 - Summarize relevant tool evidence and cite paths or ranges instead of pasting large code or raw logs.
@@ -106,7 +107,8 @@ Keep root preferably under 2,000 approximate tokens. Detailed command bodies sta
 # Project Sticky Rules
 
 - Work only in active repository or isolated workspace; never use a hardcoded clone path.
-- Before editing, read nearest applicable local `AGENTS.md` and active checkpoint when present.
+- Before editing, read the applicable ancestor `AGENTS.md` lineage, including the nearest node and active checkpoint when present.
+- Match checkpoint identity and recoverable authorization to the current request before resuming or replacing it; preserve unrelated active work in its open checklist before switching.
 - Preserve {most critical trust/data/compatibility boundary}.
 - Treat the configured approved unified file or every file in the approved modular set as immutable outside explicitly authorized amendment.
 - For an unexpected change, compare exact implementation evidence with approved intent. Continue clear `NO_AMENDMENT` work; for `AMENDMENT_REQUIRED` or `NEEDS_PRODUCT_DECISION`, stop only affected work and route `/intent-layer-omp:intent-layer-amend` without asking the user to classify spec impact.
@@ -284,7 +286,7 @@ Phase: {phase identifier or none}
 Work package: {package identifier or none}
 Current step: {short step name}
 Goal: {bounded outcome}
-Scope and non-goals: {exact boundary}
+Scope and non-goals: {exact delivery/checklist identity, bounded authorization session/message reference, boundary}
 Working files: {paths/symbols}
 Decisions made: {settled internal choices or none}
 Validation completed: {exact commands/scenarios and results}
@@ -296,7 +298,7 @@ Keep under 100 lines. Overwrite stale details. No transcript, raw logs, durable 
 
 ## `docs/SESSION_START.md`
 
-```markdown
+````markdown
 # Session Recovery
 
 Use after interruption, compaction, handoff, or unclear repository state. Routine tasks follow `.omp/AGENTS.md`.
@@ -305,9 +307,9 @@ Use after interruption, compaction, handoff, or unclear repository state. Routin
 
 1. Confirm process working directory is intended repository/worktree. Ignore absolute clone paths in old notes.
 2. Read `PROGRESS.md` for current phase, focus, blocker, and validation baseline.
-3. Read `CURRENT_TASK.md`. If active, verify named files still match before resuming its next action.
+3. Read `CURRENT_TASK.md`. If active, match its delivery/goal/scope to the latest request, recover original authorization and verify named files before resuming. Read-only requests never resume unrelated edits. Before a task switch, preserve its checkpoint in the open checklist's `Completion evidence` under `Suspended execution`, and retain only a progress pointer until that task is requested again.
 4. Inspect current working-tree/repository state with available tools.
-5. Read nearest applicable local `AGENTS.md`.
+5. Read the applicable ancestor `AGENTS.md` lineage, including the nearest node.
 6. Load one targeted owner:
    - Approved behavior: resolve `{specification-root}`; use optional `SPEC_INDEX.md` and an exact heading range in unified mode, or the root registry and exact declared module heading/requirement IDs in modular mode.
    - Phase sequence: relevant `ROADMAP.md` phase.
@@ -315,7 +317,7 @@ Use after interruption, compaction, handoff, or unclear repository state. Routin
    - Verification flow: affected `SCENARIOS.md` scenario.
    - Engineering guardrail: relevant `RULES.md` section.
 7. Route current-code questions by capability: current source/configuration for present facts, repository-wide code graph intelligence for structural relationships, native LSP for point-level language facts, and exact search for literals/stale wording. Use configured durable memory only for historical rationale.
-8. Run smallest relevant validation before trusting uncertain checkpoint.
+8. For an active phase, inspect checklist headings and read global guardrails, validation, current package/rows, unmet dependencies and unresolved gates. Omit completed-package detail unless needed. Run smallest relevant validation before trusting uncertain checkpoint.
 
 ## Long-session checkpoint
 
@@ -341,8 +343,8 @@ Next exact action:
 - Run targeted validation, then required phase/full gate.
 - Search exact superseded wording.
 - Update only changed canonical owners.
-- Reset `CURRENT_TASK.md` to idle.
-```
+- Reset `CURRENT_TASK.md` to idle only for the completed active task. Keep suspended-task pointers; do not automatically resume them.
+````
 
 ## `docs/SPEC_INDEX.md` for a unified specification
 
@@ -427,7 +429,7 @@ Stable detailed guardrails. Product behavior belongs in the configured unified f
 
 - Make smallest coherent change satisfying authorized task.
 - Preserve user changes; avoid unrelated refactors and future-phase scaffolding.
-- Read nearest local `AGENTS.md` before editing.
+- Read the applicable ancestor `AGENTS.md` lineage before editing.
 - Preserve accurate comments, update or remove stale comments, and add comments only for non-obvious constraints or reasoning.
 - Keep compact `CURRENT_TASK.md` checkpoint for multi-step work.
 
@@ -615,6 +617,8 @@ Canonical scope:
 - Detailed engineering rules: {sections}
 - Mutable visual design source: {established owner or not applicable}
 
+For a follow-up, include the bounded impact record from `skill://{verified-intent-layer-skill-name}/references/execution-continuity.md`: affected requirements/origins, actual consumers/contracts, stored-data transitions, regression proof, affected open plans and future dependencies, with evidence-backed exclusions. Resolve the installed skill's actual attributed catalog name. This is plan-bearing traceability, not a second graph or status owner.
+
 ## 0. Scope guardrails
 
 - [ ] In scope: {bounded approved behavior}
@@ -711,17 +715,11 @@ Main prerequisite: {shared contract or none}
 
 ## 9. Closeout
 
-- [ ] Every requirement matrix row has an implemented/no-change disposition and exact proof.
-- [ ] Every required work package has implementation and evidence.
-- [ ] Automated phase gate passes.
-- [ ] Real smoke scenario passes or approved external/manual blocker is explicit.
-- [ ] Cross-cutting obligations complete.
-- [ ] Approved deferrals have owner, reason, and future trigger.
-- [ ] `PROGRESS.md` updated from fresh evidence without copying checklist.
-- [ ] `DECISIONS.md`, `SCENARIOS.md`, roadmap, rules, glossary, or index updated only if their owned fact changed.
-- [ ] Every approved specification file unchanged unless separate authorized amendment occurred.
-- [ ] `CURRENT_TASK.md` reset to idle.
-- [ ] Next phase not started without user request.
+1. Require proof for every matrix row, work package, mandatory checkbox and exit criterion; automated and real smoke gates must pass. An external/manual blocker leaves the phase incomplete.
+2. Resolve applicable cross-cutting obligations, approved deferrals and specification impact. Change canonical intent only through a separate authorized amendment.
+3. Run the active closeout gate before marking lifecycle completed, then verify the frozen archive.
+4. Update only changed delivery owners from observed proof. Reset the active checkpoint after archive verification; retain suspended-task pointers and do not resume them automatically.
+5. Do not start the next phase without user request.
 
 ## 10. Phase plan validation
 
@@ -735,14 +733,14 @@ Non-blocking warnings: pending
 Validated at: pending
 Revalidation triggers: canonical scope/version change; material source, contract, path, symbol, dependency, ownership, command, or plan-content change
 
-Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Approved planned changes do not invalidate the pre-change baseline; compare remaining assumptions and expected transitions as defined in `references/phase-plan-validation.md`. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, and the closeout archive note inside `Completion evidence`.
+Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Approved planned changes do not invalidate the pre-change baseline; compare remaining assumptions and expected transitions as defined in `skill://{verified-intent-layer-skill-name}/references/phase-plan-validation.md`. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, fenced suspension records, and the closeout archive note inside `Completion evidence`.
 
 ## Completion evidence
 
 Phase lifecycle: active
 Evidence revision: pending
 
-During closeout, use the exact matrix label or exit ID in column one. Record observed implementation evidence, automated and smoke proof (or `N/A - specific reason` for an inapplicable method), `PASS` and ISO date. Convert every requirement matrix row and every mandatory exit gate into proof rows. Do not infer a pass from a completed package checkbox.
+During closeout, use the exact matrix label or exit ID in column one. Record observed implementation evidence, automated and smoke proof (or `N/A - specific reason` for an inapplicable method), `PASS` and ISO date. Convert every requirement matrix row and every mandatory exit gate into proof rows. Every unfenced plan checkbox is mandatory; use ordinary numbered prose for administrative steps performed after the gate. Do not infer a pass from a completed package checkbox. A fenced suspended checkpoint may live under `### Suspended execution` here without changing approved plan text; it never counts as completion proof.
 
 | Requirement/gate | Implemented or no-change evidence | Automated proof | Smoke/manual proof | Result | Date |
 |---|---|---|---|---|---|

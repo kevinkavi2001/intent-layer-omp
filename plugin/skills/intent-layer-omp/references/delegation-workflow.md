@@ -6,7 +6,7 @@ Use this reference only for work with at least two genuinely independent impleme
 
 Inspect the tools exposed in the current session. On newer OMP (source-checked on 18.10.4), use `write` with path `agent://<recipient-id>` and the message as content. On older OMP exposing `hub`, including the supported 18.1.18 baseline, use that tool's advertised send operation. OMP 18.1.18 automatically adds `hub` to ordinary children even when omitted from agent frontmatter. Plan mode or restricted sessions can disable messaging; return the exact question or blocker when no permitted channel is available.
 
-Parents send corrections to the existing child's roster ID; children address their parent's roster ID (`Main` for the top-level parent). Messaging a parked agent can revive it. Use the same child while its retained context remains useful.
+Children address their parent's roster ID (`Main` for the top-level parent). Parents inspect the host's resumability result before sending corrections. Messaging can revive a resumable parked child, but completed isolated workers are transcript-only on OMP 18.22.2. If non-resumable or delivery fails, correct inline or dispatch a replacement with the prior result, current files, remaining acceptance and unchanged ownership. Never keep retrying a dead ID or change isolation configuration to revive it.
 
 ## Goals
 
@@ -60,7 +60,7 @@ Does not own shared architecture, product decisions, integration, project-wide d
 
 Delegate only when all are true:
 
-- two or more slices can start with current information;
+- two or more slices can start with current information for initial fan-out; one replacement may finish a previously authorized wave under unchanged scope, acceptance and ownership when its earlier worker is non-resumable;
 - slices have settled interfaces;
 - write ownership is disjoint inside the wave;
 - each slice has observable acceptance and focused proof;
@@ -145,9 +145,9 @@ Observable result. Required tests and focused validation. Short return contract.
 Only this slice's requirement-matrix rows, exact canonical source locators, required-closure locators, planned target, and verification. Never include the full matrix or unrelated specification sections.
 ```
 
-When the advertised `task` schema exposes `solutionSpace` (as in OMP 18.10.4), include it as a sibling of `task` on each item, not as another heading inside the task string. For example, `"solutionSpace": "Approved behavior, interfaces, and target ownership are fixed; local implementation choices remain open."` Describe the actual open choices rather than task size. With `auto` thinking enabled, this description replaces the task prompt as classifier input; omission falls back to the prompt. Omit the field on hosts that do not advertise it, including OMP 18.1.18.
+When the advertised `task` schema exposes `solutionSpace` (as in OMP 18.10.4), include it as a sibling of `task` on each item, not as another heading inside the task string. For example, `"solutionSpace": "Approved behavior, interfaces, and target ownership are fixed; local implementation choices remain open."` Describe the actual open choices rather than task size. With `auto` thinking enabled, this description replaces the task prompt as classifier input. OMP 18.22.2 requires it; omission is invalid. Older optional implementations may fall back to the prompt. Omit it only on hosts that do not advertise it, including OMP 18.1.18.
 
-Do not paste source files, the full specification, or unrelated matrix rows. Fresh children re-read named exact canonical sources and closure, then inspect current source and nearest local `AGENTS.md`. Large shared background may be placed in `local://` with or without task batching; reference it instead of duplicating text. Batching shares the task contract, while `local://` is useful for a larger reusable background artifact.
+Do not paste source files, the full specification, or unrelated matrix rows. Fresh children re-read named exact canonical sources and closure, then inspect current source and the applicable ancestor `AGENTS.md` lineage. Large shared background may be placed in `local://` with or without task batching; reference it instead of duplicating text. Batching shares the task contract, while `local://` is useful for a larger reusable background artifact.
 
 ## Child context protocol
 
@@ -155,10 +155,10 @@ Every child must:
 
 1. Use the effective root path supplied by the parent. Read it unless the current contents are visible. OMP can omit project context files from worker sessions.
 2. Follow named truth owners relevant to its slice.
-3. Read nearest applicable local `AGENTS.md` before editing.
+3. Read the applicable ancestor `AGENTS.md` lineage, including the nearest node before editing.
 4. Inspect current target code and tests.
 5. Follow already-configured project capability routing. Use source/configuration for current facts, repository-wide graph intelligence for structural questions, native LSP for point-level language facts, exact search for literals/paths, native tools for mutation/testing/Git/review, and configured durable memory only for historical rationale.
-6. Use only tools actually available in its child session. Frontmatter selects built-ins; MCP, extension, and custom tools are additive by default, subject to parent/session restrictions and configuration. The allowlist does not exclude them. Plan-mode/restricted sessions can suppress additive capabilities, and OMP's `task.enableLsp` setting can disable `lsp` despite the allowlist. The parent must verify required child tools or provide a project-approved exact CLI/search fallback that the worker can run through `bash`; otherwise retain capability-dependent work in the parent or report the blocker.
+6. Use only tools actually available in its child session. Frontmatter selects built-ins; MCP, extension, and custom tools are additive by default, subject to parent/session restrictions and configuration. The allowlist does not exclude them. Plan-mode/restricted sessions can suppress additive capabilities. On OMP 18.22.2, `task.enableLsp` gates automatic LSP formatting/diagnostics during edits, not the on-demand tool itself. Verify actual child tools rather than infer absence from this setting; older hosts may differ. Supply a project-approved exact CLI/search fallback only when needed, or retain capability-dependent work in the parent.
 7. Never install or configure MCP or memory.
 8. Work only named targets.
 9. Run permitted focused validation or hand exact deferred checks to the parent.
@@ -186,7 +186,7 @@ A child must not use `DONE` after skipped or failed required validation.
 1. Consume delivered summaries first.
 2. Open `agent://<id>` only for failure, concern, missing evidence, or detailed integration need.
 3. Do not read every `history://` transcript.
-4. Send precise corrections to the same child using the available peer-messaging mechanism described above. Same child retains target context and avoids repeated exploration.
+4. Send precise corrections to the same child only when resumable, using the mechanism above. Otherwise correct inline or dispatch a replacement from current files and remaining acceptance; a completed isolated child's readable transcript is not a resumable session.
 5. If child changed out-of-scope files, do not normalize the drift silently. Reconcile ownership before integration.
 
 ## Review routing
@@ -215,7 +215,7 @@ Before claiming completion, main agent must:
 
 ## Optional OMP settings
 
-OMP's `task.enableLsp` defaults to `false`. A builder allowlist containing `lsp` is necessary but insufficient: parent LSP availability and this setting also gate child LSP. Users who want it may set `task.enableLsp` to `true`; the plugin must not change it automatically. Verify the effective child capability before assigning a slice that requires LSP.
+OMP's `task.enableLsp` defaults to `false`. On OMP 18.22.2 it suppresses automatic LSP formatting and diagnostics on writes/edits; an exposed `lsp` tool remains usable on demand. Parent/session restrictions still apply. Older hosts may gate more broadly, so verify the effective child capability. Do not recommend enabling this setting merely to obtain the tool, and never change it automatically.
 
 This plugin never changes user configuration. For users who want conservative fan-out, these are optional:
 

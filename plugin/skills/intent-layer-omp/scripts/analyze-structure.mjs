@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
   approximateFileTokens,
   assertDirectory,
+  createDirectoryInventory,
   findProjectRoot,
   formatTokens,
   isIgnored,
@@ -20,7 +21,8 @@ const { target, depth: maxDepth } = parseRepositoryArguments(process.argv.slice(
 assertDirectory(target);
 
 const projectRoot = findProjectRoot(target);
-const gitignoreRules = readGitignore(projectRoot, target);
+const inventory = createDirectoryInventory();
+const gitignoreRules = readGitignore(projectRoot, target, { inventory });
 const intentConfig = loadIntentLayerConfig(target);
 const specification = resolveSpecification(target, intentConfig);
 const extraIgnoredDirs = new Set(['.omp']);
@@ -79,9 +81,7 @@ function ignored(file) {
 function scan(directory, depth, summaries) {
   const direct = { files: 0, tokens: 0, boundaries: [], agents: [] };
   const inclusive = { files: 0, tokens: 0 };
-  let entries;
-  try { entries = readdirSync(directory, { withFileTypes: true }); } catch { return inclusive; }
-  for (const entry of entries) {
+  for (const entry of inventory.read(directory)) {
     const full = path.join(directory, entry.name);
     if (ignored(full)) continue;
     if (entry.isDirectory()) {

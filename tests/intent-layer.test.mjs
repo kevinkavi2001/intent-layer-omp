@@ -5,12 +5,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { phasePlanState, planDigest, VALIDATION_FIELDS } from '../plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs';
+import { canonicalRowIssues, phasePlanState, planDigest, VALIDATION_FIELDS } from '../plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs';
 import { matchesTestedSnapshot, revisionContains, inspectCommands, safePlannedPath, phaseReferenceState } from '../plugin/skills/intent-layer-omp/scripts/context-freshness.mjs';
 import {
   activeOmpAgentDirectory,
   INTENT_LAYER_WORKFLOW_COMMAND_NAMES,
   ompRuleShadowing,
+  createDirectoryInventory,
+  fencedLineMask,
+  readGitignore,
+  resolveSpecification,
+  walkFiles,
 } from '../plugin/skills/intent-layer-omp/scripts/common.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -414,16 +419,16 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.1');
-  assert.equal(pluginPackage.version, '2.4.0-dev.1');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.2');
+  assert.equal(pluginPackage.version, '2.4.0-dev.2');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.1');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.1');
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.2');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.2');
   assert.equal(marketplace.plugins[0].source, './plugin');
   assert.equal(Object.hasOwn(pluginPackage, 'omp'), false);
   assert.equal(Object.hasOwn(pluginPackage, 'pi'), false);
   assert.equal(repositoryPackage.scripts['test:e2e:omp'], 'node tests/omp-command-e2e.mjs');
-  assert.match(readme, /^# Intent Layer OMP 2\.4\.0-dev\.1$/m);
+  assert.match(readme, /^# Intent Layer OMP 2\.4\.0-dev\.2$/m);
   assert.match(readme, /Version 2\.3\.0 adds proportional runtime observation/i);
   assert.match(changelog, /^## Unreleased$/m);
   assert.match(changelog, /^## 2\.3\.0 - 2026-09-01$/m);
@@ -2490,7 +2495,7 @@ test('review C1: entry workflows reuse injected roots and keep stale-context fal
     assert.match(content, /injected/, file);
     assert.match(content, /absent|missing/, file);
     assert.match(content, /changed|fresh/, file);
-    assert.match(content, /nearest applicable local|nearest local|local nodes/, file);
+    assert.match(content, /ancestor.*lineage|nearest applicable local|nearest local|local nodes/, file);
   }
 });
 
@@ -2712,4 +2717,94 @@ test('snapshot proof distinguishes ordinary tested paths from intentional remova
   assert.equal(cli('--deleted', 'obsolete name.txt'), 2);
   write(root, 'obsolete name.txt', 'returned\n');
   assert.equal(cli('--baseline', baseline, '--deleted', 'obsolete name.txt'), 1);
+});
+
+test('canonical ID definitions survive prose, nested and traceability references', () => {
+  const root = createValidProject();
+  write(root, 'docs/SPEC.md', '# Spec\nStatus: approved\n## Product behavior\n**FR-1:** Export readiness.\n### Detail\nThe caller follows FR-1.\n## Display\nFR-2: Display the result of FR-1.\n## Traceability\n| Requirement | Module | Verification |\n|---|---|---|\n| FR-1 | export | smoke |\n');
+  const file = 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md';
+  for (const source of ['docs/SPEC.md#FR-1', 'docs/SPEC.md FR-1', 'docs/SPEC.md heading `Product behavior` FR-1']) {
+    const draft = phasePlanFixture().replace('`docs/SPEC.md` heading `Product behavior` |', source + ' |');
+    write(root, file, draft);
+    write(root, file, pinnedPlan(root, file, passingPlan(draft)));
+    const checked = run(phaseState, file, '--repository', root, '--check');
+    assert.equal(checked.status, 0, checked.stdout + checked.stderr);
+  }
+  const matrix = source => `| LOCAL | ${source} | none - self-contained | src/lib.rs | src/lib.rs | smoke | WP-1 |`;
+  const spec = resolveSpecification(root);
+  assert.match(canonicalRowIssues(matrix('docs/SPEC.md heading `Display` FR-1'), root, path.join(root, file), spec, new Map()).join('\n'), /Unresolved/);
+  write(root, 'docs/SPEC.md', '# Spec\n## Product behavior\nSee ONLY-1 for prior rationale.\n');
+  assert.match(canonicalRowIssues(matrix('docs/SPEC.md#ONLY-1'), root, path.join(root, file), resolveSpecification(root), new Map()).join('\n'), /Unresolved/);
+  assert.deepEqual(canonicalRowIssues(matrix('docs/SPEC.md heading `Product behavior` ONLY-1'), root, path.join(root, file), resolveSpecification(root), new Map()), []);
+});
+
+test('canonical ID tables and explicit anchors resolve without treating references as definitions', () => {
+  const root = createValidProject();
+  const matrix = source => `| LOCAL | ${source} | none - self-contained | src/lib.rs | src/lib.rs | smoke | WP-1 |`;
+  for (const body of ['| ID | Statement |\n|---|---|\n| FR-1 | Export readiness. |', '<a id="FR-1"></a>\nExport readiness.', '### FR-1: Export\nReadiness.']) {
+    write(root, 'docs/SPEC.md', '# Spec\n## Product behavior\n' + body + '\n## Callers\nSee FR-1.\n');
+    assert.deepEqual(canonicalRowIssues(matrix('docs/SPEC.md#FR-1'), root, path.join(root, 'docs/check.md'), resolveSpecification(root), new Map()), [], body);
+  }
+});
+
+test('canonical ownership is unique by resolved ID while different constraints may share a heading', () => {
+  const root = createValidProject();
+  write(root, 'docs/SPEC.md', '# Spec\n## Product behavior\nFR-1: Export readiness.\n');
+  const rows = (first, second) => `| FIRST | ${first} | none - self-contained | src/lib.rs | src/lib.rs | smoke | WP-1 |\n| SECOND | ${second} | none - self-contained | src/lib.rs | src/lib.rs | smoke | WP-2 |`;
+  const spec = resolveSpecification(root);
+  assert.match(canonicalRowIssues(rows('docs/SPEC.md#FR-1', 'docs/SPEC.md heading `Product behavior` FR-1'), root, path.join(root, 'docs/check.md'), spec, new Map()).join('\n'), /Duplicate canonical requirement ownership/);
+  assert.deepEqual(canonicalRowIssues(rows('docs/SPEC.md#product-behavior', 'docs/SPEC.md heading `Product behavior`'), root, path.join(root, 'docs/check.md'), spec, new Map()), []);
+  assert.deepEqual(canonicalRowIssues(rows('docs/SPEC.md#FR-1', 'docs/SPEC.md#product-behavior'), root, path.join(root, 'docs/check.md'), spec, new Map()), []);
+});
+
+test('closeout checks obligations outside packages and ignores suspended or literal examples', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/CHANGE-obligations.md';
+  const draft = phasePlanFixture().replace('## Exit criteria', '## Cross-cutting obligations\n- [ ] Authorization review passes.\n\n## Exit criteria');
+  write(root, file, draft);
+  const pinned = pinnedPlan(root, file, passingPlan(draft));
+  write(root, file, withProof(pinned));
+  const blocked = run(phaseState, file, '--repository', root, '--closeout');
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stdout, /Unchecked mandatory checklist item.*Authorization review/);
+  const proved = withProof(pinned).replace('- [ ] Authorization', '- [x] Authorization');
+  const suspended = proved + '\n### Suspended execution\n```text\nStatus: active\n- [ ] This belongs to a suspended task.\n```\n';
+  assert.equal(planDigest(proved), planDigest(suspended));
+  write(root, file, suspended);
+  assert.equal(run(phaseState, file, '--repository', root, '--closeout').status, 0);
+});
+
+test('Bun source execution and Bun or Yarn executables are not missing package scripts', () => {
+  const root = createValidProject('javascript');
+  write(root, 'scripts/check.ts', 'console.log("ready");\n');
+  const audit = inspectCommands(root, ['bun run scripts/check.ts', 'bun run ./scripts/check.ts', 'bun run eslint', 'yarn run eslint', 'npm run missing'].map(command => ({ file: 'AGENTS.md', command })), [path.join(root, 'package.json')]);
+  assert.equal(audit.errors.length, 1, JSON.stringify(audit));
+  assert.match(audit.errors[0], /Missing package script.*missing/);
+  assert.equal(audit.unverified.length, 2, JSON.stringify(audit));
+});
+
+test('Git ignore discovery avoids unused fallback traversal and reuses an invocation inventory', () => {
+  const root = createValidProject();
+  const init = spawnSync('git', ['-C', root, 'init', '-q'], { encoding: 'utf8' });
+  assert.equal(init.status, 0, init.stderr);
+  write(root, '.gitignore', 'ignored/\n');
+  write(root, 'ignored/cache/deeper/file.txt', 'cache');
+  const inventory = createDirectoryInventory();
+  const ignore = readGitignore(root, root, { inventory });
+  assert.equal(ignore.usedGit, true);
+  assert.equal(inventory.directoriesRead, 0, 'A successful Git query must not walk fallback ignore files');
+  walkFiles(root, { projectRoot: root, gitignoreRules: ignore, inventory });
+  const count = inventory.directoriesRead;
+  walkFiles(root, { projectRoot: root, gitignoreRules: ignore, inventory });
+  assert.equal(inventory.directoriesRead, count, 'Repeated passes share the same directory inventory');
+});
+
+test('nested recovery examples leave following template headings outside code fences', () => {
+  const lines = readFileSync(path.join(skillRoot, 'references/templates.md'), 'utf8').split(/\r?\n/);
+  const fenced = fencedLineMask(lines);
+  for (const heading of ['## `docs/SESSION_START.md`', '## `docs/SPEC_INDEX.md` for a unified specification', '## Optional `docs/SPEC_INDEX.md` for a modular specification']) {
+    const index = lines.indexOf(heading);
+    assert.ok(index >= 0, heading);
+    assert.equal(fenced[index], false, 'Template section was swallowed by an earlier fence: ' + heading);
+  }
 });

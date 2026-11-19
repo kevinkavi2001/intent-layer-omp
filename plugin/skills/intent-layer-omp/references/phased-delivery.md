@@ -178,7 +178,7 @@ Before editing:
 - required tools and validation commands are available;
 - task checkpoint is active.
 
-For each package use the exact canonical text and required closure. Reuse already-read ranges while their recorded source revision or content hash still matches and their full text remains in session context. Fetch missing, changed or compacted-away ranges before editing. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan changes—including any matrix disposition change—and unexpected source drift require revalidation. Approved source transitions preserve the baseline: follow `Baseline versus remaining assumptions` in [phase-plan-validation.md](phase-plan-validation.md). Permitted digest-safe updates are unfenced work-package checkbox state, values on existing unfenced `- Evidence:` fields, completion-evidence rows, and closeout lifecycle/revision metadata inside `Completion evidence`. Literal examples in fenced plan content remain part of the approved digest.
+For each package use the exact canonical text and required closure. Reuse already-read ranges while their recorded source revision or content hash still matches and their full text remains in session context. Fetch missing, changed or compacted-away ranges before editing. The matrix is a routing and accountability device, not a substitute for canonical text. Material plan changes—including any matrix disposition change—and unexpected source drift require revalidation. Approved source transitions preserve the baseline: follow `Baseline versus remaining assumptions` in [phase-plan-validation.md](phase-plan-validation.md). Permitted digest-safe updates are unfenced work-package checkbox state, values on existing unfenced `- Evidence:` fields, completion-evidence rows, fenced suspension records, and closeout lifecycle/revision metadata inside `Completion evidence`. Literal examples in fenced plan content remain part of the approved digest.
 
 ## 6. Delegated execution
 
@@ -190,7 +190,7 @@ After each wave:
 
 1. Read concise child results.
 2. Resolve `NEEDS_CONTEXT` or `BLOCKED` before dependents start.
-3. Send corrections to the same agent using the available peer-messaging mechanism from `/intent-layer-omp:delegate-task`.
+3. Send corrections to the same agent only when the host reports it resumable. For a completed isolated worker, correct inline or dispatch a replacement with current files and remaining acceptance as defined by `/intent-layer-omp:delegate-task`.
 4. Integrate outputs centrally.
 5. Run the wave integration check.
 6. Update checkpoint with next exact action.
@@ -212,6 +212,8 @@ Never edit an approved spec to match an accidental implementation choice.
 
 Resolve the affected requirement IDs and actual consumers through current source, tests, configuration, stored data and available graph/LSP references. Follow dependencies in either direction across any number of phases. Check future roadmap dependencies without drafting their checklists. A phase number records origin; it never determines impact or delivery order.
 
+For a follow-up, use the bounded impact record in `execution-continuity.md`: exact requirements/origins, consumers/contracts, data transitions, regression surfaces, affected open plans/future dependencies and justified exclusions. This lives in the chosen checklist, not in a second code graph. Preserve unrelated active execution through its suspension procedure before switching tasks.
+
 - Classify a feature addition, removal or behavior change through the amendment command. With exact approval, update the current canonical requirements wherever they live. A defect against existing approved intent skips amendment.
 - Freeze every completed checklist, including its verification results, original spec basis and digest. Historical inspection may use `phase-plan-state.mjs <checklist> --archive --check`. A legacy checklist with missing lifecycle is read-only until its state is established from closeout/progress and history. Only an independently confirmed open legacy plan may be marked active and revalidated.
 - Choose one delivery owner for the change. Use an existing open phase only when its approved scope covers the change or a scope amendment explicitly adds it. List materially affected open checklists in the proposed downstream edits. When authorized, set their validation status to `NOT_VALIDATED`, record the changed assumption and require revalidation before further implementation. Preserve passing plans whose assumptions still hold. For an immediate change outside those scopes, propose one uniquely named follow-up, for example `CHANGE-export-format`. Preserve existing phase numbers and order. After the user requests planning, create its checklist under the established convention or `docs/phases/CHANGE-<id>.md`. Resolve this ID or exact path through the same phase, validation, implementation, recovery and closeout commands as a numbered phase.
@@ -232,7 +234,7 @@ Close only from fresh evidence:
 8. Update only changed canonical delivery owners; never edit an approved unified file or any file in an approved modular set without separate authorized amendment.
 9. Update progress owner with phase status, material evidence, remaining blocker, and next safe focus.
 10. Freeze completed checklist as historical regression evidence. Set `Phase lifecycle: completed` and `Evidence revision: <immutable Git commit>` inside `Completion evidence`, keeping pre-change locators tied to `Baseline revision`. Verify the exact tested paths at closeout with the snapshot check in the closeout command. If no appropriate committed snapshot exists, report unavailable historical verification; do not invent revisions or create unauthorized commits.
-11. Reset checkpoint to idle.
+11. Reset only this delivery's active checkpoint to idle; preserve unrelated active or suspended work and do not resume it automatically.
 12. Do not begin or pre-plan next phase without user request.
 
 A phase is incomplete when any required exit criterion lacks evidence, even if source code compiles.

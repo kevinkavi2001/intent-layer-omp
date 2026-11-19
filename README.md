@@ -1,8 +1,8 @@
-# Intent Layer OMP 2.4.0-dev.1
+# Intent Layer OMP 2.4.0-dev.2
 
-Supported OMP baseline: **18.1.18**. Recheck runtime discovery on upgrades.
+Supported OMP baseline: **18.1.18**. Current native integration checks use **18.22.2**. Recheck runtime discovery on upgrades.
 
-Development version: includes the approval-gated amendment workflow and reviewed validator fixes. The latest tagged release remains 2.3.0; this development version has no release tag.
+Development version: includes the approval-gated amendment workflow, definition-aware requirement routing, mandatory closeout checks, bounded recovery and task suspension. The latest tagged release remains 2.3.0; this development version has no release tag.
 
 Intent Layer OMP sets up and maintains a clean, progressively loaded repository context for [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi).
 
@@ -335,7 +335,7 @@ Declare a non-default specification root, established equivalents, a genuinely s
 |---|---|---|
 | `.omp/AGENTS.md` | Compact startup map, owner paths, loading order, stable invariants, workflow routes | OMP startup context; keep small |
 | `.omp/RULES.md` | Few non-negotiables intended to remain sticky | Keep very small; check regular `RULES@project.md`/`.mdc` collisions with the project sticky identity |
-| `<area>/AGENTS.md` | Local contracts, entry points, edit order, focused checks | Read nearest applicable node before editing |
+| `<area>/AGENTS.md` | Local contracts, entry points, edit order, focused checks | Read the applicable ancestor-node lineage before editing |
 | `docs/AGENTS.md` | Docs ownership and editing/loading policy | Read for docs work or owner ambiguity |
 | Configured specification root | Approved desired product and technical behavior or modular manifest | Enter specification routing here; immutable ordinarily |
 | Declared modular modules | Approved semantic-domain requirements | Read affected module headings only; immutable ordinarily |
@@ -361,8 +361,8 @@ A normal implementation task should load:
 1. root map and sticky rules already supplied by OMP;
 2. current `PROGRESS.md`;
 3. `CURRENT_TASK.md` only when active;
-4. current phase checklist when relevant;
-5. nearest local `AGENTS.md`;
+4. current phase checklist when relevant; on recovery, inspect headings and load global guardrails, validation, current package/rows, unmet dependencies and unresolved gates instead of completed-package history;
+5. applicable ancestor `AGENTS.md` lineage, including intermediate nodes;
 6. a unified index and exact heading range, or a modular root manifest and exact declared module headings or requirement IDs;
 7. only the affected roadmap phase, decision, scenario, glossary entry, detailed rule section, or design artifact;
 8. current source/tests plus capability-routed code graph, LSP, exact search, native mutation/testing/review, and configured durable-memory tools.
@@ -370,6 +370,10 @@ A normal implementation task should load:
 It should not load all docs, a whole comprehensive unified file, every modular module, completed phase files, or history archive.
 
 `SESSION_START.md` is a recovery path, not another routine startup file.
+
+An active checkpoint never authorizes unrelated work. Match delivery identity, scope and recoverable user authorization to the latest request before resuming or replacing it. For an urgent follow-up, preserve the earlier checkpoint in its open checklist's fenced `Suspended execution` section and retain only a progress pointer. Resume suspended work only when requested. Full planning, formal validation and closeout still review complete required coverage.
+
+Read each target's applicable ancestor `AGENTS.md` lineage, including intermediate semantic nodes. The nearest node refines inherited constraints; it does not erase them. Fresh workers receive the effective root and ancestor paths.
 
 ## Context-clean delegation
 
@@ -390,14 +394,16 @@ Delegation rules:
 - when advertised by the host schema, each task item includes `solutionSpace` beside `task` to describe its open choices for `auto` thinking; older hosts without that field omit it;
 - child self-reviews and runs focused validation;
 - parent reads concise result first and opens full artifact only for concern/failure;
-- corrections return to the same child through the available peer-messaging mechanism;
+- corrections return to a resumable child; completed isolated workers require inline correction or a replacement;
 - specialist reviewers are conditional on integrated risk;
 - parent always runs integrated tests and real smoke scenario.
+
+On OMP 18.22.2, `task.enableLsp: false` suppresses automatic LSP formatting/diagnostics during edits and writes; it does not by itself remove the on-demand tool. Discover actual child capabilities and respect parent/session restrictions instead of inferring a blocker from this setting. Completed isolated workers cannot be revived: correct inline or use a replacement with current files and remaining acceptance. One replacement may finish a previously authorized wave without creating a new fan-out or expanding scope.
 
 Child status contract:
 
 ```text
-Status: DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED
+Status: DONE | DONE_WITH_CONCERNS | READY_FOR_VERIFICATION | NEEDS_CONTEXT | BLOCKED
 Files changed: <paths or none>
 Validation: <exact command or scenario and result>
 Concerns: <none or concise risk/context request>
@@ -633,12 +639,22 @@ Commands below develop this plugin repository only; they are not generated as ta
 
 ```bash
 npm test
-npm run eval:skill
+npm run eval:skill -- --model=anthropic/claude-haiku-4-5
 npm run test:e2e:omp
 npm run test:workflow:omp
 ```
 
 `test:workflow:omp` runs an installed marketplace payload in three real OMP processes. It interrupts implementation after a checkpoint, resumes the same session, tests the changed caller, and revalidates a dependent open phase. It verifies the closed checklists byte for byte. The default provider scripts the model's tool calls and needs no credentials. To exercise model judgment on the same disposable project, set `ANTHROPIC_API_KEY` and pass `-- --model=anthropic/<model-id>` to the npm command. This opt-in mode sends the fixture and workflow instructions to Anthropic and uses paid API calls.
+
+For actual tool-enabled model evaluation, run `npm run test:behavior:omp -- --model=anthropic/<model-id>`. It checks read-only recovery, configured graph/memory/symbol-capability routing with source verification, cross-phase task suspension, inherited instructions, recovery after real RPC compaction, bounded evidence loading, and correction after a non-resumable isolated-worker result. Assertions inspect tool calls and file outcomes, not model promises. Provider doubles test routing contracts; they do not establish compatibility with a live third-party service. The default per-process cost cap is USD 0.50 and each case has a time limit; a run can launch several processes. Use `--case=<name>` for a focused case. These tests require API connectivity and environment credentials, use isolated settings, and never use the operator's saved login or default model.
+
+`npm run test:behavior:harness` uses a scripted offline provider to check that evaluator's observers, assertions and real OMP compaction/session plumbing. It is not evidence of model judgment. `eval:skill` remains a lightweight routing/intended-action comparison and now also requires an explicit `--model=anthropic/<model-id>` and isolated environment credentials. Report unavailable live evaluations separately; passing offline replay does not establish model continuity or context efficiency.
+
+Requirement-ID pins resolve definitions rather than every mention. Use an exact heading-qualified locator for unfamiliar formats. A canonical requirement ID has one matrix row, which may name several packages; separate constraints can share a heading. Closeout checks every unfenced plan checkbox. Use numbered prose for administrative steps performed after the gate; revise and revalidate older open plans if those steps were previously pending checkboxes, while keeping completed archives frozen.
+
+Follow-up checklists include a compact impact record for actual consumers, shared contracts, stored-data transitions, regression surfaces, affected open plans/future dependencies and justified exclusions. Multi-session amendment proposals can list an optional review-record path in their approval scope; exact approval of that scope authorizes persistence without another prompt. The record preserves the diff, digest, preimages, workflow and original approval locator, but its editable assertion alone never constitutes consent.
+
+Git ignore/tracking queries run before fallback `.gitignore` discovery, and each audit shares one directory inventory across its passes. Bun source-file execution is recognized; unresolved Bun/Yarn executable resolution is reported for semantic review rather than falsely labelled a missing package script.
 
 The suite verifies packaging metadata, command discovery, script materialization, generic builder restrictions, agent-owned specification-impact verdicts, approval-gated Kavash handoff, unified and modular immutable-spec protection, complete docs templates, external-system boundary, strict Rust/Python/JavaScript fixture behavior, profile-aware phase traceability, modular registry routing, spec execution-status rejection, cross-language path and declared-command freshness, routing, sticky-rule hygiene, fenced plan-digest integrity, state detection, and script syntax.
 

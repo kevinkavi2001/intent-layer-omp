@@ -59,6 +59,14 @@ For `AMENDMENT_REQUIRED`, prepare the complete proposal required by `references/
 
 Return the exact proposal in chat unless the user authorizes saving it at an established review location. For resumed or partially applied amendments, use the proposal, approval and preimage checks in the amendment command.
 
+### Durable approval recovery
+
+For a multi-session or coordinated amendment, offer one bounded review record at an established review location, or `docs/reviews/AMEND-<id>.md` when none exists. List that path and its purpose in the proposal's downstream scope before approval. Approval of a scope that explicitly includes this record authorizes creating it; no second persistence prompt is needed. Without that authorization, keep the proposal read-only in chat.
+
+The record holds the exact approved diff, original text/hashes, proposal digest, selected workflow, canonical/downstream file list, original user-approval session/message locator and exact approval text. Record applied, pending and conflicting hunks during execution. Link to this record from the active checkpoint rather than duplicating it.
+
+On recovery, compare the proposal digest, original approval source and current preimages or already-applied results. Retrieve the original approval turn from its OMP session/transcript when compacted out of active context. A record's editable claim of approval alone is never consent. If original approval cannot be verified, stop affected writes and identify precisely what is missing; preserve unrelated authorized work. Never reconstruct an approved diff from an amendment ID or summary.
+
 Before approval, resolve the repository/user-selected workflow and check availability. If none is selected, name the bundled `spec-integrity.md` Authorized amendment procedure as the default. If a selected external workflow is unavailable, report that and offer the bundled route before obtaining approval; never substitute workflows after approval. Then ask exactly one approval question in this form:
 
 ```text

@@ -11,12 +11,12 @@ For source freshness, follow `Baseline versus remaining assumptions` in `referen
 
 1. Confirm process working directory/worktree is intended repository. Ignore hardcoded paths in old notes.
 2. Reuse fresh injected root instructions for this repository. Read `.omp/AGENTS.md` if those instructions are absent, belong to a different repository, or may have changed. Then read current `docs/PROGRESS.md` or the established status owner.
-3. Read `docs/CURRENT_TASK.md` only when active. Verify every named file/symbol and next action against current workspace before trusting it.
+3. Read `docs/CURRENT_TASK.md` only when active. Match its delivery, goal and scope to the latest user request and recover the original implementation authorization before resuming edits. Verify every named file/symbol and next action against current workspace before trusting it. For task switching, suspended work or a large active plan, use only the applicable section of `references/execution-continuity.md`; a read-only request never resumes unrelated edits.
 4. Inspect working-tree/repository state with available project tools. Preserve user changes; never discard/overwrite unexpected work.
-5. Read nearest applicable local `AGENTS.md` for affected area.
+5. Read the applicable ancestor `AGENTS.md` lineage, including the nearest node for affected area.
 6. Load one targeted truth source at a time:
    - Approved behavior: resolve `specificationRoot`; use an optional index and exact heading range in unified mode, or the root registry and exact declared module heading/requirement IDs in modular mode.
-   - Phase execution: active phase checklist.
+   - Phase execution: active checklist's global guardrails, validation state, current package/rows, unmet dependencies and unresolved gates; inspect headings first and omit completed-package detail unless consequential.
    - Sequence: relevant `ROADMAP.md` phase.
    - Rationale: matching `DECISIONS.md` entry.
    - Verification: affected `SCENARIOS.md` flow.

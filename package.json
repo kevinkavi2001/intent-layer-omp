@@ -1,6 +1,6 @@
 {
   "name": "intent-layer-omp-repository",
-  "version": "2.4.0-dev.1",
+  "version": "2.4.0-dev.2",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -12,6 +12,8 @@
     "test": "node --test",
     "eval:skill": "node tests/evaluate-skill.mjs",
     "test:workflow:omp": "node tests/omp-workflow-e2e.mjs",
+    "test:behavior:omp": "node tests/omp-behavior-e2e.mjs",
+    "test:behavior:harness": "node tests/omp-behavior-e2e.mjs --smoke",
     "test:e2e:omp": "node tests/omp-command-e2e.mjs"
   }
 }
