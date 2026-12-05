@@ -22,6 +22,12 @@ const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const pluginRoot = path.join(repositoryRoot, 'plugin');
 const skillRoot = path.join(pluginRoot, 'skills', 'intent-layer-omp');
 const validator = path.join(skillRoot, 'scripts', 'validate-context.mjs');
+const templateDirectory = path.join(skillRoot, 'references', 'templates');
+const readTemplate = name => readFileSync(path.join(templateDirectory, name + '.md'), 'utf8');
+const templateCatalog = () => [
+  readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8'),
+  ...readdirSync(templateDirectory).map(name => readFileSync(path.join(templateDirectory, name), 'utf8')),
+].join('\n');
 const detector = path.join(skillRoot, 'scripts', 'detect-state.mjs');
 const analyzer = path.join(skillRoot, 'scripts', 'analyze-structure.mjs');
 const estimator = path.join(skillRoot, 'scripts', 'estimate-tokens.mjs');
@@ -426,16 +432,16 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.3');
-  assert.equal(pluginPackage.version, '2.4.0-dev.3');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.4');
+  assert.equal(pluginPackage.version, '2.4.0-dev.4');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.3');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.3');
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.4');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.4');
   assert.equal(marketplace.plugins[0].source, './plugin');
   assert.equal(Object.hasOwn(pluginPackage, 'omp'), false);
   assert.equal(Object.hasOwn(pluginPackage, 'pi'), false);
   assert.equal(repositoryPackage.scripts['test:e2e:omp'], 'node tests/omp-command-e2e.mjs');
-  assert.match(readme, /^# Intent Layer OMP 2\.4\.0-dev\.3$/m);
+  assert.equal(readme.split(/\r?\n/, 1)[0], '# Intent Layer OMP ' + pluginPackage.version);
   assert.match(readme, /Version 2\.3\.0 adds proportional runtime observation/i);
   assert.match(changelog, /^## Unreleased$/m);
   assert.match(changelog, /^## 2\.3\.0 - 2026-09-01$/m);
@@ -612,8 +618,7 @@ test('ships discoverable workflow commands and a non-recursive generic builder',
 });
 
 test('keeps every required workflow route aligned between the root template and setup procedure', () => {
-  const templates = readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8');
-  const rootTemplate = fencedBlockAfter(templates, '## Root `.omp/AGENTS.md`');
+  const rootTemplate = fencedBlockAfter(readTemplate('root-agents'), '# Root `.omp/AGENTS.md`');
   const setup = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-setup.md'), 'utf8');
 
   for (const command of workflowCommands) {
@@ -668,7 +673,7 @@ test('requires closure, current-reality validation, exact re-reading, bounded de
   const implement = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-implement.md'), 'utf8');
   const delegate = readFileSync(path.join(pluginRoot, 'commands', 'delegate-task.md'), 'utf8');
   const closeout = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-closeout.md'), 'utf8');
-  const templates = readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8');
+  const templates = templateCatalog();
 
   assert.match(phase, /Retrieve required closure for every in-scope canonical item/i);
   assert.match(templates, /\| Requirement\/constraint \| Exact canonical source \| Required closure \| Current repository evidence \| Planned target \| Verification \| Work package\/disposition \|/);
@@ -688,7 +693,7 @@ test('requires closure, current-reality validation, exact re-reading, bounded de
 test('makes spec-impact classification agent-owned and Kavash handoff approval-gated', () => {
   const gate = readFileSync(path.join(skillRoot, 'references', 'spec-impact-gate.md'), 'utf8');
   const skill = readFileSync(path.join(skillRoot, 'SKILL.md'), 'utf8');
-  const templates = readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8');
+  const templates = templateCatalog();
   const implement = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-implement.md'), 'utf8');
   const amend = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-amend.md'), 'utf8');
   const closeout = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-closeout.md'), 'utf8');
@@ -1007,7 +1012,7 @@ test('documents OMP context loading and live concurrency behavior accurately', (
 });
 
 test('defines the complete progressively loaded document system and immutable specification boundary', () => {
-  const templates = readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8');
+  const templates = templateCatalog();
   for (const owner of [
     'docs/AGENTS.md',
     'docs/SPEC_INDEX.md',
@@ -1034,13 +1039,13 @@ test('defines the complete progressively loaded document system and immutable sp
 });
 
 test('keeps the canonical checkpoint schema aligned across templates, controls, and implementation workflow', () => {
-  const templates = readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8');
+  const templates = templateCatalog();
   const controls = readFileSync(path.join(skillRoot, 'references', 'staleness-controls.md'), 'utf8');
   const implement = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-implement.md'), 'utf8');
 
   assert.deepEqual(checkpointFieldsFromBlock(templates, 'Active:'), checkpointFields);
-  assert.deepEqual(checkpointFieldsFromBlock(templates, 'Before compaction, handoff, or risky multi-file step'), checkpointFields);
-  assert.deepEqual(checkpointFieldsFromBlock(controls, 'Before compaction, handoff, interruption, or risky multi-file work'), checkpointFields);
+  assert.deepEqual(checkpointFieldsFromBlock(readTemplate('session-recovery'), 'Save the checkpoint at the boundaries'), checkpointFields);
+  assert.deepEqual(checkpointFieldsFromBlock(controls, 'Save the checkpoint at the boundaries'), checkpointFields);
 
   const idleSection = templates.slice(templates.indexOf('Idle:'), templates.indexOf('Active:'));
   for (const content of [idleSection, controls, implement]) {
@@ -1049,8 +1054,7 @@ test('keeps the canonical checkpoint schema aligned across templates, controls, 
 });
 
 test('keeps intent-layer configuration template and hierarchy trees aligned', () => {
-  const templates = readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8');
-  const configuration = fencedBlockAfter(templates, '## Optional `.omp/intent-layer.json`');
+  const configuration = fencedBlockAfter(readTemplate('configuration'), '# Optional `.omp/intent-layer.json`');
   const parsed = JSON.parse(configuration);
   assert.equal(parsed.documentProfile, 'full');
   assert.equal(parsed.specificationRoot, 'docs/spec/SPEC.md');
@@ -1089,7 +1093,7 @@ test('keeps profile, equivalent-owner, child-tool, and context-budget guidance a
 });
 
 test('ships compact investigation, validation, symbol-impact, and comment guidance', () => {
-  const templates = readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8');
+  const templates = templateCatalog();
 
   assert.match(templates, /Start from a named file, symbol, or area; broaden only when targeted evidence cannot safely answer the task/);
   assert.match(templates, /Reuse unchanged session evidence; re-read after changes or when another range is needed/);
@@ -2169,7 +2173,7 @@ test('requires module plus exact locator in modular phase traceability', () => {
 
 test('documents profile-aware loading, amendments, optional indexes, and Kavash validation boundary', () => {
   const routing = readFileSync(path.join(skillRoot, 'references', 'specification-routing.md'), 'utf8');
-  const templates = readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8');
+  const templates = templateCatalog();
   const integrity = readFileSync(path.join(skillRoot, 'references', 'spec-integrity.md'), 'utf8');
   const surfaces = [
     readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8'),
@@ -2185,7 +2189,7 @@ test('documents profile-aware loading, amendments, optional indexes, and Kavash 
   assert.match(templates, /\| Task or topic \| Module ID \| Path \| Heading or requirement IDs \| Related owner \|/);
   assert.match(integrity, /same version and lifecycle state to every declared module/);
   assert.match(surfaces, /configured specification root/);
-  assert.match(surfaces, /module ID or path plus exact heading or requirement IDs/);
+  assert.match(readTemplate('phase-checklist'), /modular module IDs\/paths \+ exact headings\/IDs/);
   assert.match(surfaces, /never (?:creates?|selects?|migrates?|splits?|combines?)[^\n]*specification/i);
 });
 
@@ -2526,6 +2530,15 @@ function withProof(plan) {
       `| ${id} | READY observed | cargo test passed | readiness displayed | PASS | 2026-11-18 |`).join('\n'));
 }
 
+function withProofBasis(root, file, plan, { paths = ['src/lib.rs'], deleted = [] } = {}) {
+  const prepared = plan.replace(/^Tested inputs:.*\n|^Tested input digest:.*\n|^Proof basis:.*\n/gm, '')
+    .replace('Archive seal: pending', 'Tested inputs: ' + JSON.stringify({ paths, deleted }) + '\nArchive seal: pending');
+  write(root, file, prepared);
+  const result = run(phaseState, file, '--repository', root, '--print-proof-basis');
+  assert.equal(result.status, 0, result.stderr);
+  return prepared.replace('Archive seal: pending', result.stdout.trim() + '\nArchive seal: pending');
+}
+
 function passingPlan(draft) {
   return draft.replace('Status: NOT_VALIDATED', 'Status: PASS')
     .replace('Validated plan digest: pending', `Validated plan digest: ${planDigest(draft)}`);
@@ -2662,9 +2675,10 @@ test('a phase can close only with proof for each work package, matrix row and ma
   const file = 'docs/phases/CHANGE-proof.md';
   write(root, file, phasePlanFixture());
   const active = pinnedPlan(root, file, passingPlan(phasePlanFixture()));
-  const proved = withProof(active);
+  const proved = withProofBasis(root, file, withProof(active));
   for (const content of [active, proved.replace('- [x] Implementation', '- [ ] Implementation'),
     proved.replace('- Evidence: readiness observed', '- Evidence: pending'),
+    proved.replace('- Evidence: readiness observed', '- Evidence: different unverified observation'),
     proved.replace('| EXIT-1 | READY', '| OTHER | READY'),
     proved.replace('| cargo test passed |', '| N/A |'), proved.replace('| PASS |', '| FAIL |'),
     proved.replace('cargo test passed | readiness displayed', 'N/A - manual only | N/A - automated only'),
@@ -2782,7 +2796,7 @@ test('closeout checks obligations outside packages and ignores suspended or lite
   const blocked = run(phaseState, file, '--repository', root, '--closeout');
   assert.equal(blocked.status, 1);
   assert.match(blocked.stdout, /Unchecked mandatory checklist item.*Authorization review/);
-  const proved = withProof(pinned).replace('- [ ] Authorization', '- [x] Authorization');
+  const proved = withProofBasis(root, file, withProof(pinned).replace('- [ ] Authorization', '- [x] Authorization'));
   const suspended = proved + '\n### Suspended execution\n```text\nStatus: active\n- [ ] This belongs to a suspended task.\n```\n';
   assert.equal(planDigest(proved), planDigest(suspended));
   write(root, file, suspended);
@@ -2818,7 +2832,7 @@ test('closeout requires a resolved integrated verdict and records approved reval
   const root = createValidProject();
   const file = 'delivery/phase.md';
   write(root, file, phasePlanFixture());
-  const proved = withProof(pinnedPlan(root, file, passingPlan(phasePlanFixture())));
+  const proved = withProofBasis(root, file, withProof(pinnedPlan(root, file, passingPlan(phasePlanFixture()))));
   const check = content => { write(root, file, content); return run(phaseState, file, '--repository', root, '--closeout').status; };
   assert.equal(check(proved), 0);
   for (const verdict of ['', 'AMENDMENT_REQUIRED', 'NEEDS_PRODUCT_DECISION']) {
@@ -2828,7 +2842,7 @@ test('closeout requires a resolved integrated verdict and records approved reval
   const revised = proved.replace('Applied amendment: none', 'Applied amendment: ' + amendment +
     '\nAmendment approval: signed decision A5\nRevalidated plan digest: ' + planDigest(proved));
   assert.equal(check(revised), 1);
-  const approved = revised.replace('Revalidation triggers:', 'Validated amendment: ' + amendment + '\nRevalidation triggers:');
+  const approved = withProofBasis(root, file, revised.replace('Revalidation triggers:', 'Validated amendment: ' + amendment + '\nRevalidation triggers:'));
   assert.equal(check(approved), 0);
   assert.equal(check(approved.replace('signed decision A5', 'pending')), 1);
   assert.equal(check(approved.replace('Applied amendment: ' + amendment, 'Applied amendment: none')), 1);
@@ -2838,7 +2852,7 @@ test('verify sealed proof independent of later spec changes and reject reopening
   const root = createValidProject();
   const file = 'docs/phases/PHASE5.md';
   write(root, file, phasePlanFixture());
-  const active = withProof(pinnedPlan(root, file, passingPlan(phasePlanFixture())));
+  const active = withProofBasis(root, file, withProof(pinnedPlan(root, file, passingPlan(phasePlanFixture()))));
   const completed = active.replace('Phase lifecycle: active', 'Phase lifecycle: completed');
   write(root, file, completed);
   const gate = (...args) => run(phaseState, file, '--repository', root, ...args);
@@ -2859,8 +2873,114 @@ test('verify sealed proof independent of later spec changes and reject reopening
   for (const argv of [['init', '-q'], ['add', file], ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'closed']]) {
     assert.equal(spawnSync('git', ['-C', root, ...argv]).status, 0);
   }
+  const preflight = name => run(validator, root, '--owners-only', '--plan-write', '--checklist=' + name);
+  assert.equal(preflight(file).status, 1);
   write(root, file, active);
   assert.match(gate('--check').stdout, /changed or been reopened/);
+  const git = (...args) => assert.equal(spawnSync('git', ['-C', root, '-c', 'user.name=Fixture',
+    '-c', 'user.email=fixture@example.invalid', ...args]).status, 0);
+  git('add', file);
+  git('commit', '-qm', 'reopened by mistake');
+  write(root, 'docs/SPEC.md', '# Specification\nStatus: approved\n\n## Product behavior\nReady means ready.\n');
+  assert.match(gate('--check').stdout, /changed or been reopened/);
+  assert.equal(preflight(file).status, 1);
+
+  const moved = 'docs/phases/PHASE5-relocated.md';
+  git('mv', file, moved);
+  git('commit', '-qm', 'move the checklist');
+  assert.match(preflight(moved).stderr, /changed or been reopened/);
+});
+
+test('delivery prerequisites permit drafting and block execution until valid archived proof exists', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE8.md';
+  const prerequisite = 'docs/phases/CHANGE-export-format.md';
+  const plan = phasePlanFixture().replace('Scope rows:', 'Prerequisite checklists: ' + JSON.stringify([prerequisite]) + '\nScope rows:');
+  write(root, file, plan);
+  write(root, file, pinnedPlan(root, file, passingPlan(plan)));
+  const gate = (...args) => run(phaseState, file, '--repository', root, ...args);
+  assert.equal(gate('--print-basis').status, 0);
+  assert.match(gate('--check').stdout, /Missing prerequisite checklist/);
+  assert.equal(gate('--check').status, 1);
+  write(root, prerequisite, phasePlanFixture());
+  assert.match(gate('--check').stdout, /completed checklist with valid closeout evidence/);
+  const active = withProofBasis(root, prerequisite, withProof(pinnedPlan(root, prerequisite, passingPlan(phasePlanFixture()))));
+  const archive = sealCompleted(active.replace('Phase lifecycle: active', 'Phase lifecycle: completed'));
+  write(root, prerequisite, archive);
+  assert.equal(gate('--check').status, 0);
+  write(root, prerequisite, archive.replace('readiness displayed', 'unverified result'));
+  assert.equal(gate('--check').status, 1);
+  const misplaced = passingPlan(phasePlanFixture().replace('Phase lifecycle: active',
+    'Phase lifecycle: active\nPrerequisite checklists: ' + JSON.stringify([prerequisite])));
+  write(root, file, misplaced);
+  assert.match(gate('--check').stdout, /outside validation and completion evidence/);
+  for (const list of [[file], ['../outside.md'], [prerequisite, prerequisite]]) {
+    const revised = passingPlan(plan.replace(JSON.stringify([prerequisite]), JSON.stringify(list)));
+    write(root, file, revised);
+    const check = gate('--check');
+    assert.equal(check.status, 1);
+    assert.match(check.stdout, /cannot require its own|must be one JSON array/);
+  }
+});
+
+test('closeout rejects carried proof after plan, pinned spec or tested input changes and rejects unknown commits', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/CHANGE-fresh-proof.md';
+  const draft = phasePlanFixture();
+  write(root, file, draft);
+  const proved = withProofBasis(root, file, withProof(pinnedPlan(root, file, passingPlan(draft))));
+  const gate = (...args) => run(phaseState, file, '--repository', root, ...args);
+  write(root, file, proved);
+  assert.equal(gate('--closeout').status, 0);
+
+  const revised = proved.replace('read the readiness result.', 'read the updated readiness result.');
+  write(root, file, revised.replace(planDigest(draft), planDigest(revised)));
+  assert.equal(gate('--check').status, 0);
+  assert.match(gate('--closeout').stdout, /proof is missing or stale/i);
+
+  write(root, 'docs/SPEC.md', '# Specification\nStatus: approved\n\n## Product behavior\nReadiness must be observed.\n');
+  const repinned = pinnedPlan(root, file, proved.replace(/^Canonical section hashes:.*\n/m, ''));
+  write(root, file, repinned);
+  assert.equal(gate('--check').status, 0);
+  assert.match(gate('--closeout').stdout, /proof is missing or stale/i);
+  const refreshed = withProofBasis(root, file, repinned.replace('readiness displayed', 'updated readiness observed'));
+  write(root, file, refreshed);
+  assert.equal(gate('--closeout').status, 0);
+  write(root, 'src/lib.rs', 'pub const READY: bool = false;\n');
+  assert.match(gate('--closeout').stdout, /proof is missing or stale/i);
+
+  const unknown = refreshed.replace(/^Evidence revision:.*$/m, 'Evidence revision: ' + 'a'.repeat(40));
+  write(root, file, unknown);
+  assert.match(gate('--print-proof-basis').stderr, /not an available Git commit/);
+  write(root, file, unknown.replace('Phase lifecycle: active', 'Phase lifecycle: completed'));
+  assert.match(gate('--print-seal').stderr, /not an available Git commit/);
+
+  for (const args of [['init', '-q'], ['add', 'src/lib.rs'], ['commit', '-qm', 'tested inputs']]) {
+    assert.equal(spawnSync('git', ['-C', root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args]).status, 0);
+  }
+  const revision = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  const atRevision = refreshed.replace(/^Evidence revision:.*$/m, 'Evidence revision: ' + revision);
+  const verified = withProofBasis(root, file, atRevision);
+  write(root, file, verified);
+  assert.equal(gate('--closeout').status, 0);
+  write(root, 'src/lib.rs', 'pub const READY: bool = true;\n');
+  assert.match(gate('--closeout').stdout, /does not match the listed tested inputs/);
+});
+
+test('ambiguity is detected inside one heading and prose scope coverage is reported', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE5.md';
+  const draft = phasePlanFixture().replace('Scope source: heading `Product behavior`', 'Scope source: docs/SPEC.md#phase-5')
+    .replace('`docs/SPEC.md` heading `Product behavior`', 'docs/SPEC.md#REQ-1');
+  const spec = '# Specification\nStatus: approved\n## Phase 5\nThis phase includes REQ-1 and REQ-2.\n' +
+    '## Product behavior\n<a id="REQ-1"></a>\n\nREQ-1: Report readiness.\nREQ-2: Report details.\n';
+  write(root, 'docs/SPEC.md', spec);
+  write(root, file, passingPlan(draft));
+  const basis = () => run(phaseState, file, '--repository', root, '--print-basis');
+  assert.equal(basis().status, 0, basis().stderr);
+  assert.match(run(phaseState, file, '--repository', root).stdout, /canonical_scope_coverage: semantic review required/);
+  write(root, 'docs/SPEC.md', spec + 'REQ-1: Conceal readiness.\n');
+  assert.match(basis().stderr, /Ambiguous canonical requirement definitions/);
 });
 
 test('custom checklist audit, document destinations and runtime routes honor their scope', () => {
@@ -2910,12 +3030,14 @@ test('Git ignore discovery avoids unused fallback traversal and reuses an invoca
   assert.equal(inventory.directoriesRead, count, 'Repeated passes share the same directory inventory');
 });
 
-test('nested recovery examples leave following template headings outside code fences', () => {
-  const lines = readFileSync(path.join(skillRoot, 'references/templates.md'), 'utf8').split(/\r?\n/);
-  const fenced = fencedLineMask(lines);
-  for (const heading of ['## `docs/SESSION_START.md`', '## `docs/SPEC_INDEX.md` for a unified specification', '## Optional `docs/SPEC_INDEX.md` for a modular specification']) {
-    const index = lines.indexOf(heading);
-    assert.ok(index >= 0, heading);
-    assert.equal(fenced[index], false, 'Template section was swallowed by an earlier fence: ' + heading);
+test('each template is independently loadable from the index and closes its Markdown fences', () => {
+  const index = readFileSync(path.join(skillRoot, 'references/templates.md'), 'utf8');
+  const files = readdirSync(templateDirectory);
+  const links = [...index.matchAll(/\]\(templates\/([^/)]+)\)/g)].map(match => match[1]).sort();
+  assert.deepEqual(links, files.sort());
+  for (const file of files) {
+    const document = readFileSync(path.join(templateDirectory, file), 'utf8');
+    const lines = (document + '\nOutside templates').split(/\r?\n/);
+    assert.equal(fencedLineMask(lines).at(-1), false, file);
   }
 });

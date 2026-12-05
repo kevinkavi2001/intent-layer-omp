@@ -41,12 +41,13 @@ import {
   withoutFencedBlocks,
 } from './common.mjs';
 import { activeScopeIssues, compareBasis, historyIssues, phasePlanState } from './phase-plan-state.mjs';
-import { committedChecklist, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
+import { checklistHistory, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let targetArgument;
   let strict = false;
   let ownersOnly = false;
+  let planWrite = false;
   let checklist;
   const routeResults = new Map();
   for (const argument of argv) {
@@ -60,21 +61,26 @@ function parseArguments(argv) {
       }
       routeResults.set(route, status);
     } else if (argument === '--owners-only') ownersOnly = true;
+    else if (argument === '--plan-write') planWrite = true;
     else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.log('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(2);
     } else if (targetArgument === undefined) targetArgument = argument;
     else {
       console.error(`Unexpected argument: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(2);
     }
   }
-  return { target: path.resolve(targetArgument || '.'), strict, ownersOnly, checklist, routeResults };
+  if (planWrite && (!ownersOnly || !checklist)) {
+    console.error('--plan-write requires --owners-only and --checklist=<path>.');
+    process.exit(2);
+  }
+  return { target: path.resolve(targetArgument || '.'), strict, ownersOnly, planWrite, checklist, routeResults };
 }
 
 const parsedArguments = parseArguments(process.argv.slice(2));
@@ -88,8 +94,18 @@ const specification = resolveSpecification(target, intentConfig);
 const ownershipIssues = ownerPathIssues(target, intentConfig, specification, parsedArguments.checklist);
 if (parsedArguments.ownersOnly) {
   const issues = [...intentConfig.warnings, ...specification.warnings, ...ownershipIssues];
-  for (const issue of issues) console.error(issue);
   console.log(`owner_destinations_safe: ${issues.length === 0}`);
+  if (!issues.length && parsedArguments.checklist) {
+    const file = path.resolve(target, parsedArguments.checklist);
+    const content = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+    const history = checklistHistory(target, file);
+    console.log(`checklist_history: ${history.status}`);
+    const lifecycle = content === undefined ? 'missing' : phaseReferenceState(content).lifecycle;
+    console.log(`checklist_lifecycle: ${lifecycle}`);
+    issues.push(...historyIssues(content, history.completed));
+    if (parsedArguments.planWrite && lifecycle === 'completed') issues.push('Completed checklists are immutable; use a follow-up');
+  }
+  for (const issue of issues) console.error(issue);
   process.exit(issues.length ? 1 : 0);
 }
 
@@ -661,7 +677,9 @@ if (
 for (const phaseFile of phaseFiles) {
   const content = read(path.join(target, phaseFile));
   const planState = phasePlanState(content);
-  errors.push(...historyIssues(content, committedChecklist(target, path.join(target, phaseFile))).map(issue => `${phaseFile}: ${issue}`));
+  const history = checklistHistory(target, path.join(target, phaseFile));
+  errors.push(...historyIssues(content, history.completed).map(issue => `${phaseFile}: ${issue}`));
+  if (history.status !== 'available') unverifiedEvidence.add(`Checklist history ${history.status}: ${phaseFile}`);
   if (!['active', 'completed'].includes(planState.lifecycle)) {
     const message = `Unknown delivery lifecycle: ${phaseFile}; resolve historical ownership before use`;
     if (planState.matrix || planState.blocks.length) warnings.push(message);
@@ -691,6 +709,9 @@ for (const phaseFile of phaseFiles) {
   if (matrix && planState.lifecycle !== 'completed') {
     const pins = new Map();
     warnings.push(...activeScopeIssues(content, planState, target, specification, path.join(target, phaseFile), pins));
+    if (planState.scopeCoverage === 'semantic review required') {
+      unverifiedEvidence.add(`Canonical assignment coverage requires semantic review: ${phaseFile}`);
+    }
     if (['PASS', 'PASS_WITH_WARNINGS'].includes(planState.status)) {
       for (const issue of compareBasis(planState.blocks[0], pins)) {
         if (issue.startsWith('Canonical section hashes missing')) unverifiedEvidence.add(`${phaseFile}: ${issue}`);
@@ -700,7 +721,7 @@ for (const phaseFile of phaseFiles) {
   }
   if (planState.lifecycle === 'completed') {
     if (!planState.archiveConsistent) {
-      if (/^Archive seal:[ \t]*v1:/mi.test(withoutFencedBlocks(content))) errors.push(`Invalid sealed archive: ${phaseFile}`);
+      if (/^Archive seal:[ \t]*v[12]:/mi.test(withoutFencedBlocks(content))) errors.push(`Invalid sealed archive: ${phaseFile}`);
       else unverifiedEvidence.add(`Legacy/unsealed archive: ${phaseFile}; retain its original bytes`);
     }
     for (const issue of planState.proofIssues) unverifiedEvidence.add(`Historical closeout gap in ${phaseFile}: ${issue}`);

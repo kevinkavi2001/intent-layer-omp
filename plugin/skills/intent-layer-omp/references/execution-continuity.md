@@ -8,13 +8,21 @@ Before resuming or overwriting `CURRENT_TASK.md`, compare its delivery ID, goal,
 
 Use the existing 11-field checkpoint schema. Put the exact checklist path/delivery ID and bounded authorization reference in `Scope and non-goals`; identify the current package in `Work package`. Resolve repository-relative paths in the current worktree. Never follow a checkpoint to an old clone.
 
+## Save state at material boundaries
+
+Update the checkpoint immediately after an integrated work package, a material decision, a verification outcome that changes the next action, or a new blocker. Save it before known handoffs, planned compaction and risky multi-file work. Automatic compaction may occur between tool calls, so recovery depends on the latest recorded boundary.
+
+## Guard delivery state by identity
+
+Before writing either progress or checkpoint, compare the active checklist path or delivery ID in both owners with the delivery authorized by the current request. Resolve both owners in the current worktree. If they disagree, reconcile them from verified phase and authorization evidence before changing active focus. Closing a different delivery can record its completed status in an existing history or milestone section while preserving the unrelated active focus and checkpoint. Recheck both owners immediately before writing. Preserve unexpected changes and verify the transition again.
+
 ## Suspend before switching
 
 When the user requests an urgent follow-up while another delivery task is active:
 
 1. Preserve the earlier task's exact 11-field checkpoint in a fenced `text` block under `### Suspended execution` inside that open checklist's `Completion evidence`. Include the original authorization's session/message locator and validated plan digest beside the block. This records suspended execution, not completion proof or a changed plan.
 2. Point to the suspended checklist/section from the current progress owner. Do not copy its checkpoint there. Verify the saved record before replacing the active checkpoint. Never write into a completed checklist.
-3. Activate the explicitly requested task only after its own authorization and readiness checks. Do not reset or replace a checkpoint for unrelated work during read-only planning or research.
+3. Activate the explicitly requested task only after its own authorization and readiness checks. Update active focus and checkpoint for the same delivery while preserving the verified suspension pointer. If interrupted between writes, use the authorized suspension and matching request to reconcile both owners. Preserve both owners during unrelated read-only planning or research.
 4. After the interruption is delivered, retain the suspended pointer until that task is requested again. Do not automatically restart it or the next phase.
 5. On an authorized resume, verify the suspended files, approval scope, plan gate and remaining assumptions, restore the checkpoint with current facts, mark the suspension record as resumed, and remove its current-progress pointer. Never treat old proof as freshly rerun.
 

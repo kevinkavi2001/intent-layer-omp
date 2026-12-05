@@ -99,7 +99,7 @@ Hard boundary: if no approved specification exists, do not create `docs/SPEC.md`
    - When standalone root `AGENTS.md` contains applicable human or provider guidance (with or without a known marker), preserve it and add an explicit targeted route from `.omp/AGENTS.md`; same-depth precedence hides the standalone root. Follow the context-verification procedure in `references/omp-surfaces.md`: check structural routing and both sticky scopes, inspect the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()` when available, and otherwise report `effective_prompt: unverified`. Source-volume estimates are not effective-prompt measurements; load provider guidance only for relevant work.
    - Follow `references/script-execution.md`; run `validate-context.mjs <absolute-repository> --strict`.
    - Confirm output reports `document_profile`, `specification_root`, `specification_profile`, `specification_files`, and the integrity scope.
-   - When Kavash Spec Kit is already installed, recommend running its `check_spec.py` against the resolved root. Do not install Kavash or claim its deep modular validation ran when only Intent Layer's routing parser ran.
+   - For modular validation, follow the authorized workflow in `references/specification-routing.md`. Report which checks actually ran.
    - Resolve valid findings.
    - Semantically compare owners, paths, commands, headings, phase references, scenarios, terms, rules, and claims with the approved unified file or modular set, source, tests, and configuration.
    - Report created/changed files, owner map, spec-integrity status, structural evidence, and unresolved blockers.

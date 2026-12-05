@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 2.4.0-dev.4 checks Git history before checklist writes, enforces delivery prerequisites, binds closeout proof to the validated plan and tested files, and improves OMP recovery and on-demand templates.
 - 2.4.0-dev.3 strengthens phase scope, archive integrity, closeout recovery, custom checklist audits and scoped OMP skill/rule handoffs. Existing open plans need formal revalidation. Legacy archives stay historical.
 
 - Publish development payload `2.4.0-dev.2`, keeping OMP 18.1.18 adapters while verifying native integration on 18.22.2. Correct child LSP write-check versus tool availability, required `solutionSpace`, and non-resumable isolated-worker correction handling.

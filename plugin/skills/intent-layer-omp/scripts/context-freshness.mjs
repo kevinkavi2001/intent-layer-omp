@@ -32,12 +32,43 @@ function git(target, args) {
 
 const snapshots = new Map();
 
-// HEAD can authenticate an older archive without reading today's specification.
-export function committedChecklist(target, file) {
-  const relative = path.relative(target, file).split(path.sep).join('/');
-  if (relative.startsWith('../') || path.isAbsolute(relative)) return undefined;
-  const result = git(target, ['show', 'HEAD:./' + relative]);
-  return result.status === 0 ? result.stdout : undefined;
+// Check the reachable history of this checklist, even when HEAD itself was
+// reopened. Start with the original completion so a later seal cannot replace it.
+export function checklistHistory(target, file) {
+  const top = git(target, ['rev-parse', '--show-toplevel', '--is-shallow-repository']);
+  if (top.status !== 0) return { status: 'unavailable' };
+  const [root, shallow] = top.stdout.trimEnd().split(/\r?\n/);
+  const relative = path.relative(root, file).split(path.sep).join('/');
+  if (!relative || relative === '..' || relative.startsWith('../') || path.isAbsolute(relative)) {
+    return { status: 'unavailable' };
+  }
+  if (git(root, ['rev-parse', '--verify', 'HEAD']).status !== 0) return { status: 'unavailable' };
+  let status = shallow === 'true' ? 'incomplete (shallow Git history)' : 'available';
+  const locations = [{ name: relative, tip: 'HEAD' }];
+  const renames = git(root, ['--literal-pathspecs', 'log', '--follow', '--diff-filter=R', '--name-status',
+    '--format=%x00%H', '-z', 'HEAD', '--', relative]);
+  if (renames.status !== 0) status = 'incomplete (unreadable Git history)';
+  // A prior path is relevant only on the older side of its recorded rename.
+  for (const part of (renames.stdout || '').split('\0\0')) {
+    const [revision, change, from, to] = part.replace(/^\0/, '').split('\0');
+    if (!/^\nR\d+$/.test(change || '') || to !== locations.at(-1).name) continue;
+    locations.push({ name: from, tip: revision + '^' });
+  }
+  for (const { name, tip } of locations.reverse()) {
+    const log = git(root, ['--literal-pathspecs', 'log', '--full-history', '--topo-order', '--reverse',
+      '--format=%H', '-z', tip, '--', name]);
+    if (log.status !== 0) { status = 'incomplete (unreadable Git history)'; continue; }
+    for (const revision of log.stdout.split('\0').filter(Boolean)) {
+      const entry = git(root, ['--literal-pathspecs', 'ls-tree', '--full-tree', '-z', revision, '--', name]);
+      if (entry.status !== 0) { status = 'incomplete (unreadable Git history)'; continue; }
+      const blob = entry.stdout.match(/^\d+ blob ([a-f\d]+)\t/);
+      if (!blob) continue; // This revision deleted the checklist or replaced it with a directory.
+      const result = git(root, ['cat-file', 'blob', blob[1]]);
+      if (result.status !== 0) { status = 'incomplete (unreadable Git history)'; continue; }
+      if (phaseReferenceState(result.stdout).completed) return { status, completed: result.stdout };
+    }
+  }
+  return { status };
 }
 
 function snapshot(target, revision) {

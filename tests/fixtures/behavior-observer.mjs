@@ -48,7 +48,16 @@ export default function observe(pi) {
   pi.on('tool_result', async event => {
     const text = event.content.filter(item => item.type === 'text').map(item => item.text).join('\n');
     log({ result: event.toolName, error: event.isError, characters: text.length,
-      oldPayload: text.split('OLD_PACKAGE_PAYLOAD').length - 1 });
+      oldPayload: text.split('OLD_PACKAGE_PAYLOAD').length - 1,
+      taskResult: event.toolName === 'task' ? text.slice(-2000) : undefined,
+      workerNeedsContext: /Status:\s*NEEDS_CONTEXT/i.test(text) && text.includes('fixture_symbol_index') });
+  });
+  pi.on('message_end', event => {
+    const message = event.message;
+    if (message.role === 'assistant' && Array.isArray(message.content)) {
+      const answer = message.content.filter(item => item.type === 'text').map(item => item.text).join('\n');
+      if (answer) log({ answer });
+    }
   });
   pi.on('turn_end', async () => {
     const checkpoint = fs.readFileSync(physical('docs/CURRENT_TASK.md'), 'utf8');

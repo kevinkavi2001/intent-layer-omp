@@ -86,13 +86,13 @@ Following [script-execution.md](script-execution.md), run `validate-context.mjs 
 - modular phase/scenario/glossary references that omit module ID/path or exact heading/requirement IDs;
 - conflicting legacy `profile` and `documentProfile` values.
 
-For modular mode, the script reports `specification_integrity_scope: intent-layer-routing-only`. This does not prove set-wide dependencies, versions, lifecycle state, links, global requirement IDs, or traceability. Run Kavash `check_spec.py` separately when it is already installed and record that result in phase or amendment evidence.
+For modular mode, the script reports `specification_integrity_scope: intent-layer-routing-only`. This does not prove set-wide dependencies, versions, lifecycle state, links, global requirement IDs, or traceability. For modular validation beyond routing, follow the authorized workflow in `specification-routing.md` and record which checks ran.
 
 Automation cannot verify semantic truth. After code, phase, permission, provider, public API, or architecture changes, search active context for exact old terms and compare claims with source and canonical docs.
 
 ## Long-session checkpoint
 
-Before compaction, handoff, interruption, or risky multi-file work, overwrite the checkpoint:
+Save the checkpoint at the boundaries in `execution-continuity.md`. Use these fields:
 
 Use all 11 canonical fields in order: Status, Phase, Work package, Current step, Goal, Scope and non-goals, Working files, Decisions made, Validation completed, Blockers, and Next exact action.
 

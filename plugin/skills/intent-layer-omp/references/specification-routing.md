@@ -96,6 +96,6 @@ Intent Layer's scripts parse only the modular routing subset:
 - Protection from execution-status sections
 - Delivery references to module plus heading or requirement
 
-This is not a replacement for Kavash validation. When Kavash Spec Kit is already installed, run its `check_spec.py` against the resolved root before phase planning and after an authorized amendment. Record the result in phase or amendment evidence, not in `.omp/intent-layer.json`.
+This is not a replacement for Kavash validation. When Kavash Spec Kit is selected for this repository and its use is authorized for the task, run its available `check_spec.py` against the resolved root before modular phase planning or after applying an authorized amendment. Record the result in phase or amendment evidence, not in `.omp/intent-layer.json`.
 
 Kavash remains optional. Without it, report that only Intent Layer's limited routing parser ran and perform semantic review manually. Do not copy Kavash's module registry into a second configuration file or recreate its full dependency, version, lifecycle, cross-link, requirement-ID, or traceability checker.

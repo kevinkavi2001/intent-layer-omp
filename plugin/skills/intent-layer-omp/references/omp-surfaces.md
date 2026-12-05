@@ -30,7 +30,7 @@ OMP reads `.codex/AGENTS.md` only at user scope. A repository's `.codex/AGENTS.m
 
 Do not put `alwaysApply: true` on a routing file under `.omp/rules/`. That turns an on-demand router into full every-turn context and defeats progressive disclosure.
 
-Start OMP at the repository root when relying on that root's ordinary rule routers or project-local commands. A session started in a subtree can still receive ancestor root/sticky context, but root `.omp/rules/` and `.omp/commands/` are not automatically discovered there. Keep essential routes in `.omp/AGENTS.md`; from a subtree, explicitly read the exact routed files when relevant or restart at the root when a project-local command is required. Do not duplicate `.omp/` into subdirectories to compensate, because that creates a new context boundary.
+Start OMP at the repository root when relying on that root's ordinary rule routers or project-local commands. A session started in a subtree can still receive ancestor root/sticky context, but root `.omp/rules/` and `.omp/commands/` are not automatically discovered there. Keep essential routes in `.omp/AGENTS.md`; from a subtree, use the direct file route only when `evidence-routing.md` permits it for the current directory, role and profile. Restart at the root when a project-local command is required. Do not duplicate `.omp/` into subdirectories to compensate, because that creates a new context boundary.
 
 ## Same-depth context and provider guidance
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   fencedLineMask,
   markdownTargets,
+  normalizeRepositoryRelativePath,
   loadIntentLayerConfig,
   ownerPathIssues,
   resolveSpecification,
@@ -14,7 +15,7 @@ import {
   withoutFencedBlocks,
 } from './common.mjs';
 
-import { committedChecklist, phaseReferenceState } from './context-freshness.mjs';
+import { checklistHistory, matchesTestedSnapshot, phaseReferenceState, revisionAvailable, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let fileArgument;
@@ -24,12 +25,14 @@ function parseArguments(argv) {
   let closeout = false;
   let printBasis = false;
   let printSeal = false;
+  let printProof = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--check') check = true;
     else if (argument === '--closeout') closeout = true;
     else if (argument === '--print-basis') printBasis = true;
     else if (argument === '--print-seal') printSeal = true;
+    else if (argument === '--print-proof-basis') printProof = true;
     else if (argument === '--archive') archive = true;
     else if (argument === '--repository') {
       repositoryArgument = argv[index + 1];
@@ -45,7 +48,7 @@ function parseArguments(argv) {
         process.exit(2);
       }
     } else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis | --print-seal]');
+      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
@@ -58,16 +61,16 @@ function parseArguments(argv) {
   }
   if (!fileArgument) {
     console.error('Phase checklist path is required.');
-    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis | --print-seal]');
+    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
     process.exit(2);
   }
   const repository = repositoryArgument ? path.resolve(repositoryArgument) : undefined;
-  if ([archive, closeout, printBasis, printSeal].filter(Boolean).length > 1 || ((closeout || printBasis || printSeal) && !repository)) {
+  if ([archive, closeout, printBasis, printProof, printSeal].filter(Boolean).length > 1 || ((closeout || printBasis || printProof || printSeal) && !repository)) {
     console.error('Select one gate mode. Closeout and basis generation require --repository.');
     process.exit(2);
   }
   return {
-    closeout, printBasis, printSeal,
+    closeout, printBasis, printProof, printSeal,
     file: path.isAbsolute(fileArgument) ? path.resolve(fileArgument) : path.resolve(repository || '.', fileArgument),
     repository,
     check,
@@ -298,6 +301,120 @@ function exitGates(content, planned, requireChecked) {
   return { gateIds, issues };
 }
 
+function sha256(value) {
+  return 'sha256:' + createHash('sha256').update(value).digest('hex');
+}
+
+function jsonField(text, name) {
+  try { return JSON.parse(validationField(text, name)); } catch { return undefined; }
+}
+
+function normalizedPaths(list) {
+  if (!Array.isArray(list) || list.some(name => typeof name !== 'string' ||
+    /[:\u0000-\u001f]/.test(name) || normalizeRepositoryRelativePath(name) !== name)) return undefined;
+  const identities = list.map(name => process.platform === 'win32' ? name.toLowerCase() : name);
+  return new Set(identities).size === list.length ? [...list].sort() : undefined;
+}
+
+function prerequisitePaths(plan) {
+  if (!/^Prerequisite checklists:/im.test(plan)) return [];
+  return normalizedPaths(jsonField(plan, 'Prerequisite checklists'));
+}
+
+function testedInputs(proof) {
+  const scope = jsonField(proof, 'Tested inputs');
+  const paths = normalizedPaths(scope?.paths);
+  const deleted = normalizedPaths(scope?.deleted ?? []);
+  if (!paths || !deleted || (!paths.length && !deleted.length) || !normalizedPaths([...paths, ...deleted])) return undefined;
+  return { paths, deleted };
+}
+
+const evidenceCommitPattern = /^(?:[a-f\d]{7,40}|[a-f\d]{64})$/i;
+
+function evidenceRevisionIssues(repository, content) {
+  const { revision } = phaseReferenceState(content);
+  if (evidenceCommitPattern.test(revision || '') && !revisionAvailable(repository, revision)) {
+    return ['Evidence revision is not an available Git commit: ' + revision];
+  }
+  return [];
+}
+
+function proofBasis(content, inputs, inputDigest) {
+  const proof = h2Section(content, 'completion evidence');
+  const hashes = jsonField(validationBlock(content), 'Canonical section hashes');
+  if (!inputs || !/^sha256:[a-f\d]{64}$/.test(inputDigest || '') ||
+    !hashes || typeof hashes !== 'object' || Array.isArray(hashes) || !Object.keys(hashes).length) return undefined;
+  const { revision, baselineRevision } = phaseReferenceState(content);
+  return sha256(JSON.stringify({
+    plan: planDigest(content),
+    sections: Object.keys(hashes).sort().map(name => [name, hashes[name]]),
+    revision, baselineRevision, inputs, inputDigest,
+    rows: matrixRows(proof),
+    packageEvidence: [...withoutFencedBlocks(content).matchAll(/^[ \t]*-[ \t]+Evidence:[ \t]*(.*)$/gim)]
+      .map(match => match[1].trim()),
+    impact: ['Integrated spec impact', 'Applied amendment', 'Amendment approval', 'Revalidated plan digest'].map(name => validationField(proof, name)),
+  }));
+}
+
+function currentProof(repository, content) {
+  const proof = h2Section(content, 'completion evidence');
+  const inputs = testedInputs(proof);
+  if (!inputs) return { issues: ['Record Tested inputs as JSON with exact tested paths and any deleted paths'] };
+  const issues = evidenceRevisionIssues(repository, content);
+  const { revision, baselineRevision } = phaseReferenceState(content);
+  if (!issues.length && evidenceCommitPattern.test(revision || '') &&
+    !matchesTestedSnapshot(repository, revision, inputs.paths, { baseline: baselineRevision, deleted: inputs.deleted })) {
+    issues.push('Evidence revision does not match the listed tested inputs');
+  }
+  if (issues.length) return { issues };
+  try {
+    const hashes = [];
+    for (const name of [...inputs.paths, ...inputs.deleted]) {
+      const file = path.resolve(repository, name);
+      const stat = lstatSync(file, { throwIfNoEntry: false });
+      if (!safePlannedPath(repository, file)) throw Error('unsafe path ' + name);
+      if (inputs.deleted.includes(name)) {
+        if (stat) throw Error('recorded deletion still exists: ' + name);
+      } else {
+        if (!stat?.isFile()) throw Error('expected an existing regular file: ' + name);
+        hashes.push([name, sha256(readFileSync(file))]);
+      }
+    }
+    const digest = sha256(JSON.stringify({ hashes, deleted: inputs.deleted }));
+    const basis = proofBasis(content, inputs, digest);
+    return basis ? { digest, basis, issues: [] } : { issues: ['Proof basis requires current canonical section hashes'] };
+  } catch (error) {
+    return { issues: ['Cannot fingerprint tested inputs: ' + error.message] };
+  }
+}
+
+function prerequisiteIssues(repository, checklist, prerequisites, config, specification) {
+  if (!prerequisites) return []; // Invalid field syntax is already a plan issue.
+  const issues = [];
+  for (const name of prerequisites) {
+    const file = path.resolve(repository, name);
+    if (ownerPathIssues(repository, config, specification, file).length) {
+      issues.push('Unsafe prerequisite checklist: ' + name);
+      continue;
+    }
+    if (!existsSync(file)) {
+      issues.push('Missing prerequisite checklist: ' + name);
+      continue;
+    }
+    if (path.relative(realpathSync(checklist), realpathSync(file)) === '') {
+      issues.push('A delivery cannot require its own checklist: ' + name);
+      continue;
+    }
+    const content = readFileSync(file, 'utf8');
+    const history = checklistHistory(repository, file);
+    if (!phasePlanState(content).archiveConsistent ||
+      historyIssues(content, history.completed).length || evidenceRevisionIssues(repository, content).length) {
+      issues.push('Prerequisite must have a completed checklist with valid closeout evidence: ' + name);
+    }
+  }
+  return issues;
+}
+
 function completionIssues(content, matrix) {
   const visible = withoutFencedBlocks(content);
   const planned = new Set(matrixRows(matrix).map(row => row[0]));
@@ -327,7 +444,7 @@ function completionIssues(content, matrix) {
   if (lifecycle === 'active' && seal !== 'pending') {
     issues.push('Closeout requires one pending Archive seal field before freezing evidence');
   }
-  if (lifecycle === 'completed' && !/^(?:[a-f\d]{7,40}|[a-f\d]{64})$/i.test(revision || '') &&
+  if (!evidenceCommitPattern.test(revision || '') &&
       !concrete(revision?.match(/^unavailable\s*[-:]\s*(.+)$/i)?.[1])) {
     issues.push('Completed evidence requires an immutable Evidence revision or unavailable - <specific reason>');
   }
@@ -373,16 +490,23 @@ export function archiveSeal(content) {
   }
   if (indices.length !== 1) return undefined;
   lines[indices[0]] = 'Archive seal:';
-  return 'v1:sha256:' + createHash('sha256').update(lines.join('\n')).digest('hex');
+  const proof = h2Section(content, 'completion evidence');
+  const version = /^Proof basis:/im.test(withoutFencedBlocks(proof || '')) ? 'v2:' : 'v1:';
+  return version + sha256(lines.join('\n'));
+}
+
+function archivedProofMatches(content, proof) {
+  const basis = proofBasis(content, testedInputs(proof), validationField(proof, 'Tested input digest'));
+  return Boolean(basis && validationField(proof, 'Proof basis') === basis);
 }
 
 export function historyIssues(content, committed) {
   if (!committed || !phaseReferenceState(committed).completed) return [];
-  if (committed.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n')) return [];
+  if (committed.replace(/\r\n/g, '\n') === content?.replace(/\r\n/g, '\n')) return [];
   // A closeout may have been committed between setting lifecycle and inserting its seal.
   const pending = validationField(h2Section(committed, 'completion evidence'), 'Archive seal') === 'pending';
   const expected = archiveSeal(committed);
-  if (pending && expected && archiveSeal(content) === expected &&
+  if (content !== undefined && pending && expected && archiveSeal(content) === expected &&
       validationField(h2Section(content, 'completion evidence'), 'Archive seal') === expected) return [];
   return ['Committed completed checklist has changed or been reopened; preserve its archive and use a follow-up'];
 }
@@ -402,6 +526,8 @@ function canonicalPage(text) {
   const preamble = { slug: '@preamble', start: 0, end: page.sections[0]?.start ?? raw.length };
   const regions = new Map();
   const definitions = new Map();
+  const statements = new Map();
+  const anchors = [];
   const occurrences = new Map();
   const headingAt = new Map(page.sections.map(section => [section.start, section]));
   let current = preamble;
@@ -415,7 +541,13 @@ function canonicalPage(text) {
     map.get(id).add(region);
   };
   let definitionTable = false;
-  for (const [n, line] of withoutFencedBlocks(text).split('\n').entries()) {
+  const visible = withoutFencedBlocks(text).split('\n');
+  const define = (id, line, region) => {
+    if (!statements.has(id)) statements.set(id, new Map());
+    statements.get(id).set(line, region);
+    addId(definitions, id, region);
+  };
+  for (const [n, line] of visible.entries()) {
     if (headingAt.has(n)) {
       current = headingAt.get(n);
       while (parents.length && parents.at(-1).level >= current.level) parents.pop().end = n;
@@ -430,24 +562,34 @@ function canonicalPage(text) {
       .replace(/^(?:<[^>]+>\s*)+/, '').replace(/[*`]/g, '');
     const firstId = requirementIds(plain)[0];
     if (firstId && plain.startsWith(firstId) && /^(?:$|\s|[.:\-])/.test(plain.slice(firstId.length))) {
-      addId(definitions, firstId, current);
+      define(firstId, n, current);
     }
     if (/^\s*\|/.test(line)) {
       const cells = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim().replace(/[*`]/g, ''));
       if (/^(?:id|requirement(?: id)?|requirement\/constraint)$/i.test(cells[0])) {
         definitionTable = cells.slice(1).some(cell => /^(?:description|statement|text|behavior|rule|constraint|requirement)$/i.test(cell));
       } else if (definitionTable && requirementIds(cells[0]).includes(cells[0])) {
-        addId(definitions, cells[0], current);
+        define(cells[0], n, current);
       }
     } else if (line.trim()) definitionTable = false;
     for (const match of line.matchAll(/<[^>]+\b(?:id|name)=["']([^"']+)["'][^>]*>/gi)) {
-      index('anchor:' + match[1], current);
-      if (requirementIds(match[1]).includes(match[1])) addId(definitions, match[1], current);
+      anchors.push({ id: match[1], line: n, region: current });
     }
+  }
+  for (const { id, line, region } of anchors) {
+    const requirement = requirementIds(id).includes(id);
+    const lines = statements.get(id);
+    let next = line + 1;
+    while (next < visible.length && !visible[next].trim()) next++;
+    const attached = lines?.get(line) ?? lines?.get(next);
+    const anchorRegion = attached ?? region;
+    index('anchor:' + id, anchorRegion);
+    if (requirement && !attached) define(id, line, region);
   }
   for (const region of parents) region.end = raw.length;
   for (const [id, found] of definitions) regions.set('id:' + id, found);
-  return { ...page, raw, regions, definitions, occurrences };
+  const duplicateIds = [...statements].filter(([, lines]) => lines.size > 1).map(([id]) => id);
+  return { ...page, raw, regions, definitions, occurrences, duplicateIds };
 }
 
 function collectSections(page, sections, owner, label, basis) {
@@ -495,7 +637,7 @@ export function compareBasis(block, current) {
 
 // Each semicolon-separated locator has its own owner. Accept exact heading
 // and ID locators as well as module-or-path#fragment and Markdown links.
-export function canonicalRowIssues(matrix, repository, checklist, specification, basis, scopeSource) {
+export function canonicalRowIssues(matrix, repository, checklist, specification, basis, scopeSource, scopeReview) {
   if (!matrix || !specification.exists) return [];
   const issues = [];
   const owners = new Map([[specification.rootRelative, specification.rootRelative]]);
@@ -507,6 +649,8 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
   const targets = new Map();
   const sourceOwners = new Map();
   const assignedIds = new Set();
+  let scopeLocators = 0;
+  let structuredAssignments = 0;
   const rows = matrixRows(matrix);
   if (scopeSource) rows.push(['(phase scope)', scopeSource]);
   for (const [label, source, closure] of rows) {
@@ -535,9 +679,14 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
           if (mentioned.length === 1) owner = mentioned[0];
           else if (!mentioned.length && specification.specificationProfile === 'unified' && !clean.includes('.md')) owner = specification.rootRelative;
         }
+        if (label === '(phase scope)') scopeLocators++;
         const failure = () => issues.push(`Unresolved canonical ${kind} for ${label}: ${locator}`);
         if (!files.has(owner)) { failure(); continue; }
-        if (!targets.has(owner)) targets.set(owner, canonicalPage(readFileSync(path.join(repository, owner), 'utf8')));
+        if (!targets.has(owner)) {
+          const page = canonicalPage(readFileSync(path.join(repository, owner), 'utf8'));
+          targets.set(owner, page);
+          for (const id of page.duplicateIds) issues.push(`Ambiguous canonical requirement definitions: ${owner}#${id}`);
+        }
         const page = targets.get(owner);
         let sections;
         let ids;
@@ -559,12 +708,15 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
         }
         if (!sections?.length) { failure(); continue; }
         if (label === '(phase scope)') {
+          const locatorIds = new Set();
           for (const region of sections) {
             const scope = withoutFencedBlocks(page.raw.slice(region.start, region.end).join('\n'));
             for (const line of scope.matchAll(/^\s*(?:[-*]\s+)?Assigned (?:requirement(?:s| IDs)?|constraints):[ \t]*(.+)$/gim)) {
-              for (const id of requirementIds(line[1])) assignedIds.add(id);
+              for (const id of requirementIds(line[1])) locatorIds.add(id);
             }
           }
+          if (locatorIds.size) structuredAssignments++;
+          for (const id of locatorIds) assignedIds.add(id);
         }
         if (basis) collectSections(page, sections, owner, label, basis);
         if (kind === 'source' && label !== '(phase scope)') for (const id of ids) {
@@ -576,6 +728,8 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
       }
     }
   }
+  if (scopeReview) scopeReview.scopeCoverage = scopeLocators && structuredAssignments === scopeLocators
+    ? 'declared assignments checked' : 'semantic review required';
   for (const id of assignedIds) {
     if (![...sourceOwners.keys()].some(owner => owner.endsWith('#' + id))) {
       issues.push(`Canonical phase assignment has no exact matrix source for ${id}`);
@@ -610,7 +764,8 @@ export function activeScopeIssues(content, state, repository, specification, che
       issues.push('Record Scope approval with the exact accepted scope and approval source when lifecycle is not machine-readable');
     }
   }
-  issues.push(...canonicalRowIssues(state.matrix, repository, checklist, specification, basis, source));
+  state.scopeCoverage = 'semantic review required';
+  issues.push(...canonicalRowIssues(state.matrix, repository, checklist, specification, basis, source, state));
   return issues;
 }
 
@@ -652,6 +807,11 @@ export function phasePlanState(content) {
   }
   const proof = h2Section(content, 'completion evidence');
   const seal = validationField(proof, 'Archive seal');
+  const prerequisites = prerequisitePaths(visiblePlan);
+  if (!prerequisites) issues.push('Prerequisite checklists must be one JSON array of distinct repository-relative paths');
+  if (/^Prerequisite checklists:/im.test(withoutFencedBlocks(block + '\n' + (proof || '')))) {
+    issues.push('Put Prerequisite checklists in the plan, outside validation and completion evidence');
+  }
   if (lifecycle === 'active' && seal && seal !== 'pending') issues.push('Active checklist has an archive seal');
   const proofIssues = completionIssues(content, matrix);
   const validationConsistent =
@@ -664,7 +824,7 @@ export function phasePlanState(content) {
     noBlockingFindings &&
     warningsMatchStatus && issues.length === 0;
   return {
-    lifecycle, matrix, proofIssues, matrixIssues: issues, validationConsistent,
+    lifecycle, matrix, proofIssues, matrixIssues: issues, validationConsistent, prerequisites,
     digest,
     blocks,
     status,
@@ -681,7 +841,9 @@ export function phasePlanState(content) {
     headingIssues,
     fieldIssues,
     implementationReady: validationConsistent && lifecycle === 'active',
-    archiveConsistent: validationConsistent && lifecycle === 'completed' && !proofIssues.length && Boolean(seal && seal === archiveSeal(content)),
+    archiveConsistent: validationConsistent && lifecycle === 'completed' && !proofIssues.length &&
+      Boolean(seal && seal === archiveSeal(content)) &&
+      (seal.startsWith('v1:') || archivedProofMatches(content, proof)),
   };
 }
 
@@ -705,12 +867,18 @@ function main() {
   const content = readFileSync(options.file, 'utf8');
   const state = phasePlanState(content);
   const basis = new Map();
-  const history = options.repository ? historyIssues(content, committedChecklist(options.repository, options.file)) : [];
-  if (history.length) {
-    state.matrixIssues.push(...history);
+  const history = options.repository ? checklistHistory(options.repository, options.file) : { status: 'not checked (specify --repository)' };
+  const archiveIssues = historyIssues(content, history.completed);
+  if (archiveIssues.length) {
+    state.matrixIssues.push(...archiveIssues);
     state.implementationReady = state.archiveConsistent = false;
   }
   if (!options.repository) state.implementationReady = false;
+  if (options.repository && state.lifecycle === 'completed') {
+    const revisionIssues = evidenceRevisionIssues(options.repository, content);
+    state.proofIssues.push(...revisionIssues);
+    if (revisionIssues.length) state.archiveConsistent = false;
+  }
   if (options.repository && (state.lifecycle === 'active' || options.printSeal)) {
     const config = loadIntentLayerConfig(options.repository);
     const spec = resolveSpecification(options.repository, config);
@@ -721,7 +889,30 @@ function main() {
       state.matrixIssues.push(...compareBasis(state.blocks[0], basis));
     }
     state.matrixIssues.push(...exitGates(content, new Set(matrixRows(state.matrix).map(row => row[0])), false).issues);
+    if (!options.printBasis) {
+      state.matrixIssues.push(...prerequisiteIssues(options.repository, options.file, state.prerequisites, config, spec));
+    }
     if (state.matrixIssues.length) state.implementationReady = false;
+  }
+  if (options.closeout || options.printProof || options.printSeal) {
+    const current = currentProof(options.repository, content);
+    state.proofIssues.push(...current.issues);
+    const proof = h2Section(content, 'completion evidence');
+    if (options.printProof) {
+      if (!state.implementationReady || state.proofIssues.length) {
+        console.error(['Cannot record proof basis; require current validated scope and complete observed proof.',
+          ...state.matrixIssues, ...state.proofIssues].join('\n'));
+        process.exitCode = 1;
+      } else {
+        console.log('Tested input digest: ' + current.digest);
+        console.log('Proof basis: ' + current.basis);
+      }
+      return;
+    }
+    if (current.basis && (validationField(proof, 'Tested input digest') !== current.digest ||
+      validationField(proof, 'Proof basis') !== current.basis)) {
+      state.proofIssues.push('Closeout proof is missing or stale for the current plan, canonical sections, or tested inputs');
+    }
   }
   if (options.printSeal) {
     const seal = archiveSeal(content);
@@ -755,6 +946,8 @@ function main() {
   console.log(`blocking_findings: ${state.blockingFindings}`);
   console.log(`warnings_match_status: ${state.warningsMatchStatus}`);
   console.log(`phase_lifecycle: ${state.lifecycle}`);
+  console.log(`checklist_history: ${history.status}`);
+  if (state.scopeCoverage) console.log(`canonical_scope_coverage: ${state.scopeCoverage}`);
   for (const issue of state.matrixIssues) console.log(`matrix_issue: ${issue}`);
   if (options.closeout || state.lifecycle === 'completed') {
     for (const issue of state.proofIssues) console.log(`completion_issue: ${issue}`);

@@ -46,7 +46,7 @@ The approved specification may instead be a Kavash-compatible modular root such 
 
 The default `full` document profile remains appropriate for serious spec-first projects with phases, durable decisions, recovery needs, and several document roles. A genuinely small project may use the `small` document profile while retaining at least the current snapshot, overwriteable checkpoint, and detailed rules owners. Add roadmap, decisions, recovery, docs routing, scenarios, glossary, index, and history only when their distinct responsibilities exist.
 
-Use the canonical `.omp/intent-layer.json` template in [templates.md](templates.md). The configuration may declare a small document profile, non-default `specificationRoot`, established equivalent filenames, or controlled per-owner absence waivers. Keep the template canonical instead of copying another example here.
+Use the canonical `.omp/intent-layer.json` template in [configuration template](templates/configuration.md). The configuration may declare a small document profile, non-default `specificationRoot`, established equivalent filenames, or controlled per-owner absence waivers. Keep the template canonical instead of copying another example here.
 
 Allowed `documentProfile` values are `full` and `small`. The legacy `profile` field remains accepted during v2.x and must match `documentProfile` when both exist. The separate specification profile is unified or modular and is inferred from the configured root; Intent Layer never selects or stores that choice as duplicate truth. Read [specification-routing.md](specification-routing.md) for the exact boundary.
 

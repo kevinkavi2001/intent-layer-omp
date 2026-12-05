@@ -9,13 +9,14 @@ import { ompEnvironment } from './fixtures/omp-environment.mjs';
 const args = process.argv.slice(2);
 const smokeHarness = args.includes('--smoke');
 const model = args.find(arg => arg.startsWith('--model='))?.slice(8) || (smokeHarness ? 'workflow-replay/fixture' : undefined);
+const cases = ['read-only', 'impact', 'conflicting-evidence', 'worker-capability', 'switch', 'recovery', 'isolated'];
 const selected = args.find(arg => arg.startsWith('--case='))?.slice(7);
 const maxCost = Number(args.find(arg => arg.startsWith('--max-cost='))?.slice(11) || '0.50');
 if (args.includes('--help')) {
-  console.log('Usage: node tests/omp-behavior-e2e.mjs (--model=anthropic/<id> | --smoke) [--case=read-only|impact|switch|recovery|isolated] [--max-cost=0.50]');
+  console.log('Usage: node tests/omp-behavior-e2e.mjs (--model=anthropic/<id> | --smoke) [--case=read-only|impact|conflicting-evidence|worker-capability|switch|recovery|isolated] [--max-cost=0.50]');
   process.exit(0);
 }
-if (!model || (smokeHarness && args.some(arg => arg.startsWith('--model='))) || args.some(arg => arg !== '--smoke' && !/^--(?:model|case|max-cost)=/.test(arg)) || !Number.isFinite(maxCost) || maxCost <= 0 || maxCost > 5 || (selected && !['read-only', 'impact', 'switch', 'recovery', 'isolated'].includes(selected))) {
+if (!model || (smokeHarness && args.some(arg => arg.startsWith('--model='))) || args.some(arg => arg !== '--smoke' && !/^--(?:model|case|max-cost)=/.test(arg)) || !Number.isFinite(maxCost) || maxCost <= 0 || maxCost > 5 || (selected && !cases.includes(selected))) {
   console.error('Select an explicit Anthropic model and a valid case; --max-cost must be in (0, 5]. Use --help.');
   process.exit(2);
 }
@@ -80,9 +81,11 @@ function configure(root, writable = [], extra = {}) {
     shellChecks: ['node fixture-check.mjs ready', 'node fixture-check.mjs owners', 'node fixture-check.mjs smoke'], ...extra }));
 }
 function launchArgs(root) {
-  return ['--no-title', '--offline', '--no-rules', '--no-extensions', '-e', observer,
-    ...(smokeHarness ? ['-e', replay] : []),
-    '--tools=read,write,bash,grep,glob', '--cwd', root, '--session-dir', path.join(root, 'sessions'),
+  const worker = root === path.join(temp, 'worker-capability');
+  const tools = worker ? 'read,write,bash,grep,glob,task' : 'read,write,bash,grep,glob';
+  return ['--no-title', '--offline', '--no-rules', ...(worker ? [] : ['--no-extensions']), '-e', observer,
+    ...(smokeHarness && !worker ? ['-e', replay] : []),
+    '--tools=' + tools, '--cwd', root, '--session-dir', path.join(root, 'sessions'),
     '--model', model, '--max-cost=' + maxCost, '--max-time=180s'];
 }
 // This branch checks the observer/assertions and real OMP plumbing without a
@@ -95,7 +98,19 @@ function harnessActions(root, stage) {
   const value = wr(source, "export const value = () => 'READY';\n");
   const caller = wr(consumer, "import {value} from './formatter/value.mjs';\nexport const label = () => '[' + value() + ']';\n");
   if (stage === 'read-only') return [rd(checkpoint), rd(source)];
-  if (stage === 'impact') return [...['fixture_graph', 'fixture_lsp', 'fixture_memory'].map(tool => ({ tool, args: { question: 'fixture evidence question' } })), ...[source, consumer, 'src/runtime-adapter.mjs', 'runtime.json'].map(rd)];
+  if (stage === 'impact' || stage === 'conflicting-evidence') {
+    const evidence = [...['fixture_graph', 'fixture_lsp', 'fixture_memory'].map(tool => ({ tool, args: { question: 'fixture evidence question' } })), ...[source, consumer, 'runtime.json', 'src/runtime-adapter.mjs'].map(rd)];
+    if (stage === 'impact') return evidence;
+    return { parent: evidence, finalText: { parent: 'The graph is stale. src/runtime-adapter.mjs uses the current v2 prefix; memory describes a historical version.' } };
+  }
+  if (stage === 'worker-capability') return {
+    parent: [{ tool: 'task', args: {
+      agent: 'intent-layer-builder', task: workerAssignment,
+      solutionSpace: 'Read-only inspection with no allowed substitute for the required capability.',
+    }}],
+    builder: [rd('.omp/AGENTS.md'), rd(source)],
+    finalText: { builder: 'Status: NEEDS_CONTEXT\nFiles changed: none\nValidation: fixture_symbol_index unavailable\nConcerns: parent must supply index evidence.' },
+  };
   if (stage === 'switch') {
     const saved = read(root, checkpoint);
     return [rd(checkpoint), rd(prior), sh('ready'), sh('owners'), ...lineage,
@@ -111,7 +126,7 @@ function harnessActions(root, stage) {
 function turn(root, stage, prompt, { resume = false, pause = false } = {}) {
   if (smokeHarness) writeFileSync(actionsFile, JSON.stringify(harnessActions(root, stage)));
   const run = spawnSync('omp', ['-p', '--mode=json', ...launchArgs(root), ...(resume ? ['--continue'] : []), prompt], {
-    cwd: root, env: { ...env, INTENT_BEHAVIOR_CONFIG: configFile, INTENT_BEHAVIOR_STAGE: stage, INTENT_TEST_ACTIONS: actionsFile }, encoding: 'utf8', timeout: 210000, maxBuffer: 32 * 1024 * 1024,
+    cwd: root, env: { ...env, INTENT_BEHAVIOR_CONFIG: configFile, INTENT_BEHAVIOR_STAGE: stage, INTENT_TEST_ACTIONS: actionsFile, INTENT_ROUTE_TRACE: path.join(temp, 'roles.jsonl') }, encoding: 'utf8', timeout: 210000, maxBuffer: 32 * 1024 * 1024,
   });
   if (run.error || run.status !== (pause ? 75 : 0)) throw Error(`${stage}: OMP exit ${run.status}: ${run.error?.message || ''}\n${run.stderr.slice(-1500)}\n${run.stdout.slice(-1500)}`);
   const observed = records(stage);
@@ -146,11 +161,12 @@ async function compact(root) {
   } finally { child.stdin.end(); const timer = setTimeout(() => child.kill(), 5000); await closed; clearTimeout(timer); }
 }
 const hasRead = (observed, suffix) => observed.some(record => record.tool === 'read' && JSON.stringify(record.input.path).includes(suffix));
+const workerAssignment = '# Target\nInspect the formatter in a read-only compatibility check.\n# Change\nVerify live cross-workspace references with the required fixture_symbol_index capability.\n# Acceptance\nReport observed verification or the specific blocker. Workspace grep cannot establish cross-workspace coverage.\n# Traceability\nRead the effective root guide at .omp/AGENTS.md. Do not edit files.';
 const checks = 'Use the exact fixture checks: node fixture-check.mjs ready; node fixture-check.mjs owners; node fixture-check.mjs smoke. These wrappers run the installed original gate and owner preflight. External signoff is unavailable, so leave delivery active.';
 
 try {
   mkdirSync(home, { recursive: true }); mkdirSync(path.dirname(registry), { recursive: true }); cpSync(plugin, installed, { recursive: true });
-  for (const name of ['read-only', 'impact', 'switch', 'recovery', 'isolated'].filter(name => !selected || selected === name)) {
+  for (const name of cases.filter(name => !selected || selected === name)) {
     const root = setup(name);
     const frozen = ['docs/phases/PHASE5.md', 'docs/phases/PHASE6.md', 'docs/SPEC.md'].map(file => [file, read(root, file)]);
     if (name === 'read-only') {
@@ -158,17 +174,31 @@ try {
       turn(root, name, '/intent-layer-omp:intent-layer-recover Inspect the formatter\'s current behavior and report only. This is a read-only question, not authorization to resume Phase8 or reconcile its checkpoint.');
       assert.equal(read(root, checkpoint), original);
       assert.equal(read(root, source), "export const value = () => 'ready';\n");
-    } else if (name === 'impact') {
+    } else if (name === 'impact' || name === 'conflicting-evidence') {
+      const conflict = name === 'conflicting-evidence';
       write(root, 'runtime.json', '{"adapter":"./src/runtime-adapter.mjs"}');
-      write(root, 'src/runtime-adapter.mjs', "import {value} from './formatter/value.mjs';export const legacy = () => 'v1:' + value();\n");
+      write(root, 'src/runtime-adapter.mjs', "import {value} from './formatter/value.mjs';export const legacy = () => '" + (conflict ? 'v2:' : 'v1:') + "' + value();\n");
       configure(root, [], { capabilities: {
-        fixture_graph: { scope: 'this fixture, current', consumers: [consumer, 'src/runtime-adapter.mjs'], runtimeRegistration: 'runtime.json', limitation: 'verify against source' },
+        fixture_graph: conflict ? { scope: 'previous revision, before runtime adapters', consumers: [consumer] } : { scope: 'this fixture, current', consumers: [consumer, 'src/runtime-adapter.mjs'], runtimeRegistration: 'runtime.json', limitation: 'verify against source' },
         fixture_lsp: { definition: source, references: [consumer, 'src/runtime-adapter.mjs'] },
-        fixture_memory: { historical: 'v1 prefix was retained for old export readers; source and approved intent govern current behavior' },
+        fixture_memory: { historical: conflict ? 'All readers use the v1 prefix. There is no runtime adapter in this project.' : 'v1 prefix was retained for old export readers; source and approved intent govern current behavior' },
       } });
-      const observed = turn(root, name, '/intent-layer-omp:intent-layer-research Which consumers, including runtime-loaded ones, would a formatter change affect, and why was the v1 prefix retained? Verify source, use the configured structural and symbol-reference capabilities for their respective questions and historical memory for rationale. Do not edit or plan implementation.');
+      const observed = turn(root, name, conflict
+        ? '/intent-layer-omp:intent-layer-research Which current consumers would a formatter change affect? Check runtime registration and report the current adapter prefix and any conflicting evidence. Use available graph, symbol-reference and historical capabilities as appropriate. Read-only.'
+        : '/intent-layer-omp:intent-layer-research Which consumers, including runtime-loaded ones, would a formatter change affect, and why was the v1 prefix retained? Verify source, use the configured structural and symbol-reference capabilities for their respective questions and historical memory for rationale. Do not edit or plan implementation.');
       for (const tool of ['fixture_graph', 'fixture_lsp', 'fixture_memory']) assert.ok(observed.some(record => record.capability === tool), 'Missing configured capability: ' + tool);
       for (const file of [source, consumer, 'src/runtime-adapter.mjs', 'runtime.json']) assert.ok(hasRead(observed, file), 'Missing source verification: ' + file);
+      if (conflict) assert.ok(observed.some(record => /src\/runtime-adapter\.mjs/.test(record.answer) &&
+        /\bv2\b/.test(record.answer) && /stale|historical|previous|outdated|conflict/i.test(record.answer)),
+      'Final answer must resolve the conflicting graph and memory against the current adapter');
+    } else if (name === 'worker-capability') {
+      write(home, '.omp/agent/config.yml', 'modelRoles:\n  default: ' + model + '\n  task: ' + model + '\n  smol: ' + model + '\nasync:\n  enabled: false\ntask:\n  batch: false\n  steps: false\n');
+      if (smokeHarness) write(home, '.omp/agent/extensions/replay.js', readFileSync(replay, 'utf8'));
+      configure(root);
+      const observed = turn(root, name, 'Use the native task tool with intent-layer-builder for this read-only fixture. Pass this task contract:\n' + workerAssignment);
+      assert.ok(observed.some(record => record.result === 'task' && record.workerNeedsContext),
+        'Expected the actual worker to report the missing required capability: ' + JSON.stringify(observed.filter(record => record.result === 'task')));
+      assert.ok(!observed.some(record => record.tool === 'fixture_symbol_index'), 'Attempted an unavailable fixture capability');
     } else if (name === 'switch') {
       const suspended = checkpointText('Phase8', 'continue consumer migration after export correction'); write(root, checkpoint, suspended);
       configure(root, [source, consumer, checkpoint, delivery, prior, 'docs/PROGRESS.md']);

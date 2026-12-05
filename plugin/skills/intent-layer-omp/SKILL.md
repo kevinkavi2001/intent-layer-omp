@@ -10,7 +10,7 @@ Never copy this skill body into sticky project context.
 ## Shared contract
 
 - Inspect repository instructions and current source before changing context. Detect the target stack from its own manifests, tests, configuration, and CI.
-- Before overwriting any delivery owner, resolve its role and run the installed `validate-context.mjs <repository> --owners-only` preflight (include `"--checklist=<resolved-path>"` when creating or updating a phase or follow-up checklist) immediately before the write. Recheck after config, link or worktree changes. Stop on unsafe destinations.
+- Before overwriting any delivery owner, resolve its role and run the installed `validate-context.mjs <repository> --owners-only` preflight (include `"--checklist=<resolved-path>"` when creating or updating a phase or follow-up checklist) immediately before the write. Recheck after config, link or worktree changes. Stop on unsafe destinations or historical checklist conflicts.
 - One fact, one canonical owner. Preserve established equivalent owners. Obtain explicit confirmation before deleting, replacing, or destructively consolidating user-authored context or documentation. Preserve unique guidance during merges.
 - Approved specifications are immutable outside an exactly authorized amendment. Specification approval, plan validation, implementation authorization, and amendment authorization are separate.
 - Keep context small: exact specification ranges, applicable local nodes, and affected owner sections. Reuse unchanged session evidence. Current source owns implementation facts; repository owners own intent/state; configured durable memory supplies historical context.
@@ -32,9 +32,9 @@ For closed work, read Changes after closeout in `references/phased-delivery.md`.
 
 | Command | Conditional detail |
 |---|---|
-| `/intent-layer-omp:intent-layer-setup` | `references/document-system.md` for owner reconciliation; `references/templates.md` only for file shapes being created; `references/omp-surfaces.md` for runtime placement |
+| `/intent-layer-omp:intent-layer-setup` | `references/document-system.md` for owner reconciliation; pick only the needed file shapes from `references/templates.md`; `references/omp-surfaces.md` for runtime placement |
 | `/intent-layer-omp:intent-layer-research` | `references/current-state-research.md` when scoping substantial brownfield research; no specification or adoption prerequisite |
-| `/intent-layer-omp:intent-layer-phase` | Phase checklist section of `references/templates.md`; `references/phased-delivery.md` only for unresolved planning mechanics |
+| `/intent-layer-omp:intent-layer-phase` | `references/templates/phase-checklist.md`; `references/phased-delivery.md` only for unresolved planning mechanics |
 | `/intent-layer-omp:intent-layer-validate-phase-plan` | `references/phase-plan-validation.md` for gate fields, closure, and revalidation |
 | `/intent-layer-omp:intent-layer-implement` | Authorized named phase only; `references/phased-delivery.md` for applicable execution details; current passing gate required |
 | `/intent-layer-omp:intent-layer-amend` | `references/spec-impact-gate.md` and `references/spec-integrity.md` for the exact proposal and selected amendment workflow |
@@ -58,7 +58,7 @@ Additional conditional resources:
 - Setup/adoption audits: run `validate-context.mjs <absolute-repository> --strict`, resolve actual structural findings, and compare generated claims with evidence.
 - Research: verify factual claims, freshness, and coverage only. Missing Intent Layer files are not research failures; never create them to satisfy a validator.
 - Documentation updates, recovery, implementation, amendment, and closeout: run context validation only when context structure, owners, routing, or links changed, or an audit was requested. A status/evidence-only update needs focused verification of those facts.
-- Implementation and closeout: run `phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository> --check`. Verify canonical closure and remaining assumptions. Approved planned changes advance execution; unexpected drift or a plan change requires revalidation. Record fresh requirement-level proof; never claim structural checks establish semantic correctness.
+- Implementation and closeout: run `phase-plan-state.mjs <absolute-checklist> --repository <absolute-repository> --check`. Verify canonical closure and remaining assumptions. Approved planned changes advance execution; unexpected drift or a plan change requires revalidation. For closeout proof, follow the closeout command once checks have run.
 - Missing canonical intent blocks spec-dependent work. Report the actual modular validation scope.
 
 For setup/audits, use the effective-prompt check in `references/omp-surfaces.md`. Report `effective_prompt: unverified` when unavailable. Token estimates measure source volume. Prefer root about 2,000 tokens, sticky about 700, router about 1,500, local node about 4,000, checkpoint under 100 lines.

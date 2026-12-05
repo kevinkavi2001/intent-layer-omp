@@ -13,13 +13,15 @@ export default function replay(pi) {
       const stream = createAssistantMessageEventStream();
       const result = context.messages.at(-1);
       let action;
+      let finalText;
       if (Array.isArray(actions)) action = actions[next++];
       else {
         const system = JSON.stringify(context.systemPrompt);
         const role = system.includes('You are a bounded implementation worker') ? 'builder' : 'parent';
         const consumed = context.messages.filter(message => message.role === 'assistant' &&
           message.content.some(item => item.type === 'toolCall')).length;
-        action = actions[role][consumed];
+        action = actions[role]?.[consumed];
+        finalText = actions.finalText?.[role];
         next = consumed + 1;
         appendFileSync(process.env.INTENT_ROUTE_TRACE, JSON.stringify({
           role, first: consumed === 0, system: consumed === 0 ? system : undefined,
@@ -37,7 +39,7 @@ export default function replay(pi) {
           .replace('Validated plan digest: pending', 'Validated plan digest: ' + digest);
       }
       const part = action ? { type: 'toolCall', id: 'call_' + next, name: action.tool, arguments: action.args }
-        : { type: 'text', text: 'Requested checkpoint reached.' };
+        : { type: 'text', text: finalText || 'Requested checkpoint reached.' };
       const message = { role: 'assistant', api: model.api, provider: model.provider, model: model.id,
         content: [part], stopReason: action ? 'toolUse' : 'stop', timestamp: Date.now(),
         usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
