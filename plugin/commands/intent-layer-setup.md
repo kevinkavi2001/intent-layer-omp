@@ -10,15 +10,15 @@ Use this command's marketplace skill as the router. Resolve its attributed catal
 Hard boundary: if no approved specification exists, do not create `docs/SPEC.md` or any replacement specification. Report the missing prerequisite and continue only non-conflicting context setup when safe.
 
 1. Inspect before writing.
-   - Read repository instructions, language/workspace manifests, relevant source/tests/configuration, build and task-runner files, CI gates, approved unified specification or modular root and declared modules, existing plans/roadmaps, status/progress, task checkpoint, decisions/ADRs, scenarios/tests, glossary, design, recovery/history, phase files, and engineering rules.
+   - Start with effective root/sticky guidance and state/structure inventories. Inspect owner names, headings, manifest and registry first. Read exact ranges or representative source/tests only to resolve an ownership, readiness or setup decision. Expand a module, phase file, history or specialty owner only when that decision needs it.
    - Identify actual languages, package/workspace layout, test framework, static-analysis/format/build/migration/package commands, and generated/vendor locations from evidence. Never infer JavaScript, TypeScript, npm, Rust, Python, or another ecosystem from plugin implementation or examples.
    - Follow `references/script-execution.md`; run `detect-state.mjs` and `analyze-structure.mjs` with the absolute active-repository path. Node runs plugin tooling only; target project may use any language.
-   - Treat script findings as structural hints, not semantic proof.
+   - Treat script findings as structural hints. For declared skill/rule routes use the scoped verification in `references/evidence-routing.md`. Verify that the effective root explicitly routes applicable shadowed provider instructions (including graph and memory) to their actual file or section.
 
 2. Verify specification prerequisite and integrity.
    - Resolve the canonical root from the argument, existing `.omp/intent-layer.json`, or conventional `docs/SPEC.md`. Record a non-default root as `specificationRoot`.
    - Infer unified or modular storage from the root. In modular mode, follow the exact marker and module registry to identify every canonical file.
-   - Resolve lifecycle state, version/approval metadata, headings, phases, accepted requirements, terms, scenarios, and settled decisions across the canonical file or set.
+   - Inspect root lifecycle/version and the phase or ownership headings needed for setup. Use declared module metadata and targeted samples where necessary. Reserve complete requirement coverage for named phase validation.
    - Do not create, choose, migrate, split, combine, rewrite, clean up, append to, or synchronize the approved unified file or modular set.
    - Flag execution-status sections, implementation updates, blockers, checklists, test history, or other motion mixed into any approved specification file.
    - Missing or unapproved canonical specification is a readiness blocker. Continue non-conflicting structure setup only when safe.

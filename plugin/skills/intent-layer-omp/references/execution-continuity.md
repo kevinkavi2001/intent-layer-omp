@@ -32,11 +32,11 @@ Initial planning, formal validation, material replanning and final closeout stil
 
 For each target, read every applicable ancestor `AGENTS.md` from the effective root down to the target directory, including intermediate semantic nodes. Reuse contents already visible at the same revision. Read only that lineage, not sibling nodes. The nearest node refines inherited guidance; it does not erase parent constraints. Preserve the host/user instruction precedence and explicitly routed provider guidance.
 
-Parents supply the effective root path and relevant ancestor-node paths in child constraints. Fresh workers verify that lineage themselves; automatic context omission or a `<dir-context>` pointer is not proof that those bodies were read.
+Parents supply the effective root path, relevant ancestor-node paths, applicable skill/rule identifiers and any consequential effective user instruction missing from a child. Preserve those pointers on recovery only while the remaining task depends on them. Fresh workers verify that lineage themselves; automatic context omission or a `<dir-context>` pointer is not proof that those bodies were read.
 
 ## Follow-up impact record
 
-Inside the follow-up checklist's canonical scope, record a compact impact table:
+Inside the chosen open delivery checklist's canonical scope (existing phase or named follow-up), record a compact impact table:
 
 | Surface | Current evidence | Change or regression check | Delivery disposition |
 |---|---|---|---|
@@ -45,4 +45,4 @@ Inside the follow-up checklist's canonical scope, record a compact impact table:
 | Stored data and external contracts | Format/schema/migration/provider evidence | Compatibility, transition and recovery | Applicable work or specific reason |
 | Open delivery plans and future dependencies | Exact plans/roadmap entries and changed assumptions | Revalidate materially affected open plans; inspect future dependencies | Invalidate / preserve with reason |
 
-Include only affected surfaces, use already-configured graph/LSP/search capabilities, and verify consequential results against source. Record freshness/coverage limits and explicitly resolve plausible missing-consumer risks. The table routes work; it is not a copied code graph or a second requirements specification. Changes to its planned scope require revalidation; observed transitions belong in execution evidence. Preserve completed checklists and existing phase numbers.
+On reuse of an open plan, reconcile this record before assigning work; invalidate only changed assumptions and revalidate the owner before implementation. Include only affected surfaces, use already-configured graph/LSP/search capabilities, and verify consequential results against source. Record freshness/coverage limits and explicitly resolve plausible missing-consumer risks. The table routes work; it is not a copied code graph or a second requirements specification. Changes to its planned scope require revalidation; observed transitions belong in execution evidence. Preserve completed checklists and existing phase numbers.

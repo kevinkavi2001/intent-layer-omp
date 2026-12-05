@@ -54,6 +54,8 @@ For any unexpected implementation change, the agent compares the exact change wi
 
 ## Repository map
 
+List only major boundaries needed to choose a starting area. Discover the actual ancestor AGENTS.md lineage for target paths on demand; omit exhaustive local-node inventories.
+
 | Area | Responsibility | Local context |
 |---|---|---|
 | `{path}/` | {responsibility} | `{path}/AGENTS.md` |
@@ -607,6 +609,10 @@ Planning note: This file owns Phase {N} execution and evidence. It does not own 
 
 Baseline revision: {immutable Git commit for pre-change evidence, or unavailable with reason}
 
+Scope source: {exact canonical phase assignment heading or section locator; separate multiple with semicolons}
+Scope rows: {comma-separated row labels independently enumerated from that assignment}
+Scope approval: {accepted scope and approval locator for conditional or nonstandard lifecycle}
+
 Canonical scope:
 
 - Specification root/profile: `{specification-root}` - `{unified|modular}` - version/status {metadata}
@@ -739,15 +745,18 @@ Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side check
 
 Phase lifecycle: active
 Evidence revision: pending
+Integrated spec impact: pending
+Applied amendment: pending
+Archive seal: pending
 
-During closeout, use the exact matrix label or exit ID in column one. Record observed implementation evidence, automated and smoke proof (or `N/A - specific reason` for an inapplicable method), `PASS` and ISO date. Convert every requirement matrix row and every mandatory exit gate into proof rows. Every unfenced plan checkbox is mandatory; use ordinary numbered prose for administrative steps performed after the gate. Do not infer a pass from a completed package checkbox. A fenced suspended checkpoint may live under `### Suspended execution` here without changing approved plan text; it never counts as completion proof.
+For closeout record the resolved integrated verdict `NO_AMENDMENT` against current intent. Set Applied amendment to `none` or the amendment ID and canonical revision, matching the formal validation block's `Validated amendment:`, with separate `Amendment approval:` locator and `Revalidated plan digest:` matching the current passing plan. Seal the completed evidence with `--print-seal` and verify it with `--archive --check`. During closeout, use the exact matrix label or exit ID in column one. Record observed implementation evidence, automated and smoke proof (or `N/A - specific reason` for an inapplicable method), `PASS` and ISO date. Convert every requirement matrix row and every mandatory exit gate into proof rows. Every unfenced plan checkbox is mandatory; use ordinary numbered prose for administrative steps performed after the gate. Do not infer a pass from a completed package checkbox. A fenced suspended checkpoint may live under `### Suspended execution` here without changing approved plan text; it never counts as completion proof.
 
 | Requirement/gate | Implemented or no-change evidence | Automated proof | Smoke/manual proof | Result | Date |
 |---|---|---|---|---|---|
 | {initially empty} | | | | | |
 ````
 
-After closeout, set `Phase lifecycle: completed` and `Evidence revision: <immutable implementation commit>` inside `Completion evidence`. If Git evidence is unavailable, report the limitation and verify historical locators manually. Do not create a commit without authorization. Add a short archive note inside `Completion evidence`: completed checklist is historical regression evidence and does not own current status. Keep it in that section so a later closeout check does not invalidate the plan digest.
+After closeout, set `Phase lifecycle: completed` and `Evidence revision: <immutable implementation commit>` inside `Completion evidence`. If Git evidence is unavailable, record `Evidence revision: unavailable - <specific reason>` and verify historical locators manually. Do not create a commit without authorization. Add a short archive note inside `Completion evidence`: completed checklist is historical regression evidence and does not own current status. Keep it in that section so a later closeout check does not invalidate the plan digest.
 
 ## Optional `.omp/rules/<domain>.md` router
 

@@ -1,5 +1,5 @@
 // Test-only provider. OMP executes each real tool call; a live model can replace this script.
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { createAssistantMessageEventStream } from '@oh-my-pi/pi-ai';
 
 export default function replay(pi) {
@@ -11,8 +11,22 @@ export default function replay(pi) {
       contextWindow: 128000, maxTokens: 8192, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
     streamSimple(model, context) {
       const stream = createAssistantMessageEventStream();
-      const action = actions[next++];
       const result = context.messages.at(-1);
+      let action;
+      if (Array.isArray(actions)) action = actions[next++];
+      else {
+        const system = JSON.stringify(context.systemPrompt);
+        const role = system.includes('You are a bounded implementation worker') ? 'builder' : 'parent';
+        const consumed = context.messages.filter(message => message.role === 'assistant' &&
+          message.content.some(item => item.type === 'toolCall')).length;
+        action = actions[role][consumed];
+        next = consumed + 1;
+        appendFileSync(process.env.INTENT_ROUTE_TRACE, JSON.stringify({
+          role, first: consumed === 0, system: consumed === 0 ? system : undefined,
+          tool: result?.role === 'toolResult' ? result.toolName : undefined,
+          result: result?.role === 'toolResult' ? result.content : undefined,
+        }) + '\n');
+      }
       if (result?.role === 'toolResult' && result.isError) throw Error(JSON.stringify(result.content));
       if (action?.fromBasis) {
         const text = result.content.map(item => item.text || '').join('\n');

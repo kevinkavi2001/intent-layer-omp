@@ -22,9 +22,7 @@ The quoted resolved path preserves spaces and shell punctuation; `&&` prevents e
 
 If the host cannot resolve the URL but trusted skill attribution or a resource result supplies an absolute source path, run that original file directly with shell-appropriate quoting. Do not scan or glob OMP caches or guess versioned directories.
 
-If neither method works, prefer a byte-preserving filesystem copy of the complete scripts directory from a verified source. Only when no such mechanism exists may source be materialized: use the verified skill attribution to read each complete raw script (bare-name example: `skill://intent-layer-omp/scripts/<script-name>:raw`) and each relative import with complete consecutive raw ranges until EOF. Every script needs `common.mjs`; `phase-plan-state.mjs` also needs `context-freshness.mjs`, and `validate-context.mjs` needs both. Copy only source, never wrappers or line labels. Compare original bytes/hashes when available and run `node --check` on every file. If fidelity or completeness cannot be established, stop; syntax success alone is insufficient.
-
-Use one new temporary directory, absolute script/target paths, and remove only that invocation's verified temporary directory after capturing results. Never change a target repository to make scripts discoverable.
+If an attributed filesystem source is available only through an export, use a byte-preserving copy of its scripts directory into an invocation-specific temporary directory. Otherwise report the unresolved executable and stop the dependent gate. Never relay helper source through the model. Clean up only that verified temporary directory.
 
 ## Helper scope
 

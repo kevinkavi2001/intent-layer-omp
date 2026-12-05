@@ -82,7 +82,7 @@ For the approved bundled route, apply the Authorized amendment procedure in [spe
 This handoff occurs only inside `/intent-layer-omp:intent-layer-amend`. Do not load Kavash merely to classify a change. After the user explicitly approves the amendment and authorizes Kavash:
 
 1. Read `skill://kavash-spec-kit` directly. Its hidden/model-invocation policy does not prevent this user-authorized handoff.
-2. Use only its `Explicit amendment of an approved specification` route. Never select new-specification, rewrite, modernization, audit-with-corrections, or codebase-synchronization mode for this handoff.
+2. Identify the installed skill's protected-scope amendment route (currently `Amendment of protected scope`, referencing its spec-integrity section 5). Check the actual instructions when labels differ. Use only that route. Never select new-specification, rewrite, modernization, audit-with-corrections, or codebase-synchronization mode for this handoff.
 3. Resolve its referenced resources relative to the Kavash skill root.
 4. Apply only the approved canonical diff and required metadata/coordinated-set changes. Preserve unrelated user edits and specification structure.
 5. Run Kavash validation when available and perform semantic review. If the skill or checker is unavailable, do not install it or claim it ran; stop and report the exact unavailable capability unless the user explicitly selects another amendment workflow.

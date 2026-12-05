@@ -1,4 +1,4 @@
-# Intent Layer OMP 2.4.0-dev.2
+# Intent Layer OMP 2.4.0-dev.3
 
 Supported OMP baseline: **18.1.18**. Current native integration checks use **18.22.2**. Recheck runtime discovery on upgrades.
 
@@ -54,7 +54,9 @@ Intent Layer OMP does **not**:
 
 Set external systems up separately if wanted. Intent Layer follows existing repository instructions for systems already configured by the user.
 
-The skill is a compact router: commands own procedures, and references load only for the current step. Resolve installed helper paths with OMP's native `realpath` or trusted skill attribution, then pass the physical paths to Node. Literal `skill://` arguments are not translated for external Node processes on OMP 18.10.4; source materialization remains a byte-preserving fallback. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references. Adoption audits distinguish structural checks from actual prompt observation through the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()`; without either, report `effective_prompt: unverified`. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
+Open plans from earlier releases need formal revalidation with the approved scope source and independently enumerated row labels. New closeouts record the integrated verdict, an amendment approval locator when applicable, and a versioned archive seal. Preserve unsealed historical checklists. Custom checklist paths can be registered in the project intent-layer config's `checklists` array, or audited individually with `--checklist=<path>`.
+
+The skill is a compact router: commands own procedures, and references load only for the current step. Resolve installed helper paths with OMP's native `realpath` or trusted skill attribution, then pass the physical paths to Node. Literal `skill://` arguments are not translated for external Node processes on OMP 18.10.4; an attributed file export can supply a byte-preserving copy. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references. Adoption audits distinguish structural checks from actual prompt observation through the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()`; without either, report `effective_prompt: unverified`. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
 
 Research does not require adoption files or structural validation. Status/evidence-only updates verify changed facts; context validation applies when structure, routing, owners, or links change. Active plans distinguish baseline observations from safe, possibly absent planned targets. Approved source transitions do not invalidate their own baseline. Completed plans retain immutable evidence revisions; unavailable historical verification is reported rather than silently rewritten. Scoped package/Cargo/Make/Just commands are checked in their selected directory; native `bun test` needs no package script. Unsupported shell/selector forms remain explicitly unverified for semantic review.
 
@@ -394,7 +396,7 @@ Delegation rules:
 - when advertised by the host schema, each task item includes `solutionSpace` beside `task` to describe its open choices for `auto` thinking; older hosts without that field omit it;
 - child self-reviews and runs focused validation;
 - parent reads concise result first and opens full artifact only for concern/failure;
-- corrections return to a resumable child; completed isolated workers require inline correction or a replacement;
+- corrections return to a resumable child; check whether an isolated worker is kept alive and whether its changes have been integrated before assigning corrections;
 - specialist reviewers are conditional on integrated risk;
 - parent always runs integrated tests and real smoke scenario.
 
@@ -642,7 +644,10 @@ npm test
 npm run eval:skill -- --model=anthropic/claude-haiku-4-5
 npm run test:e2e:omp
 npm run test:workflow:omp
+npm run test:domain:omp
 ```
+
+`test:domain:omp` exercises the OMP parent, actual builder and a nested launch with isolated skills, role-filtered rules and a scripted offline provider.
 
 `test:workflow:omp` runs an installed marketplace payload in three real OMP processes. It interrupts implementation after a checkpoint, resumes the same session, tests the changed caller, and revalidates a dependent open phase. It verifies the closed checklists byte for byte. The default provider scripts the model's tool calls and needs no credentials. To exercise model judgment on the same disposable project, set `ANTHROPIC_API_KEY` and pass `-- --model=anthropic/<model-id>` to the npm command. This opt-in mode sends the fixture and workflow instructions to Anthropic and uses paid API calls.
 
@@ -656,7 +661,7 @@ Follow-up checklists include a compact impact record for actual consumers, share
 
 Git ignore/tracking queries run before fallback `.gitignore` discovery, and each audit shares one directory inventory across its passes. Bun source-file execution is recognized; unresolved Bun/Yarn executable resolution is reported for semantic review rather than falsely labelled a missing package script.
 
-The suite verifies packaging metadata, command discovery, script materialization, generic builder restrictions, agent-owned specification-impact verdicts, approval-gated Kavash handoff, unified and modular immutable-spec protection, complete docs templates, external-system boundary, strict Rust/Python/JavaScript fixture behavior, profile-aware phase traceability, modular registry routing, spec execution-status rejection, cross-language path and declared-command freshness, routing, sticky-rule hygiene, fenced plan-digest integrity, state detection, and script syntax.
+The suite verifies packaging metadata, command discovery, installed helper resolution and byte-preserving copies, generic builder restrictions, agent-owned specification-impact verdicts, approval-gated Kavash handoff, unified and modular immutable-spec protection, complete docs templates, external-system boundary, strict Rust/Python/JavaScript fixture behavior, profile-aware phase traceability, modular registry routing, spec execution-status rejection, cross-language path and declared-command freshness, routing, sticky-rule hygiene, fenced plan-digest integrity, state detection, and script syntax.
 
 ## Attribution
 

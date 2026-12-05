@@ -12,8 +12,8 @@ const pluginRoot = path.join(repositoryRoot, 'plugin');
 const pluginVersion = JSON.parse(readFileSync(path.join(pluginRoot, 'package.json'), 'utf8')).version;
 const commandNames = [...INTENT_LAYER_WORKFLOW_COMMAND_NAMES];
 
-async function runLocalRpcCommand(cwd, environment, commandName, { timeoutMs = 20_000 } = {}) {
-  const child = spawn('omp', ['--mode', 'rpc', '--no-session', '--no-tools', '--cwd', cwd], {
+async function runLocalRpcCommand(cwd, environment, commandName, { timeoutMs = 20_000, argument = '' } = {}) {
+  const child = spawn('omp', ['--mode', 'rpc', '--no-session', '--tools=read', '--cwd', cwd], {
     cwd,
     env: environment,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -52,7 +52,7 @@ async function runLocalRpcCommand(cwd, environment, commandName, { timeoutMs = 2
             const names = (frame.commands ?? []).map((command) => command.name);
             if (names.includes(commandName)) {
               sent = true;
-              child.stdin.write(`${JSON.stringify({ id: `run-${commandName}`, type: 'prompt', message: `/${commandName}` })}\n`);
+              child.stdin.write(`${JSON.stringify({ id: `run-${commandName}`, type: 'prompt', message: `/${commandName} ${argument}`.trimEnd() })}\n`);
             }
           }
           if (
@@ -312,44 +312,51 @@ import { BashTool, loadSkills, settings } from '@oh-my-pi/pi-coding-agent';
 export default function probe(pi) {
   pi.registerCommand('intent-layer-surface-probe', {
     description: 'Test native context loading and helper execution without a model',
-    handler: async (_args, ctx) => {
-      const prompt = JSON.stringify(ctx.getSystemPrompt());
-      const { skills } = await loadSkills({ cwd: ctx.cwd });
-      const tool = new BashTool({ cwd: ctx.cwd, settings, skills, getSessionFile: () => undefined });
-      const localWinner = skills.find(skill => skill.name === 'intent-layer-omp');
-      const qualified = skills.find(skill => skill.name === 'intent-layer-omp/intent-layer-omp');
-      const providerRead = await tool.execute('provider-proof', { command: 'cat AGENTS.md' });
-      const retrievedProvider = !providerRead.isError && providerRead.content.some(item => item.type === 'text' && item.text.includes('EXTERNAL_ROOT_MARKER'));
-      const helperResults = [];
-      for (const check of ${JSON.stringify(helperChecks)}) {
-        const quote = ${quoteShellArgument.toString()};
-        const original = ${helperCommand.toString()};
-        const command = qualified
-          ? 'node ' + quote(path.join(path.dirname(qualified.filePath), 'scripts', check.name + '.mjs')) + ' ' + check.args
-          : original(check.name, check.args);
-        const result = await tool.execute('helper-probe-' + check.name, { command });
-        const output = result.content.filter(item => item.type === 'text').map(item => item.text).join('\\n');
-        helperResults.push({ name: check.name, passed: output.includes(check.expected) && !result.isError, output });
-      }
-      ctx.ui.notify('INTENT_LAYER_OMP_BOUNDARY ' + JSON.stringify({
-        retrievedProvider,
-        qualifiedPath: qualified?.filePath,
-        barePath: localWinner?.filePath,
-        root: prompt.includes('OMP_ROOT_MAP_MARKER'),
-        provider: prompt.includes('EXTERNAL_ROOT_MARKER'),
-        route: prompt.includes('provider-managed block in standalone'),
-        project: prompt.includes('PROJECT_STICKY_MARKER'),
-        user: prompt.includes('USER_STICKY_MARKER'),
-        helper: helperResults.every(result => result.passed),
-        helperOutput: helperResults.filter(result => !result.passed),
-        promptCharacters: prompt.length
-      }), 'info');
+    handler: async (mode, ctx) => {
+      try {
+        const prompt = JSON.stringify(ctx.getSystemPrompt());
+        const { skills } = await loadSkills({ cwd: ctx.cwd });
+        const tool = new BashTool({ cwd: ctx.cwd, settings, skills, getSessionFile: () => undefined });
+        const localWinner = skills.find(skill => skill.name === 'intent-layer-omp');
+        const qualified = skills.find(skill => skill.name === 'intent-layer-omp/intent-layer-omp');
+        const providerRead = await tool.execute('provider-proof', { command: 'cat AGENTS.md' });
+        const retrievedProvider = !providerRead.isError && providerRead.content.some(item => item.type === 'text' && item.text.includes('EXTERNAL_ROOT_MARKER'));
+        const helperResults = [];
+        const checks = mode === 'all' ? ${JSON.stringify(helperChecks)} : mode === 'alias' ? ${JSON.stringify(helperChecks.slice(-1))} : [];
+        for (const check of checks) {
+          const quote = ${quoteShellArgument.toString()};
+          const original = ${helperCommand.toString()};
+          const command = qualified
+            ? 'node ' + quote(path.join(path.dirname(qualified.filePath), 'scripts', check.name + '.mjs')) + ' ' + check.args
+            : original(check.name, check.args);
+          const result = await tool.execute('helper-probe-' + check.name, { command });
+          const output = result.content.filter(item => item.type === 'text').map(item => item.text).join('\\n');
+          helperResults.push({ name: check.name, passed: output.includes(check.expected) && !result.isError, output });
+        }
+        ctx.ui.notify('INTENT_LAYER_OMP_BOUNDARY ' + JSON.stringify({
+          retrievedProvider,
+          qualifiedPath: qualified?.filePath,
+          barePath: localWinner?.filePath,
+          root: prompt.includes('OMP_ROOT_MAP_MARKER'),
+          provider: prompt.includes('EXTERNAL_ROOT_MARKER'),
+          route: prompt.includes('provider-managed block in standalone'),
+          project: prompt.includes('PROJECT_STICKY_MARKER'),
+          user: prompt.includes('USER_STICKY_MARKER'),
+          helper: helperResults.every(result => result.passed),
+          helperOutput: helperResults.filter(result => !result.passed),
+          promptCharacters: prompt.length
+        }), 'info');
+      } catch (error) { ctx.ui.notify('INTENT_LAYER_OMP_BOUNDARY ' + JSON.stringify({ probeError: String(error.stack || error) }), 'error'); }
     }
   });
 }
 `);
-  const probe = async () => JSON.parse((await runLocalRpcCommand(root, isolatedEnvironment, 'intent-layer-surface-probe')).replace('INTENT_LAYER_OMP_BOUNDARY ', ''));
-  const native = await probe();
+  const probe = async (argument = '') => {
+    const data = JSON.parse((await runLocalRpcCommand(root, isolatedEnvironment, 'intent-layer-surface-probe', { timeoutMs: 180_000, argument })).replace('INTENT_LAYER_OMP_BOUNDARY ', ''));
+    assert.ifError(data.probeError);
+    return data;
+  };
+  const native = await probe('all');
   assert.equal(native.root, true);
   assert.equal(native.retrievedProvider, true, 'Standalone provider guidance must be retrievable on demand.');
   assert.equal(native.provider, false, 'Standalone root is hidden at the same depth.');
@@ -368,7 +375,7 @@ export default function probe(pi) {
   const localSkill = path.join(root, '.omp', 'skills', 'intent-layer-omp');
   mkdirSync(localSkill, { recursive: true });
   writeFileSync(path.join(localSkill, 'SKILL.md'), '---\nname: intent-layer-omp\ndescription: Local collision fixture\n---\nLocal skill.\n');
-  const shadowed = await probe();
+  const shadowed = await probe('alias');
   assert.equal(path.resolve(shadowed.barePath), path.join(localSkill, 'SKILL.md'));
   assert.equal(path.resolve(shadowed.qualifiedPath), path.join(installedPluginRoot, 'skills', 'intent-layer-omp', 'SKILL.md'));
   assert.equal(shadowed.helper, true, JSON.stringify(shadowed.helperOutput));

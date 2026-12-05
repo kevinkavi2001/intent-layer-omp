@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2.4.0-dev.3 strengthens phase scope, archive integrity, closeout recovery, custom checklist audits and scoped OMP skill/rule handoffs. Existing open plans need formal revalidation. Legacy archives stay historical.
+
 - Publish development payload `2.4.0-dev.2`, keeping OMP 18.1.18 adapters while verifying native integration on 18.22.2. Correct child LSP write-check versus tool availability, required `solutionSpace`, and non-resumable isolated-worker correction handling.
 - Resolve requirement definitions independently of cross-references, support heading-qualified IDs and explicit/table definitions, and reject duplicate canonical-ID matrix ownership without forbidding distinct constraints under one heading.
 - Block closeout on every unchecked mandatory plan item. Keep post-gate administrative steps as numbered prose, preserve completed archives, and document scoped migration/revalidation for older open checklists.

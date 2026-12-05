@@ -65,6 +65,7 @@ export const KNOWN_CONFIG_KEYS = new Set([
   'specificationRoot',
   'documentEquivalents',
   'ownerAbsenceWaivers',
+  'checklists',
 ]);
 export const DEFAULT_SPECIFICATION_ROOT = 'docs/SPEC.md';
 export const KAVASH_MODULAR_PROFILE_MARKER = '<!-- kavash-spec-profile: modular -->';
@@ -628,6 +629,7 @@ export function loadIntentLayerConfig(target) {
     specificationRoot: DEFAULT_SPECIFICATION_ROOT,
     specificationRootConfigured: false,
     documentEquivalents: {},
+    checklists: [],
     ownerAbsenceWaivers: {},
     configPath,
     warnings: [],
@@ -677,6 +679,15 @@ export function loadIntentLayerConfig(target) {
       );
     } else {
       result.specificationRoot = normalized;
+    }
+  }
+
+  if (parsed.checklists !== undefined) {
+    if (!Array.isArray(parsed.checklists)) result.warnings.push('checklists must be an array of repository-relative Markdown paths.');
+    else for (const entry of parsed.checklists) {
+      const file = normalizeRepositoryRelativePath(entry);
+      if (!file || !/\.md$/i.test(file)) result.warnings.push(`Invalid delivery checklist path: ${entry}`);
+      else if (!result.checklists.includes(file)) result.checklists.push(file);
     }
   }
 
@@ -747,8 +758,8 @@ export function resolvedDocumentOwner(owner, config) {
   return config.documentEquivalents[owner] || owner;
 }
 
-// Resolve existing ancestors as well as existing files, including directory aliases.
-function ownerIdentity(root, name) {
+// Resolve existing ancestors for new destinations, including directory aliases.
+function ownerDestination(root, name) {
   let file = path.resolve(root, name);
   const tail = [];
   while (!lstatSync(file, { throwIfNoEntry: false })) {
@@ -763,9 +774,20 @@ function ownerIdentity(root, name) {
   if (tail.length === 0) {
     const info = statSync(physical, { bigint: true });
     if (!info.isFile()) throw new Error('expected a file');
-    if (info.ino) return `inode:${info.dev}:${info.ino}`;
+    if (info.ino) return { physical, identity: `inode:${info.dev}:${info.ino}`, multipleLinks: info.nlink > 1n };
   }
-  return process.platform === 'win32' ? physical.toLowerCase() : physical;
+  return { physical, identity: process.platform === 'win32' ? physical.toLowerCase() : physical };
+}
+
+function deliveryDocument(root, file, role) {
+  const relative = toPosix(path.relative(root, file));
+  if (!/\.md$/i.test(relative) || /(?:^|\/)(?:\.git|\.omp|\.agents|\.codex|\.claude|node_modules|vendor)\//i.test(relative)) return false;
+  const basename = path.basename(file).toLowerCase();
+  if (basename === 'agents.md') {
+    return role === 'docs/AGENTS.md' && /(?:^|\/)(?:docs?|documentation)\/AGENTS\.md$/i.test(relative);
+  }
+  if (basename === 'rules.md') return role === 'docs/RULES.md';
+  return !['skill.md', 'claude.md', 'gemini.md', 'copilot-instructions.md'].includes(basename);
 }
 
 export function ownerPathIssues(root, config, specification, checklist) {
@@ -774,7 +796,9 @@ export function ownerPathIssues(root, config, specification, checklist) {
   const rootGuides = new Set(ROOT_CONTEXT_CANDIDATES.filter(name => name !== '.omp/RULES.md'));
   const owners = [...new Set([config.specificationRoot, ...specification.declaredFiles])].map(name => ['specification ' + name, name]);
   for (const name of [INTENT_LAYER_CONFIG, ...ROOT_CONTEXT_CANDIDATES]) owners.push([name, name]);
-  if (checklist) owners.push(['delivery checklist', checklist]);
+  const checklists = new Set((config.checklists || []).map(name => path.resolve(root, name)));
+  if (checklist) checklists.add(path.resolve(root, checklist));
+  for (const file of checklists) owners.push(['delivery checklist', file]);
   for (const role of EQUIVALENT_DOCUMENT_OWNERS) {
     const destination = resolvedDocumentOwner(role, config);
     if (isDeliveryChecklist(destination)) issues.push(`Owner path collision: ${role} maps to a delivery checklist (${destination}).`);
@@ -782,7 +806,13 @@ export function ownerPathIssues(root, config, specification, checklist) {
   }
   for (const [role, name] of owners) {
     try {
-      const identity = ownerIdentity(root, name);
+      const { physical, identity, multipleLinks } = ownerDestination(root, name);
+      if (role === 'delivery checklist' || EQUIVALENT_DOCUMENT_OWNERS.includes(role)) {
+        if (multipleLinks || !deliveryDocument(root, path.resolve(root, name), role) ||
+            !deliveryDocument(realpathSync(root), physical, role)) {
+          throw new Error('expected a dedicated Markdown document outside reserved instruction and configuration surfaces');
+        }
+      }
       const previous = seen.get(identity);
       if (previous && !(rootGuides.has(role) && rootGuides.has(previous))) {
         issues.push(`Owner path collision: ${role} (${name}) shares a destination with ${previous}.`);

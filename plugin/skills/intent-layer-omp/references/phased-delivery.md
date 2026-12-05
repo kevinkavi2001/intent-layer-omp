@@ -190,7 +190,7 @@ After each wave:
 
 1. Read concise child results.
 2. Resolve `NEEDS_CONTEXT` or `BLOCKED` before dependents start.
-3. Send corrections to the same agent only when the host reports it resumable. For a completed isolated worker, correct inline or dispatch a replacement with current files and remaining acceptance as defined by `/intent-layer-omp:delegate-task`.
+3. Send corrections to the same agent only when the host reports it resumable. For a finalized non-resumable isolated worker, correct inline or dispatch a replacement with current files and remaining acceptance as defined by `/intent-layer-omp:delegate-task`.
 4. Integrate outputs centrally.
 5. Run the wave integration check.
 6. Update checkpoint with next exact action.
@@ -212,7 +212,7 @@ Never edit an approved spec to match an accidental implementation choice.
 
 Resolve the affected requirement IDs and actual consumers through current source, tests, configuration, stored data and available graph/LSP references. Follow dependencies in either direction across any number of phases. Check future roadmap dependencies without drafting their checklists. A phase number records origin; it never determines impact or delivery order.
 
-For a follow-up, use the bounded impact record in `execution-continuity.md`: exact requirements/origins, consumers/contracts, data transitions, regression surfaces, affected open plans/future dependencies and justified exclusions. This lives in the chosen checklist, not in a second code graph. Preserve unrelated active execution through its suspension procedure before switching tasks.
+For every correction to completed work, including one absorbed by an existing open phase, use the bounded impact record in `execution-continuity.md`: exact requirements/origins, consumers/contracts, data transitions, regression surfaces, affected open plans/future dependencies and justified exclusions. This lives in the chosen checklist, not in a second code graph. Preserve unrelated active execution through its suspension procedure before switching tasks.
 
 - Classify a feature addition, removal or behavior change through the amendment command. With exact approval, update the current canonical requirements wherever they live. A defect against existing approved intent skips amendment.
 - Freeze every completed checklist, including its verification results, original spec basis and digest. Historical inspection may use `phase-plan-state.mjs <checklist> --archive --check`. A legacy checklist with missing lifecycle is read-only until its state is established from closeout/progress and history. Only an independently confirmed open legacy plan may be marked active and revalidated.

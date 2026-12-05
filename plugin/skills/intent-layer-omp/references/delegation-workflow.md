@@ -6,7 +6,7 @@ Use this reference only for work with at least two genuinely independent impleme
 
 Inspect the tools exposed in the current session. On newer OMP (source-checked on 18.10.4), use `write` with path `agent://<recipient-id>` and the message as content. On older OMP exposing `hub`, including the supported 18.1.18 baseline, use that tool's advertised send operation. OMP 18.1.18 automatically adds `hub` to ordinary children even when omitted from agent frontmatter. Plan mode or restricted sessions can disable messaging; return the exact question or blocker when no permitted channel is available.
 
-Children address their parent's roster ID (`Main` for the top-level parent). Parents inspect the host's resumability result before sending corrections. Messaging can revive a resumable parked child, but completed isolated workers are transcript-only on OMP 18.22.2. If non-resumable or delivery fails, correct inline or dispatch a replacement with the prior result, current files, remaining acceptance and unchanged ownership. Never keep retrying a dead ID or change isolation configuration to revive it.
+Children address their parent's roster ID (`Main` for the top-level parent). Parents inspect the host's resumability result before sending corrections. Messaging can revive a resumable parked child, including a kept-alive isolated worker whose workspace still exists. Verify whether the result is parked or finalized and whether changes have landed in the parent's working tree. If non-resumable or delivery fails, correct inline or dispatch a replacement with the prior result, current files, remaining acceptance and unchanged ownership. Never keep retrying a dead ID or change isolation configuration to revive it.
 
 ## Goals
 
@@ -129,7 +129,7 @@ Project rules, exact canonical references, non-goals, forbidden edits, risk boun
 Settled interfaces, ownership map, dependency state, validation expectations.
 ```
 
-Use these sections in the advertised `task` string or ordered `steps` array, sending exactly one of those fields:
+Use these sections in the advertised `task` string or ordered `steps` array, sending exactly one of those fields. Put all four sections and the worker's constraints together in steps[0] before any later milestone:
 
 ```text
 # Target
@@ -186,7 +186,7 @@ A child must not use `DONE` after skipped or failed required validation.
 1. Consume delivered summaries first.
 2. Open `agent://<id>` only for failure, concern, missing evidence, or detailed integration need.
 3. Do not read every `history://` transcript.
-4. Send precise corrections to the same child only when resumable, using the mechanism above. Otherwise correct inline or dispatch a replacement from current files and remaining acceptance; a completed isolated child's readable transcript is not a resumable session.
+4. Send precise corrections to the same child only when resumable, using the mechanism above. Otherwise correct inline or dispatch a replacement from current files and remaining acceptance; a finalized isolated child's readable transcript is not evidence of a live workspace.
 5. If child changed out-of-scope files, do not normalize the drift silently. Reconcile ownership before integration.
 
 ## Review routing

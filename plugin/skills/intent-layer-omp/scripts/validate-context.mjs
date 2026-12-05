@@ -40,33 +40,41 @@ import {
   walkFiles,
   withoutFencedBlocks,
 } from './common.mjs';
-import { canonicalRowIssues, compareBasis, phasePlanState } from './phase-plan-state.mjs';
-import { inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
+import { activeScopeIssues, compareBasis, historyIssues, phasePlanState } from './phase-plan-state.mjs';
+import { committedChecklist, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let targetArgument;
   let strict = false;
   let ownersOnly = false;
   let checklist;
+  const routeResults = new Map();
   for (const argument of argv) {
     if (argument === '--strict') strict = true;
     else if (argument.startsWith('--checklist=') && argument.length > '--checklist='.length) checklist = argument.slice('--checklist='.length);
-    else if (argument === '--owners-only') ownersOnly = true;
+    else if (/^--(?:available|missing)-route=/.test(argument)) {
+      const [, status, route] = argument.match(/^--(available|missing)-route=(.*)$/);
+      if (!/^(?:skill|rule):\/\/[\w@.:-]+(?:\/[\w@.:-]+)*$/.test(route) || (routeResults.has(route) && routeResults.get(route) !== status)) {
+        console.error(`Invalid or conflicting OMP route result: ${argument}`);
+        process.exit(2);
+      }
+      routeResults.set(route, status);
+    } else if (argument === '--owners-only') ownersOnly = true;
     else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>]');
+      console.log('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>]');
+      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(2);
     } else if (targetArgument === undefined) targetArgument = argument;
     else {
       console.error(`Unexpected argument: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>]');
+      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(2);
     }
   }
-  return { target: path.resolve(targetArgument || '.'), strict, ownersOnly, checklist };
+  return { target: path.resolve(targetArgument || '.'), strict, ownersOnly, checklist, routeResults };
 }
 
 const parsedArguments = parseArguments(process.argv.slice(2));
@@ -114,7 +122,9 @@ const gitignoreRules = readGitignore(projectRoot, target, { inventory });
 const allFiles = walkFiles(target, { projectRoot, gitignoreRules, inventory });
 const allRelative = allFiles.map(relative);
 const localAgents = allRelative.filter((file) => file.endsWith('/AGENTS.md') && !file.startsWith('.omp/') && file !== '.codex/AGENTS.md');
-const phaseFiles = allRelative.filter(isDeliveryChecklist);
+const selectedChecklists = new Set(intentConfig.checklists);
+if (parsedArguments.checklist) selectedChecklists.add(relative(path.resolve(target, parsedArguments.checklist)));
+const phaseFiles = allRelative.filter(file => selectedChecklists.has(file) || isDeliveryChecklist(file));
 const deliveryFileNames = new Set([
   ...DEFAULT_DOCUMENT_OWNERS.map((owner) => resolvedDocumentOwner(owner, intentConfig)),
   ...OPTIONAL_DOCUMENT_OWNERS.map((owner) => resolvedDocumentOwner(owner, intentConfig)),
@@ -137,6 +147,9 @@ const errors = [...ownershipIssues];
 const warnings = [];
 const unverified = [];
 const unverifiedEvidence = new Set();
+for (const file of selectedChecklists) {
+  if (!phaseFiles.includes(file)) errors.push(`Delivery checklist unavailable to audit: ${file}`);
+}
 warnings.push(...intentConfig.warnings);
 warnings.push(...specification.warnings);
 const generatedRoots = new Set(DEFAULT_IGNORED_DIRS);
@@ -297,6 +310,20 @@ for (const file of active) {
     if (!usedReferences.has(label)) referenceLines.push({ text: '', links: [destination], planned: false });
   }
   const inspectableContent = withoutFencedBlocks(content);
+  if (routingSurfaces.includes(file)) {
+    for (const line of inspectableContent.split(/\r?\n/)) {
+      for (const match of line.matchAll(/\b(?:skill|rule):\/\/[\w@.:-]+(?:\/[\w@.:-]+)*/g)) {
+        const route = match[0].replace(/[.:]+$/, '');
+        const status = parsedArguments.routeResults.get(route);
+        if (!status) unverifiedEvidence.add(`Unverified OMP route in ${file}: ${route} (check effective cwd, profile and role)`);
+        else if (status === 'missing') {
+          const message = `Unavailable OMP route in ${file}: ${route}`;
+          if (/^\s*(?:[-*]\s+)?Optional routes?:/i.test(line)) unverifiedEvidence.add(message + ' (optional)');
+          else if (!errors.includes(message)) errors.push(message);
+        }
+      }
+    }
+  }
   for (const match of hardcodedAbsolutePaths(inspectableContent))
     errors.push(`Hardcoded absolute path in ${file}: ${match}`);
 
@@ -528,9 +555,21 @@ warnings.push(...ruleShadowing.findings);
 warnings.push(...ruleShadowing.warnings);
 const hasSpecFirstSystem = specification.exists;
 errors.push(...requiredSurfaceIssues(target, intentConfig, hasSpecFirstSystem));
-if (compatibilityRoot.trim() && compatibilityRoot.trim() !== rootContent.trim() && !/^\s*(?:#.*\n+)?(?:See|Read) [`]?\.omp\/AGENTS\.md[`]?.?\s*$/i.test(compatibilityRoot) && rootContent.trim() &&
-    !/(?:standalone|read|consult|see|follow|load)[^\n]*?(?<![\/\w.-])AGENTS\.md\b|`AGENTS\.md`[^\n]*(?:managed|provider)/i.test(rootContent)) {
-  warnings.push('OMP root shadows standalone AGENTS.md; route its needed human or provider-managed guidance explicitly and verify effective loading.');
+const rootRoutes = withoutFencedBlocks(rootContent).split(/\r?\n/).filter(line =>
+  /\b(?:read|consult|see|follow|load|use)\b/i.test(line) &&
+  /\b(?:standalone(?: root)?|repository[- ]root|root(?:-level)?)\s+`?(?:\.\/)?AGENTS\.md\b|\]\(\.\.\/AGENTS\.md(?:#[^)]*)?\)/i.test(line));
+if (compatibilityRoot.trim() && compatibilityRoot.trim() !== rootContent.trim() && !/^\s*(?:#.*\n+)?(?:See|Read) [`]?\.omp\/AGENTS\.md[`]?.?\s*$/i.test(compatibilityRoot) && rootContent.trim()) {
+  if (!rootRoutes.length) warnings.push('OMP root shadows standalone AGENTS.md; route its needed human or provider-managed guidance explicitly and verify effective loading.');
+  else {
+    const graph = /\b(?:gortex|code[- ]graph|graph)\b/i;
+    const memory = /\b(?:hindsight|durable memory|memory provider|memory tools?)\b/i;
+    const generalRoute = rootRoutes.some(line => !graph.test(line) && !memory.test(line) && !/managed (?:block|region)/i.test(line));
+    if (!generalRoute) for (const [name, pattern] of [['graph', graph], ['memory', memory]]) {
+      if (pattern.test(stripRecognizedManagedBlocks(compatibilityRoot)) && !rootRoutes.some(line => pattern.test(line))) {
+        warnings.push(`Check the explicit ${name} route to human-authored guidance in shadowed standalone AGENTS.md.`);
+      }
+    }
+  }
 }
 
 for (const [defaultOwner, equivalentOwner] of Object.entries(intentConfig.documentEquivalents)) {
@@ -622,6 +661,12 @@ if (
 for (const phaseFile of phaseFiles) {
   const content = read(path.join(target, phaseFile));
   const planState = phasePlanState(content);
+  errors.push(...historyIssues(content, committedChecklist(target, path.join(target, phaseFile))).map(issue => `${phaseFile}: ${issue}`));
+  if (!['active', 'completed'].includes(planState.lifecycle)) {
+    const message = `Unknown delivery lifecycle: ${phaseFile}; resolve historical ownership before use`;
+    if (planState.matrix || planState.blocks.length) warnings.push(message);
+    else unverifiedEvidence.add(message);
+  }
   // Legacy plans have no row-level locators. Archived plans use historical evidence.
   if (!planState.matrix && planState.lifecycle !== 'completed') {
     if (specification.specificationProfile === 'modular') {
@@ -645,7 +690,7 @@ for (const phaseFile of phaseFiles) {
   const matrix = planState.matrix;
   if (matrix && planState.lifecycle !== 'completed') {
     const pins = new Map();
-    warnings.push(...canonicalRowIssues(matrix, target, path.join(target, phaseFile), specification, pins));
+    warnings.push(...activeScopeIssues(content, planState, target, specification, path.join(target, phaseFile), pins));
     if (['PASS', 'PASS_WITH_WARNINGS'].includes(planState.status)) {
       for (const issue of compareBasis(planState.blocks[0], pins)) {
         if (issue.startsWith('Canonical section hashes missing')) unverifiedEvidence.add(`${phaseFile}: ${issue}`);
@@ -654,6 +699,10 @@ for (const phaseFile of phaseFiles) {
     }
   }
   if (planState.lifecycle === 'completed') {
+    if (!planState.archiveConsistent) {
+      if (/^Archive seal:[ \t]*v1:/mi.test(withoutFencedBlocks(content))) errors.push(`Invalid sealed archive: ${phaseFile}`);
+      else unverifiedEvidence.add(`Legacy/unsealed archive: ${phaseFile}; retain its original bytes`);
+    }
     for (const issue of planState.proofIssues) unverifiedEvidence.add(`Historical closeout gap in ${phaseFile}: ${issue}`);
   }
   for (const issue of planState.fieldIssues) {
@@ -732,7 +781,7 @@ for (const localAgent of localAgents) {
       routed = read(parentNode).includes(relativeFromParent) || read(parentNode).includes(localAgent);
     }
   }
-  if (!routed) warnings.push(`Local context node is not routed from the OMP root or a parent node: ${localAgent}`);
+  if (!routed && !/ancestor[^\n]{0,100}AGENTS\.md|AGENTS\.md[^\n]{0,100}ancestor/i.test(rootContent)) warnings.push(`Local context node is not routed from the OMP root or a parent node: ${localAgent}`);
 }
 
 console.log('=== OMP Context Validation ===');

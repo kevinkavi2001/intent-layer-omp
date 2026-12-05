@@ -58,3 +58,9 @@ Confidence or unresolved conflict:
 ```
 
 Do not paste raw logs or rapidly changing graph topology into stable documents.
+
+## Domain skills and workspace rules
+
+Use OMP's effective descriptions for the current task, directory and role. Read the matching skill or rule body by its advertised identifier. Honor project evidence order, nested instructions and existing graph, memory and LSP boundaries. From a subtree, follow a required project rule by its explicit source path only when it applies to this role and profile. If access or applicability is unresolved, return the exact route to the parent. Keep disabled, manual-only and role-restricted routes within their native policy.
+
+In setup or audit, verify explicit routes against the effective catalog or a permitted read. Pass each confirmed result to validate-context.mjs as `--available-route=skill://name` or `--missing-route=rule://name` (either scheme works for either flag). Scope results to the context being audited. Static checks report unverified routes. Mark optional references on their own line with `Optional routes:`. Never enumerate provider caches or load every skill to perform this check.

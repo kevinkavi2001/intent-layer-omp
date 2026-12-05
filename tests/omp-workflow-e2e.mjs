@@ -37,6 +37,9 @@ function gate(file, ...args) {
 
 function plan(id, row, anchor, closure) {
   return `# ${id}
+Scope source: docs/SPEC.md#${anchor}
+Scope rows: ${row}
+Scope approval: accepted fixture export revision 2
 Baseline revision: unavailable (fixture)
 
 ## Requirement implementation matrix
@@ -179,5 +182,6 @@ try {
   archive.forEach((file,index) => assert.equal(read(file),prior[index]));
   console.log(`PASS ${live || 'offline scripted provider'}: tool-enabled workflow resumed, consumers exercised, dependent plan revalidated, closed records preserved.`);
 } finally {
-  rmSync(temp, {recursive:true, force:true, maxRetries:5,retryDelay:100});
+  // Windows may retain a file handle briefly after OMP exits.
+  rmSync(temp, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
 }

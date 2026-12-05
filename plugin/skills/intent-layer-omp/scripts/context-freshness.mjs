@@ -32,6 +32,14 @@ function git(target, args) {
 
 const snapshots = new Map();
 
+// HEAD can authenticate an older archive without reading today's specification.
+export function committedChecklist(target, file) {
+  const relative = path.relative(target, file).split(path.sep).join('/');
+  if (relative.startsWith('../') || path.isAbsolute(relative)) return undefined;
+  const result = git(target, ['show', 'HEAD:./' + relative]);
+  return result.status === 0 ? result.stdout : undefined;
+}
+
 function snapshot(target, revision) {
   if (!/^(?:[a-f0-9]{7,40}|[a-f0-9]{64})$/i.test(revision || '')) return undefined;
   const key = JSON.stringify([target, revision]);

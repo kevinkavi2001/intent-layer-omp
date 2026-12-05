@@ -14,7 +14,7 @@ import {
   withoutFencedBlocks,
 } from './common.mjs';
 
-import { phaseReferenceState } from './context-freshness.mjs';
+import { committedChecklist, phaseReferenceState } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let fileArgument;
@@ -23,11 +23,13 @@ function parseArguments(argv) {
   let archive = false;
   let closeout = false;
   let printBasis = false;
+  let printSeal = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--check') check = true;
     else if (argument === '--closeout') closeout = true;
     else if (argument === '--print-basis') printBasis = true;
+    else if (argument === '--print-seal') printSeal = true;
     else if (argument === '--archive') archive = true;
     else if (argument === '--repository') {
       repositoryArgument = argv[index + 1];
@@ -43,7 +45,7 @@ function parseArguments(argv) {
         process.exit(2);
       }
     } else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis]');
+      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis | --print-seal]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
@@ -56,16 +58,16 @@ function parseArguments(argv) {
   }
   if (!fileArgument) {
     console.error('Phase checklist path is required.');
-    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis]');
+    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis | --print-seal]');
     process.exit(2);
   }
   const repository = repositoryArgument ? path.resolve(repositoryArgument) : undefined;
-  if (Number(archive) + Number(closeout) + Number(printBasis) > 1 || ((closeout || printBasis) && !repository)) {
+  if ([archive, closeout, printBasis, printSeal].filter(Boolean).length > 1 || ((closeout || printBasis || printSeal) && !repository)) {
     console.error('Select one gate mode. Closeout and basis generation require --repository.');
     process.exit(2);
   }
   return {
-    closeout, printBasis,
+    closeout, printBasis, printSeal,
     file: path.isAbsolute(fileArgument) ? path.resolve(fileArgument) : path.resolve(repository || '.', fileArgument),
     repository,
     check,
@@ -320,6 +322,29 @@ function completionIssues(content, matrix) {
   const expected = new Set([...planned, ...gateIds]);
   const proven = new Set();
   const proof = h2Section(content, 'completion evidence');
+  const seal = validationField(proof, 'Archive seal');
+  const { lifecycle, revision } = phaseReferenceState(content);
+  if (lifecycle === 'active' && seal !== 'pending') {
+    issues.push('Closeout requires one pending Archive seal field before freezing evidence');
+  }
+  if (lifecycle === 'completed' && !/^(?:[a-f\d]{7,40}|[a-f\d]{64})$/i.test(revision || '') &&
+      !concrete(revision?.match(/^unavailable\s*[-:]\s*(.+)$/i)?.[1])) {
+    issues.push('Completed evidence requires an immutable Evidence revision or unavailable - <specific reason>');
+  }
+  if (validationField(proof, 'Integrated spec impact') !== 'NO_AMENDMENT') {
+    issues.push('Integrated spec impact must be NO_AMENDMENT against current approved intent');
+  }
+  const amendment = validationField(proof, 'Applied amendment');
+  if (amendment !== 'none') {
+    if (!/^AMEND-[\w.-]+\s+\S/i.test(amendment || '') ||
+        validationField(validationBlock(content), 'Validated amendment') !== amendment ||
+        !concrete(validationField(proof, 'Amendment approval')) ||
+        validationField(proof, 'Revalidated plan digest') !== planDigest(content)) {
+      issues.push('Record applied amendment ID and revision, original approval locator and revalidated plan digest (or Applied amendment: none)');
+    }
+  } else if (concrete(validationField(validationBlock(content), 'Validated amendment'))) {
+    issues.push('Applied amendment must match the amendment recorded at formal revalidation');
+  }
   const columns = ['Requirement/gate', 'Implemented or no-change evidence', 'Automated proof', 'Smoke/manual proof', 'Result', 'Date'];
   const rows = matrixRows(proof);
   if (rows.shift()?.join('|') !== columns.join('|')) issues.push('Missing or malformed completion evidence table');
@@ -334,6 +359,32 @@ function completionIssues(content, matrix) {
   }
   for (const id of expected) if (!proven.has(id)) issues.push(`Missing completion proof: ${id}`);
   return issues;
+}
+
+export function archiveSeal(content) {
+  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const masked = fencedLineMask(lines);
+  let section;
+  const indices = [];
+  for (const [index, line] of lines.entries()) {
+    if (masked[index]) continue;
+    section = normalizedMarkdownH2Title(line) ?? section;
+    if (section === 'completion evidence' && /^Archive seal:/i.test(line)) indices.push(index);
+  }
+  if (indices.length !== 1) return undefined;
+  lines[indices[0]] = 'Archive seal:';
+  return 'v1:sha256:' + createHash('sha256').update(lines.join('\n')).digest('hex');
+}
+
+export function historyIssues(content, committed) {
+  if (!committed || !phaseReferenceState(committed).completed) return [];
+  if (committed.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n')) return [];
+  // A closeout may have been committed between setting lifecycle and inserting its seal.
+  const pending = validationField(h2Section(committed, 'completion evidence'), 'Archive seal') === 'pending';
+  const expected = archiveSeal(committed);
+  if (pending && expected && archiveSeal(content) === expected &&
+      validationField(h2Section(content, 'completion evidence'), 'Archive seal') === expected) return [];
+  return ['Committed completed checklist has changed or been reopened; preserve its archive and use a follow-up'];
 }
 
 function concrete(value) {
@@ -444,7 +495,7 @@ export function compareBasis(block, current) {
 
 // Each semicolon-separated locator has its own owner. Accept exact heading
 // and ID locators as well as module-or-path#fragment and Markdown links.
-export function canonicalRowIssues(matrix, repository, checklist, specification, basis) {
+export function canonicalRowIssues(matrix, repository, checklist, specification, basis, scopeSource) {
   if (!matrix || !specification.exists) return [];
   const issues = [];
   const owners = new Map([[specification.rootRelative, specification.rootRelative]]);
@@ -455,7 +506,10 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
   const files = new Set(specification.canonicalFiles);
   const targets = new Map();
   const sourceOwners = new Map();
-  for (const [label, source, closure] of matrixRows(matrix)) {
+  const assignedIds = new Set();
+  const rows = matrixRows(matrix);
+  if (scopeSource) rows.push(['(phase scope)', scopeSource]);
+  for (const [label, source, closure] of rows) {
     for (const [kind, cell] of [['source', source], ['closure', closure]]) {
       if (!cell) continue;
       if (kind === 'closure' && /^(?:none|n\/a)\s*[-:]\s*\S/i.test(cell)) continue;
@@ -504,8 +558,16 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
           sections = resolveSections(page, headings, ids);
         }
         if (!sections?.length) { failure(); continue; }
+        if (label === '(phase scope)') {
+          for (const region of sections) {
+            const scope = withoutFencedBlocks(page.raw.slice(region.start, region.end).join('\n'));
+            for (const line of scope.matchAll(/^\s*(?:[-*]\s+)?Assigned (?:requirement(?:s| IDs)?|constraints):[ \t]*(.+)$/gim)) {
+              for (const id of requirementIds(line[1])) assignedIds.add(id);
+            }
+          }
+        }
         if (basis) collectSections(page, sections, owner, label, basis);
-        if (kind === 'source') for (const id of ids) {
+        if (kind === 'source' && label !== '(phase scope)') for (const id of ids) {
           const identity = owner + '#' + id;
           const previous = sourceOwners.get(identity);
           if (previous && previous !== label) issues.push(`Duplicate canonical requirement ownership: ${identity} (${previous}, ${label}); use one matrix row with all required packages`);
@@ -514,6 +576,41 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
       }
     }
   }
+  for (const id of assignedIds) {
+    if (![...sourceOwners.keys()].some(owner => owner.endsWith('#' + id))) {
+      issues.push(`Canonical phase assignment has no exact matrix source for ${id}`);
+    }
+  }
+  return issues;
+}
+
+export function activeScopeIssues(content, state, repository, specification, checklist, basis) {
+  const issues = [];
+  const plan = normalizedPlanContent(content);
+  const source = validationField(plan, 'Scope source');
+  if (!source) issues.push('Missing independent canonical Scope source for this delivery');
+  const expected = (validationField(plan, 'Scope rows') || '').split(',').map(s => s.trim()).filter(Boolean);
+  const labels = matrixRows(state.matrix).map(row => row[0]);
+  if (!expected.length || expected.length !== new Set(expected).size ||
+      expected.length !== labels.length || labels.some(label => !expected.includes(label))) {
+    issues.push('Scope rows from the approved assignment must match the matrix exactly');
+  }
+  const approval = validationField(plan, 'Scope approval');
+  for (const name of specification.canonicalFiles) {
+    const text = readFileSync(path.join(repository, name), 'utf8');
+    const metadata = withoutFencedBlocks(text).split(/^ {0,3}#{2,6}[ \t]/m, 1)[0].replace(/\*\*/g, '');
+    const statuses = [...metadata.matchAll(/^\s*(?:[-*]\s+)?(?:spec(?:ification)?\s+)?(?:status|lifecycle(?: state)?):\s*(.+)$/gim)];
+    for (const [, value] of statuses) {
+      const status = value.trim().replace(/^[`"']|[`"'.]+$/g, '');
+      if (/^(?:approved(?: for implementation)?|implementation[- ]ready|ready for implementation)$/i.test(status)) continue;
+      if (/^conditionally[- ]ready\b/i.test(status) && concrete(approval)) continue;
+      issues.push(`Unapproved or unresolved specification lifecycle in ${name}: ${status}`);
+    }
+    if (!statuses.length && name === specification.rootRelative && !concrete(approval)) {
+      issues.push('Record Scope approval with the exact accepted scope and approval source when lifecycle is not machine-readable');
+    }
+  }
+  issues.push(...canonicalRowIssues(state.matrix, repository, checklist, specification, basis, source));
   return issues;
 }
 
@@ -548,7 +645,14 @@ export function phasePlanState(content) {
   const headingIssues = nearValidationHeadings(content);
   const lifecycle = phaseReferenceState(content).lifecycle;
   const matrix = h2Section(content, 'requirement implementation matrix');
-  const issues = matrixIssues(matrix, withoutFencedBlocks(content));
+  const visiblePlan = withoutFencedBlocks(normalizedPlanContent(content));
+  const issues = matrixIssues(matrix, visiblePlan);
+  for (const section of ['completion evidence', 'phase plan validation']) {
+    if (/^ {0,3}###\s+WP-[\w.-]+/im.test(h2Section(content, section) || '')) issues.push(`Work-package definition inside excluded ${section} section`);
+  }
+  const proof = h2Section(content, 'completion evidence');
+  const seal = validationField(proof, 'Archive seal');
+  if (lifecycle === 'active' && seal && seal !== 'pending') issues.push('Active checklist has an archive seal');
   const proofIssues = completionIssues(content, matrix);
   const validationConsistent =
     blocks.length === 1 &&
@@ -577,7 +681,7 @@ export function phasePlanState(content) {
     headingIssues,
     fieldIssues,
     implementationReady: validationConsistent && lifecycle === 'active',
-    archiveConsistent: validationConsistent && lifecycle === 'completed' && !proofIssues.length,
+    archiveConsistent: validationConsistent && lifecycle === 'completed' && !proofIssues.length && Boolean(seal && seal === archiveSeal(content)),
   };
 }
 
@@ -601,11 +705,16 @@ function main() {
   const content = readFileSync(options.file, 'utf8');
   const state = phasePlanState(content);
   const basis = new Map();
+  const history = options.repository ? historyIssues(content, committedChecklist(options.repository, options.file)) : [];
+  if (history.length) {
+    state.matrixIssues.push(...history);
+    state.implementationReady = state.archiveConsistent = false;
+  }
   if (!options.repository) state.implementationReady = false;
-  if (options.repository && state.lifecycle === 'active') {
+  if (options.repository && (state.lifecycle === 'active' || options.printSeal)) {
     const config = loadIntentLayerConfig(options.repository);
     const spec = resolveSpecification(options.repository, config);
-    const issues = canonicalRowIssues(state.matrix, options.repository, options.file, spec, basis);
+    const issues = activeScopeIssues(content, state, options.repository, spec, options.file, basis);
     if (!spec.exists) issues.push('Missing canonical specification for this repository');
     state.matrixIssues.push(...config.warnings, ...spec.warnings, ...ownerPathIssues(options.repository, config, spec, options.file), ...issues);
     if (!options.printBasis && ['PASS', 'PASS_WITH_WARNINGS'].includes(state.status)) {
@@ -613,6 +722,15 @@ function main() {
     }
     state.matrixIssues.push(...exitGates(content, new Set(matrixRows(state.matrix).map(row => row[0])), false).issues);
     if (state.matrixIssues.length) state.implementationReady = false;
+  }
+  if (options.printSeal) {
+    const seal = archiveSeal(content);
+    const recorded = validationField(h2Section(content, 'completion evidence'), 'Archive seal');
+    if (state.lifecycle !== 'completed' || !state.validationConsistent || state.proofIssues.length || state.matrixIssues.length || !seal || recorded !== 'pending') {
+      console.error(['Cannot seal archive; require current validated scope, completed lifecycle, proven rows, resolved impact and one pending Archive seal field.', ...state.proofIssues, ...state.matrixIssues].join('\n'));
+      process.exitCode = 1;
+    } else console.log('Archive seal: ' + seal);
+    return;
   }
   if (options.printBasis) {
     if (state.lifecycle !== 'active' || state.matrixIssues.length || !basis.size) {
@@ -640,6 +758,7 @@ function main() {
   for (const issue of state.matrixIssues) console.log(`matrix_issue: ${issue}`);
   if (options.closeout || state.lifecycle === 'completed') {
     for (const issue of state.proofIssues) console.log(`completion_issue: ${issue}`);
+    if (state.lifecycle === 'completed' && !state.archiveConsistent) console.log('archive_verification: failed or legacy/unsealed; preserve original and check historical revision');
   }
   const closeoutReady = state.implementationReady && !state.proofIssues.length;
   if (options.closeout) console.log(`closeout_ready: ${closeoutReady}`);

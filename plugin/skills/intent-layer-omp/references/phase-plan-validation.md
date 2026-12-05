@@ -22,6 +22,7 @@ The phase checklist is the sole owner of its validation verdict, basis, digest, 
 
 ### Specification integrity and closure
 
+- Independently enumerate the assigned labels from the approved phase or follow-up scope and reconcile them both ways with the matrix. Record Scope source, Scope rows, and any conditional acceptance/approval locator in the plan. Pin the scope source along with row sources so a newly assigned requirement also invalidates a passing plan. Verify ambiguous lifecycle, partial approvals and sources semantically.
 - Every phase-assigned requirement or normative constraint has exactly one matrix row. Dependencies, acceptance criteria, cross-cutting obligations, and non-goals live as exact `Required closure` locators unless independently in scope. A justified no-change is the row's disposition, never a replacement for the row.
 - Every normative work package maps back to approved requirements, headings, phase outcomes, or acceptance criteria.
 - The required closure includes dependent, inherited, cross-cutting, security, privacy, compatibility, data, UX/accessibility, operational, exception, non-goal, and verification sources where applicable.
@@ -123,3 +124,9 @@ checklist
 -> PASS / PASS_WITH_WARNINGS
 -> explicit implementation authorization
 ```
+
+## Existing checklists
+
+When revalidating after an applied amendment, record `Validated amendment: AMEND-<id> <approved revision>` in the validation block. Verify its exact approval and current canonical basis before recording a pass.
+
+Open plans from earlier versions require a fresh scoped validation. Preserve old archives and their original digest algorithm. A completed legacy archive without a versioned seal is historical evidence with unverified integrity. Never generate a retrospective seal to make an audit pass. For new closeouts the v1 seal covers the complete checklist, including proof and validation, normalizing transport line endings and the seal field itself. Compare a committed completed copy before accepting implementation or closeout. Without a committed copy or trusted handoff a self-contained seal detects accidental edits but cannot independently attest authorship.

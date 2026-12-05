@@ -83,7 +83,7 @@ for (const file of allFiles.map(relative)) {
   if (
     resolvedOwners.includes(file) ||
       resolvedOptionalOwners.includes(file) ||
-    isDeliveryChecklist(file)
+    (isDeliveryChecklist(file) || intentConfig.checklists.includes(file))
   ) {
     activeFiles.push(file);
   }
@@ -182,8 +182,7 @@ console.log(`has_omp_rules: ${nonEmpty('.omp/RULES.md')}`);
 console.log(`root_context_files: ${rootFiles.length}`);
 for (const file of rootFiles) console.log(`  - ${file}`);
 console.log(`local_agents_nodes: ${childAgents.length}`);
-for (const file of childAgents.slice(0, 30)) console.log(`  - ${file}`);
-if (childAgents.length > 30) console.log(`  ... ${childAgents.length - 30} more`);
+// The count is enough for setup. Discover only ancestors of current target paths.
 console.log(`duplicate_backup_nodes: ${duplicateBackups.length}`);
 for (const file of duplicateBackups) console.log(`  - ${file}`);
 console.log(`nested_omp_boundaries: ${nestedOmpFiles.length}`);
