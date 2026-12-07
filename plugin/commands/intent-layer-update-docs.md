@@ -11,7 +11,7 @@ Use this command's marketplace skill as the router. Resolve its attributed catal
 2. Treat the approved unified specification or every file in an approved modular set as immutable. This command never performs a spec amendment. If changed implementation may conflict with approved behavior, apply `references/spec-impact-gate.md`; the agent decides the verdict and routes `AMENDMENT_REQUIRED` to `/intent-layer-omp:intent-layer-amend`, rather than asking the user to classify it or synchronizing canonical requirements to code.
 3. Update only affected owners:
    - `PROGRESS.md`: material current phase/focus/blocker/capability/latest full-gate evidence.
-   - `CURRENT_TASK.md`: volatile execution checkpoint only; overwrite/reset.
+   - `CURRENT_TASK.md`: update only for the matching authorized delivery. Reset only after its archive verifies. Preserve unrelated or suspended work.
    - Current phase checklist: item status and exact evidence only after proof.
    - `DECISIONS.md`: durable accepted rationale only; include amendment ID/version if approved behavior changed separately.
    - `SCENARIOS.md`: accepted verification flow/test mapping only when source spec supports it.

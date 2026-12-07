@@ -209,8 +209,8 @@ Before claiming completion, main agent must:
 - exercise the real requested behavior or phase smoke scenario;
 - verify phase or task exit criteria;
 - convert every assigned requirement row into observed completion proof during closeout;
-- update canonical delivery owners from observed evidence;
-- reset volatile checkpoint;
+- seal and verify the completed checklist before updating canonical delivery owners from observed evidence;
+- after archive verification, reset only the matching completed delivery checkpoint and preserve other active or suspended work;
 - leave next phase untouched unless user requests it.
 
 ## Optional OMP settings

@@ -79,6 +79,7 @@ For maintainers of this plugin repository, `npm run test:e2e:omp` creates tempor
 | `/intent-layer-omp:intent-layer-phase` | Create one traceable phase implementation checklist; no validation verdict or implementation |
 | `/intent-layer-omp:intent-layer-validate-phase-plan` | Validate requirement closure, current repository reality, and readiness; no implementation authorization |
 | `/intent-layer-omp:intent-layer-implement` | Implement and validate one authorized phase |
+| `/intent-layer-omp:intent-layer-amend` | Apply the exactly authorized amendment and reconcile affected owners |
 | `/intent-layer-omp:intent-layer-closeout` | Close phase from fresh automated and smoke evidence |
 | `/intent-layer-omp:intent-layer-update-docs` | Update changed canonical owners only |
 | `/intent-layer-omp:intent-layer-recover` | Recover targeted context after interruption/compaction/handoff |

@@ -15,7 +15,8 @@ import {
   withoutFencedBlocks,
 } from './common.mjs';
 
-import { checklistHistory, matchesTestedSnapshot, phaseReferenceState, revisionAvailable, safePlannedPath } from './context-freshness.mjs';
+import { deliveryApproval } from './delivery-approval.mjs';
+import { checklistHistory, unchangedSinceCompletion, revisionText, matchesTestedSnapshot, phaseReferenceState, revisionAvailable, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let fileArgument;
@@ -23,6 +24,7 @@ function parseArguments(argv) {
   let check = false;
   let archive = false;
   let closeout = false;
+  let approvalRecord;
   let printBasis = false;
   let printSeal = false;
   let printProof = false;
@@ -33,6 +35,7 @@ function parseArguments(argv) {
     else if (argument === '--print-basis') printBasis = true;
     else if (argument === '--print-seal') printSeal = true;
     else if (argument === '--print-proof-basis') printProof = true;
+    else if (argument.startsWith('--approval-record=') && argument.slice(18)) approvalRecord = path.resolve(argument.slice(18));
     else if (argument === '--archive') archive = true;
     else if (argument === '--repository') {
       repositoryArgument = argv[index + 1];
@@ -48,7 +51,7 @@ function parseArguments(argv) {
         process.exit(2);
       }
     } else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
+      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--approval-record=<file>] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
@@ -61,7 +64,7 @@ function parseArguments(argv) {
   }
   if (!fileArgument) {
     console.error('Phase checklist path is required.');
-    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
+    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--approval-record=<file>] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
     process.exit(2);
   }
   const repository = repositoryArgument ? path.resolve(repositoryArgument) : undefined;
@@ -70,7 +73,7 @@ function parseArguments(argv) {
     process.exit(2);
   }
   return {
-    closeout, printBasis, printProof, printSeal,
+    closeout, printBasis, printProof, printSeal, approvalRecord,
     file: path.isAbsolute(fileArgument) ? path.resolve(fileArgument) : path.resolve(repository || '.', fileArgument),
     repository,
     check,
@@ -349,6 +352,7 @@ function proofBasis(content, inputs, inputDigest) {
     plan: planDigest(content),
     sections: Object.keys(hashes).sort().map(name => [name, hashes[name]]),
     revision, baselineRevision, inputs, inputDigest,
+    verificationContext: validationField(proof, 'Verification context'),
     rows: matrixRows(proof),
     packageEvidence: [...withoutFencedBlocks(content).matchAll(/^[ \t]*-[ \t]+Evidence:[ \t]*(.*)$/gim)]
       .map(match => match[1].trim()),
@@ -388,7 +392,7 @@ function currentProof(repository, content) {
   }
 }
 
-function prerequisiteIssues(repository, checklist, prerequisites, config, specification) {
+function prerequisiteIssues(repository, checklist, prerequisites, config, specification, evidence, notices) {
   if (!prerequisites) return []; // Invalid field syntax is already a plan issue.
   const issues = [];
   for (const name of prerequisites) {
@@ -407,7 +411,15 @@ function prerequisiteIssues(repository, checklist, prerequisites, config, specif
     }
     const content = readFileSync(file, 'utf8');
     const history = checklistHistory(repository, file);
-    if (!phasePlanState(content).archiveConsistent ||
+    const archive = phasePlanState(content);
+    if (!archive.archiveConsistent && archive.lifecycle === 'completed' &&
+        !/^Archive seal:/im.test(withoutFencedBlocks(h2Section(content, 'completion evidence') || ''))) {
+      const legacy = legacyArchive(repository, file, content, archive, history, evidence?.[name]);
+      if (legacy.issue) issues.push(name + ': ' + legacy.issue);
+      else notices.push(name + ': legacy (unsealed), verified 2.4.0-dev.2 closeout');
+      continue;
+    }
+    if (!archive.archiveConsistent ||
       historyIssues(content, history.completed).length || evidenceRevisionIssues(repository, content).length) {
       issues.push('Prerequisite must have a completed checklist with valid closeout evidence: ' + name);
     }
@@ -415,7 +427,32 @@ function prerequisiteIssues(repository, checklist, prerequisites, config, specif
   return issues;
 }
 
-function completionIssues(content, matrix) {
+function legacyArchive(repository, file, content, archive, history, evidenceFile) {
+  const failures = completionIssues(content, archive.matrix, true);
+  if (!archive.validationConsistent || failures.length) {
+    return { issue: 'Legacy closeout evidence incomplete: ' + (failures[0] || 'invalid plan validation or digest') };
+  }
+  if (!unchangedSinceCompletion(repository, file, history)) return { issue: 'Cannot establish unchanged first completed Git revision' };
+  const manifest = revisionText(repository, history.revision, path.join(repository, 'package.json'));
+  let pinned = false;
+  try {
+    const {dependencies, devDependencies} = JSON.parse(manifest);
+    const versions = [dependencies?.['intent-layer-omp'], devDependencies?.['intent-layer-omp']].filter(Boolean);
+    pinned = versions.length > 0 && versions.every(v => v === '2.4.0-dev.2');
+  } catch { /* A repository can instead provide its closeout-era validation log. */ }
+  if (!pinned && typeof evidenceFile === 'string' && normalizeRepositoryRelativePath(evidenceFile) === evidenceFile) {
+    const log = revisionText(repository, history.revision, path.join(repository,evidenceFile));
+    const record = log && withoutFencedBlocks(log);
+    pinned = Boolean(record && validationField(record,'Plugin version') === '2.4.0-dev.2' &&
+      validationField(record,'Checklist') === history.name && validationField(record,'Validated plan digest') === archive.digest &&
+      validationField(record,'Closeout result') === 'PASS');
+  }
+  if (!pinned) return { issue: 'Legacy-compatible, origin unverified: provide the closeout-era version pin or Legacy closeout evidence path in the dependent plan' };
+  const problems = evidenceRevisionIssues(repository,content);
+  return { issue: problems[0] };
+}
+
+function completionIssues(content, matrix, legacy = false) {
   const visible = withoutFencedBlocks(content);
   const planned = new Set(matrixRows(matrix).map(row => row[0]));
   const issues = [];
@@ -439,28 +476,30 @@ function completionIssues(content, matrix) {
   const expected = new Set([...planned, ...gateIds]);
   const proven = new Set();
   const proof = h2Section(content, 'completion evidence');
-  const seal = validationField(proof, 'Archive seal');
-  const { lifecycle, revision } = phaseReferenceState(content);
-  if (lifecycle === 'active' && seal !== 'pending') {
-    issues.push('Closeout requires one pending Archive seal field before freezing evidence');
-  }
-  if (!evidenceCommitPattern.test(revision || '') &&
-      !concrete(revision?.match(/^unavailable\s*[-:]\s*(.+)$/i)?.[1])) {
-    issues.push('Completed evidence requires an immutable Evidence revision or unavailable - <specific reason>');
-  }
-  if (validationField(proof, 'Integrated spec impact') !== 'NO_AMENDMENT') {
-    issues.push('Integrated spec impact must be NO_AMENDMENT against current approved intent');
-  }
-  const amendment = validationField(proof, 'Applied amendment');
-  if (amendment !== 'none') {
-    if (!/^AMEND-[\w.-]+\s+\S/i.test(amendment || '') ||
-        validationField(validationBlock(content), 'Validated amendment') !== amendment ||
-        !concrete(validationField(proof, 'Amendment approval')) ||
-        validationField(proof, 'Revalidated plan digest') !== planDigest(content)) {
-      issues.push('Record applied amendment ID and revision, original approval locator and revalidated plan digest (or Applied amendment: none)');
+  if (!legacy) {
+    const seal = validationField(proof, 'Archive seal');
+    const { lifecycle, revision } = phaseReferenceState(content);
+    if (lifecycle === 'active' && seal !== 'pending') {
+      issues.push('Closeout requires one pending Archive seal field before freezing evidence');
     }
-  } else if (concrete(validationField(validationBlock(content), 'Validated amendment'))) {
-    issues.push('Applied amendment must match the amendment recorded at formal revalidation');
+    if (!evidenceCommitPattern.test(revision || '') &&
+        !concrete(revision?.match(/^unavailable\s*[-:]\s*(.+)$/i)?.[1])) {
+      issues.push('Completed evidence requires an immutable Evidence revision or unavailable - <specific reason>');
+    }
+    if (validationField(proof, 'Integrated spec impact') !== 'NO_AMENDMENT') {
+      issues.push('Integrated spec impact must be NO_AMENDMENT against current approved intent');
+    }
+    const amendment = validationField(proof, 'Applied amendment');
+    if (amendment !== 'none') {
+      if (!/^AMEND-[\w.-]+\s+\S/i.test(amendment || '') ||
+          validationField(validationBlock(content), 'Validated amendment') !== amendment ||
+          !concrete(validationField(proof, 'Amendment approval')) ||
+          validationField(proof, 'Revalidated plan digest') !== planDigest(content)) {
+        issues.push('Record applied amendment ID and revision, original approval locator and revalidated plan digest (or Applied amendment: none)');
+      }
+    } else if (concrete(validationField(validationBlock(content), 'Validated amendment'))) {
+      issues.push('Applied amendment must match the amendment recorded at formal revalidation');
+    }
   }
   const columns = ['Requirement/gate', 'Implemented or no-change evidence', 'Automated proof', 'Smoke/manual proof', 'Result', 'Date'];
   const rows = matrixRows(proof);
@@ -649,6 +688,14 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
   const targets = new Map();
   const sourceOwners = new Map();
   const assignedIds = new Set();
+  const proseIds = new Set();
+  const assignments = new Set();
+  const assignmentSections = new Map();
+  const sources = [];
+  const phases = new Set();
+  const phasePattern = /^phase\s+(\d+(?:\.\d+)?)\b/i;
+  const phaseKey = (owner, section) => owner + '#' + section.slug;
+  const phaseForScope = new Map();
   let scopeLocators = 0;
   let structuredAssignments = 0;
   const rows = matrixRows(matrix);
@@ -709,15 +756,42 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
         if (!sections?.length) { failure(); continue; }
         if (label === '(phase scope)') {
           const locatorIds = new Set();
+          let hasDeclarations = false;
           for (const region of sections) {
             const scope = withoutFencedBlocks(page.raw.slice(region.start, region.end).join('\n'));
-            for (const line of scope.matchAll(/^\s*(?:[-*]\s+)?Assigned (?:requirement(?:s| IDs)?|constraints):[ \t]*(.+)$/gim)) {
-              for (const id of requirementIds(line[1])) locatorIds.add(id);
+            const key = phaseKey(owner, region);
+            const prior = assignmentSections.get(key);
+            const selectedIds = new Set([...(prior?.ids || []), ...ids]);
+            const assignment = { scope, ids: selectedIds, whole: !ids.length || prior?.whole, declared: prior?.declared || false };
+            assignmentSections.set(key, assignment);
+            for (const line of scope.matchAll(/^\s*(?:[-*]\s+)?Assigned (?:requirements?|requirement IDs|constraints|headings):[ \t]*(.+)$/gim)) {
+              hasDeclarations = assignment.declared = true;
+              for (const token of line[1].split(/[,;]/).map(value => value.trim().replace(/`/g, ''))) {
+                if (requirementIds(token).includes(token)) locatorIds.add(token);
+                else if (/^[^\s#]+#[^\s#]+$/.test(token)) {
+                  const [name, slug] = token.split('#');
+                  assignments.add((owners.get(name) || name) + '#' + slug);
+                } else issues.push('Ambiguous assignment declaration in ' + key + ': ' + token);
+              }
             }
+            // A bounded affirmative list also commits the phase to every named ID.
+            // More complex prose still needs a reviewed assignment for each row.
+            for (const line of scope.split('\n')) {
+              const listed = line.match(/^\s*(?:[-*]\s+)?(?:this (?:phase|delivery)|phase \d+(?:\.\d+)?) (?:includes|implements|owns)\s+(.+?)\.?\s*$/i);
+              if (!listed) continue;
+              const tokens = listed[1].replace(/[\x60]/g, '').split(/\s*(?:,\s*(?:and\s+)?|\s+and\s+)\s*/i);
+              if (tokens.every(token => requirementIds(token).includes(token))) {
+                for (const id of tokens) proseIds.add(id);
+              }
+            }
+            const enclosing = page.sections.find(item => item.level === 2 && phasePattern.test(item.title) &&
+              item.start <= region.start && item.end > region.start);
+            if (enclosing) phaseForScope.set(key, new Set([phaseKey(owner, enclosing)]));
           }
-          if (locatorIds.size) structuredAssignments++;
+          if (hasDeclarations) structuredAssignments++;
           for (const id of locatorIds) assignedIds.add(id);
         }
+        if (kind === 'source' && label !== '(phase scope)') sources.push({ label, owner, sections, ids });
         if (basis) collectSections(page, sections, owner, label, basis);
         if (kind === 'source' && label !== '(phase scope)') for (const id of ids) {
           const identity = owner + '#' + id;
@@ -727,6 +801,86 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
         }
       }
     }
+  }
+  if (scopeReview && scopeSource) {
+    scopeReview.owningPhases = phases;
+    scopeReview.reviewIssues = [];
+    const coveredHeadings = new Set();
+    for (const id of proseIds) {
+      if (![...sourceOwners.keys()].some(owner => owner.endsWith('#' + id)))
+        scopeReview.reviewIssues.push('Affirmative phase assignment has no exact matrix source for ' + id);
+    }
+    for (const {label, owner, sections, ids} of sources) {
+      const keys = sections.map(s => phaseKey(owner, s));
+      const declared = keys.every(key => assignments.has(key));
+      if (declared) keys.forEach(key => coveredHeadings.add(key));
+      if (declared || (ids.length && ids.every(id => assignedIds.has(id)))) continue;
+      if (keys.every(key => {
+        const assignment = assignmentSections.get(key);
+        return assignment && !assignment.declared && (assignment.whole || (ids.length && ids.every(id => assignment.ids.has(id))));
+      })) continue;
+      const review = scopeReview.assignmentReviews?.[label];
+      const origin = assignmentSections.get(review?.source);
+      if ((assignedIds.size || assignments.size) && (!origin || origin.declared)) {
+        issues.push('Matrix source outside declared delivery assignment: ' + label);
+        continue;
+      }
+      const quote = review?.quote;
+      const names = [...ids, ...sections.map(s => s.title)];
+      if (!origin || typeof quote !== 'string' || !quote.trim() || !origin.scope.split('\n').some(line => line.trim() === quote.trim()) ||
+          !names.some(name => quote.toLowerCase().includes(name.toLowerCase())) ||
+          !/\b(?:assigned|includes?|implements?|deliver(?:s|able)?|in scope|must implement|owns)\b/i.test(quote) ||
+          /\b(?:non-goals?|exclude\w*|defer\w*|out of scope|do not|must not|never|not|only for discussion)\b/i.test(quote) ||
+          !keys.every(key => Array.isArray(review.targets) && review.targets.includes(key))) {
+        scopeReview.reviewIssues.push('Missing affirmative reviewed assignment for ' + label);
+      }
+    }
+    for (const key of assignments) if (!coveredHeadings.has(key)) issues.push('Assigned heading has no matrix row: ' + key);
+    const numbered = new Map();
+    const deliveryFiles = specification.specificationProfile === 'modular'
+      ? specification.modules.filter(module => module.role === 'delivery').map(module => module.relativePath)
+      : [specification.rootRelative];
+    for (const file of deliveryFiles) {
+      if (!targets.has(file)) targets.set(file, canonicalPage(readFileSync(path.join(repository,file),'utf8')));
+      const page = targets.get(file);
+      for (const h of page.sections.filter(item => item.level === 2 && phasePattern.test(item.title))) {
+        const phase = phaseKey(file, h);
+        numbered.set(phase, phasePattern.exec(h.title)[1]);
+        const declarations = withoutFencedBlocks(page.raw.slice(h.start,h.end).join('\n'));
+        for (const line of declarations.matchAll(/^\s*(?:[-*]\s+)?Assigned (?:requirements?|requirement IDs|constraints|headings):[ \t]*(.+)$/gim)) {
+          const tokens = line[1].replace(/`/g,'').split(/[,;]/).map(v => v.trim());
+          for (const [key, scope] of assignmentSections) {
+            const identities = scope.ids.size ? [...scope.ids] : [key];
+            const qualified = tokens.map(t => {
+              const [owner, slug] = t.split('#');
+              return slug ? (owners.get(owner) || owner) + '#' + slug : t;
+            });
+            if (qualified.includes(key) || identities.every(id => qualified.includes(id))) {
+              if (!phaseForScope.has(key)) phaseForScope.set(key,new Set());
+              phaseForScope.get(key).add(phase);
+            }
+          }
+        }
+      }
+    }
+    scopeReview.unownedScope = [];
+    if (scopeReview.deliveryNumber) {
+      for (const [key, number] of numbered) {
+        if (number === scopeReview.deliveryNumber && !assignmentSections.has(key))
+          issues.push('Numbered delivery requires its canonical phase assignment: ' + key);
+      }
+    }
+    for (const key of assignmentSections.keys()) {
+      const owners = [...(phaseForScope.get(key) || [])].filter(phase => numbered.has(phase));
+      if (!owners.length) scopeReview.unownedScope.push(key);
+      else for (const phase of owners) {
+        phases.add(phase);
+        if (scopeReview.deliveryNumber && numbered.get(phase) !== scopeReview.deliveryNumber)
+          issues.push('Scope source belongs to a different numbered phase: ' + key);
+      }
+    }
+    if (scopeReview.deliveryNumber && [...numbered.values()].includes(scopeReview.deliveryNumber) &&
+        scopeReview.unownedScope.length) issues.push('Unassigned source for numbered delivery: ' + scopeReview.unownedScope.join(', '));
   }
   if (scopeReview) scopeReview.scopeCoverage = scopeLocators && structuredAssignments === scopeLocators
     ? 'declared assignments checked' : 'semantic review required';
@@ -749,23 +903,13 @@ export function activeScopeIssues(content, state, repository, specification, che
       expected.length !== labels.length || labels.some(label => !expected.includes(label))) {
     issues.push('Scope rows from the approved assignment must match the matrix exactly');
   }
-  const approval = validationField(plan, 'Scope approval');
-  for (const name of specification.canonicalFiles) {
-    const text = readFileSync(path.join(repository, name), 'utf8');
-    const metadata = withoutFencedBlocks(text).split(/^ {0,3}#{2,6}[ \t]/m, 1)[0].replace(/\*\*/g, '');
-    const statuses = [...metadata.matchAll(/^\s*(?:[-*]\s+)?(?:spec(?:ification)?\s+)?(?:status|lifecycle(?: state)?):\s*(.+)$/gim)];
-    for (const [, value] of statuses) {
-      const status = value.trim().replace(/^[`"']|[`"'.]+$/g, '');
-      if (/^(?:approved(?: for implementation)?|implementation[- ]ready|ready for implementation)$/i.test(status)) continue;
-      if (/^conditionally[- ]ready\b/i.test(status) && concrete(approval)) continue;
-      issues.push(`Unapproved or unresolved specification lifecycle in ${name}: ${status}`);
-    }
-    if (!statuses.length && name === specification.rootRelative && !concrete(approval)) {
-      issues.push('Record Scope approval with the exact accepted scope and approval source when lifecycle is not machine-readable');
-    }
-  }
+  state.assignmentReviews = jsonField(validationBlock(content), 'Reviewed assignments');
+  state.deliveryNumber = plan.match(/^#\s+phase\s+(\d+(?:\.\d+)?)\b/im)?.[1];
   state.scopeCoverage = 'semantic review required';
   issues.push(...canonicalRowIssues(state.matrix, repository, checklist, specification, basis, source, state));
+  if (specification.exists) issues.push(...deliveryApproval(repository, specification, source,
+    validationField(plan, 'Scope approval'), state.owningPhases || new Set(), basis, state.approvalRecord, state.unownedScope, checklist,
+    jsonField(validationBlock(content), 'Approval review')));
   return issues;
 }
 
@@ -866,7 +1010,9 @@ function main() {
   }
   const content = readFileSync(options.file, 'utf8');
   const state = phasePlanState(content);
+  state.approvalRecord = options.approvalRecord;
   const basis = new Map();
+  const notices = [];
   const history = options.repository ? checklistHistory(options.repository, options.file) : { status: 'not checked (specify --repository)' };
   const archiveIssues = historyIssues(content, history.completed);
   if (archiveIssues.length) {
@@ -890,7 +1036,9 @@ function main() {
     }
     state.matrixIssues.push(...exitGates(content, new Set(matrixRows(state.matrix).map(row => row[0])), false).issues);
     if (!options.printBasis) {
-      state.matrixIssues.push(...prerequisiteIssues(options.repository, options.file, state.prerequisites, config, spec));
+      state.matrixIssues.push(...(state.reviewIssues || []));
+      state.matrixIssues.push(...prerequisiteIssues(options.repository, options.file, state.prerequisites, config, spec,
+        jsonField(normalizedPlanContent(content), 'Legacy closeout evidence'), notices));
     }
     if (state.matrixIssues.length) state.implementationReady = false;
   }
@@ -933,6 +1081,7 @@ function main() {
     return;
   }
   console.log('=== Phase Plan State ===');
+  for (const notice of notices) console.log('prerequisite: ' + notice);
   console.log(`file: ${options.file}`);
   console.log(`repository: ${options.repository || 'not-specified'}`);
   console.log(`status: ${state.status}`);

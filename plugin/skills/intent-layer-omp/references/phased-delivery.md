@@ -225,15 +225,15 @@ For every correction to completed work, including one absorbed by an existing op
 Close only from fresh evidence:
 
 1. Verify every requirement matrix row has an implemented or evidence-backed no-change disposition and every work-package acceptance condition.
-2. Run required focused and integrated tests.
-3. Exercise phase smoke scenario.
+2. Verify fresh focused and integrated evidence using the closeout command. Rerun checks when inputs, environment, scope or evidence changed or cannot be verified.
+3. Verify the required phase smoke scenario under the same freshness rule.
 4. Run the specification impact gate over the integrated diff and evidence; unresolved or missing verdicts block closeout.
 5. Verify migration, security, accessibility, observability, failure, and recovery obligations.
 6. Convert every matrix row to requirement-level proof containing implementation/no-change evidence, automated proof, smoke/manual proof when applicable, result, and date. Record gates separately; a package checkbox or green full suite alone is not closure.
 7. Resolve or explicitly authorize deferrals.
-8. Update only changed canonical delivery owners; never edit an approved unified file or any file in an approved modular set without separate authorized amendment.
-9. Follow the delivery identity guard in [execution-continuity.md](execution-continuity.md) when updating progress and the checkpoint.
-10. Record the current proof basis and archive the checklist using the closeout command's proof and sealing procedure. Preserve pre-change locators tied to `Baseline revision`.
+8. Record the current proof basis, seal the completed checklist and verify its archive with the closeout command. Preserve pre-change locators tied to `Baseline revision`.
+9. Match the verified archive to the current delivery using [execution-continuity.md](execution-continuity.md). On retry finish only outstanding bookkeeping.
+10. Update only changed delivery owners. Preserve unrelated active focus and suspended pointers.
 11. Reset only this delivery's active checkpoint to idle; preserve unrelated active or suspended work and do not resume it automatically.
 12. Do not begin or pre-plan next phase without user request.
 

@@ -130,8 +130,8 @@ Compare the same tasks before and after the change. Treat repository size, langu
 1. Re-read changed source and active context.
 2. Run focused validation, integrated phase gate, and real smoke scenario when applicable.
 3. Search for superseded names, commands, paths, phases, and status wording.
-4. Update only the canonical owner and pointers that became false.
-5. Record exact phase evidence.
-6. Close every requirement-matrix row with implementation/no-change and test/smoke proof.
-7. Reset checkpoint to idle.
+4. Record exact phase evidence and close every requirement-matrix row with implementation/no-change and test/smoke proof.
+5. Seal the completed checklist and verify the frozen archive with the closeout command.
+6. Update only the canonical owners and pointers whose facts changed. Preserve unrelated progress.
+7. Reset only a checkpoint whose delivery identity matches the verified checklist. Preserve other active and suspended work.
 8. Leave next phase untouched until requested.

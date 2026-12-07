@@ -23,7 +23,7 @@ Use after interruption, compaction, handoff, or unclear repository state. Routin
 
 ## Long-session checkpoint
 
-Save the checkpoint at the boundaries in `references/execution-continuity.md`. Use these fields:
+Save the checkpoint at the boundaries in the installed skill at `skill://{verified-intent-layer-skill-name}/references/execution-continuity.md`. Use these fields:
 
 ```text
 Status: active

@@ -101,6 +101,6 @@ Concerns: <none or concise risk/context request>
    - Resolve conflicts centrally.
    - Run conditional general or security review only when change risk warrants it.
    - Run every deferred slice check against the integrated files and attribute its result to the parent before accepting the slice. Run integrated tests and a real smoke scenario covering the requested outcome.
-   - Update established phase/progress/checkpoint owners from evidence, preserve immutable spec, then reset checkpoint only when complete.
+   - Update established phase/progress/checkpoint owners from evidence, preserve immutable spec, then reset only the matching delivery checkpoint after archive verification. Preserve unrelated active and suspended work.
 
 No mandatory worktrees, commit-per-slice, mandatory TDD, progress ledger, or review subagent after every trivial edit. Use configured isolation when available and useful; without isolation, parallel writes are allowed only on disjoint files.

@@ -24,9 +24,9 @@ export function phaseReferenceState(content) {
   return { completed, lifecycle, revision, baselineRevision };
 }
 
-function git(target, args) {
+function git(target, args, options = {}) {
   return spawnSync('git', ['-C', target, ...args], {
-    windowsHide: true, encoding: 'utf8', timeout: 30_000, maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true, encoding: 'utf8', timeout: 30_000, maxBuffer: 64 * 1024 * 1024, ...options,
   });
 }
 
@@ -58,17 +58,100 @@ export function checklistHistory(target, file) {
     const log = git(root, ['--literal-pathspecs', 'log', '--full-history', '--topo-order', '--reverse',
       '--format=%H', '-z', tip, '--', name]);
     if (log.status !== 0) { status = 'incomplete (unreadable Git history)'; continue; }
-    for (const revision of log.stdout.split('\0').filter(Boolean)) {
-      const entry = git(root, ['--literal-pathspecs', 'ls-tree', '--full-tree', '-z', revision, '--', name]);
-      if (entry.status !== 0) { status = 'incomplete (unreadable Git history)'; continue; }
-      const blob = entry.stdout.match(/^\d+ blob ([a-f\d]+)\t/);
-      if (!blob) continue; // This revision deleted the checklist or replaced it with a directory.
-      const result = git(root, ['cat-file', 'blob', blob[1]]);
-      if (result.status !== 0) { status = 'incomplete (unreadable Git history)'; continue; }
-      if (phaseReferenceState(result.stdout).completed) return { status, completed: result.stdout };
+    const revisions = log.stdout.split('\0').filter(Boolean);
+    for (let start = 0; start < revisions.length; start += 64) {
+      const batch = revisions.slice(start, start + 64);
+      const requests = batch.map(revision => revision + ':' + name);
+      const result = git(root, ['cat-file', '--batch', '-Z'], { encoding: null, input: requests.join('\0') + '\0' });
+      if (result.status !== 0) {
+        // Older Git and oversized batches retain bounded per-object lookup.
+        for (const revision of batch) {
+          const entry = git(root, ['--literal-pathspecs', 'ls-tree', '-z', revision, '--', name]);
+          if (entry.status !== 0) { status = 'incomplete (unreadable Git history)'; continue; }
+          const oid = entry.stdout.match(/^\d+ blob ([a-f\d]+)\t/)?.[1];
+          if (!oid) continue;
+          const blob = git(root, ['cat-file', 'blob', oid]);
+          if (blob.status !== 0) { status = 'incomplete (unreadable Git history)'; continue; }
+          if (phaseReferenceState(blob.stdout).completed) return { status, completed: blob.stdout, revision, name };
+        }
+        continue;
+      }
+      let offset = 0;
+      for (const revision of batch) {
+        const end = result.stdout.indexOf(0, offset);
+        if (end < offset) return { status: 'incomplete (unreadable Git history)' };
+        const header = result.stdout.toString('utf8', offset, end);
+        offset = end + 1;
+        if (header.endsWith(' missing')) continue;
+        const info = header.match(/^[a-f\d]+ (\w+) (\d+)$/);
+        if (!info) return { status: 'incomplete (unreadable Git history)' };
+        const next = offset + Number(info[2]);
+        if (result.stdout[next] !== 0) return { status: 'incomplete (unreadable Git history)' };
+        if (info[1] === 'blob') {
+          const content = result.stdout.toString('utf8', offset, next);
+          if (phaseReferenceState(content).completed) return { status, completed: content, revision, name };
+        }
+        offset = next + 1;
+      }
     }
   }
   return { status };
+}
+
+// Include absent files in a full audit, including a completed custom delivery
+// whose registration was removed with it. Follow actual Git renames forward.
+export function missingArchiveIssues(target, registered = []) {
+  const top = git(target, ['rev-parse', '--show-toplevel']);
+  if (top.status !== 0) return { issues: [], limits: ['Checklist history unavailable'] };
+  const root = top.stdout.trimEnd();
+  const changes = git(root, ['log', '--reverse', '--topo-order', '--full-history', '-m', '--format=', '--name-status', '-z', '-M', '--diff-filter=DR', 'HEAD']);
+  const pending = git(root, ['diff', '--name-status', '-z', '-M', '--diff-filter=DR', 'HEAD']);
+  const limits = new Set();
+  const origins = new Set([...registered].map(name => path.relative(root, path.resolve(target,name)).split(path.sep).join('/')));
+  const redirects = new Map();
+  const issues = [];
+  for (const result of [changes, pending]) {
+    if (result.status !== 0) { limits.add('Checklist deletion history incomplete'); continue; }
+    const fields = result.stdout.split('\0');
+    for (let i = 0; i < fields.length - 1;) {
+      const code = fields[i++].trim();
+      const name = fields[i++];
+      if (!name) break;
+      if (/\.md$/i.test(name)) origins.add(name);
+      if (code.startsWith('R')) redirects.set(name, fields[i++]);
+      else redirects.delete(name);
+    }
+  }
+  if (git(root, ['rev-parse', '--is-shallow-repository']).stdout.trim() === 'true') limits.add('Checklist deletion history incomplete (shallow Git history)');
+  for (const name of origins) {
+    const original = path.join(root,name);
+    if (statSync(original, {throwIfNoEntry: false})?.isFile() || !safePlannedPath(target, original)) continue;
+    const history = checklistHistory(root, original);
+    if (history.status !== 'available') limits.add('Checklist history ' + history.status + ': ' + name);
+    if (!history.completed) continue;
+    const seen = new Set();
+    let dest = name;
+    while (redirects.has(dest) && !seen.has(dest)) { seen.add(dest); dest = redirects.get(dest); }
+    const file = path.join(root,dest);
+    if (dest !== name && existsSync(file) && safePlannedPath(target,file) && statSync(file).isFile() &&
+        readFileSync(file,'utf8').replace(/\r\n/g,'\n') === history.completed.replace(/\r\n/g,'\n')) continue;
+    issues.push('Deleted or replaced completed checklist: ' + name);
+  }
+  return { issues, limits: [...limits] };
+}
+
+export function unchangedSinceCompletion(target, file, history) {
+  if (history.status !== 'available' || !history.revision || !history.completed) return false;
+  const changes = git(target, ['--literal-pathspecs', 'log', '--follow', '-m', '--format=', '--raw', '--no-abbrev',
+    '-z', history.revision + '..HEAD', '--', path.relative(target, file).split(path.sep).join('/')]);
+  if (changes.status !== 0) return false;
+  const fields = changes.stdout.split('\0');
+  for (let i = 0; i < fields.length - 1;) {
+    const row = fields[i++].trim().match(/^:\d+ \d+ ([a-f\d]+) ([a-f\d]+) (R100)$/);
+    if (!row || row[1] !== row[2]) return false;
+    i += 2;
+  }
+  return history.completed.replace(/\r\n/g,'\n') === readFileSync(file,'utf8').replace(/\r\n/g,'\n');
 }
 
 function snapshot(target, revision) {
@@ -171,8 +254,13 @@ export function phaseReferenceLines(content) {
         { text: cells.slice(6).join('|'), planned: false },
       ];
     }
-    const planned = /^(?:\s*-\s+)(?:Target(?:\/non-goals)?|Planned target|File ownership|Tests|Focused validation):/i.test(line);
+    const planned = /^(?:\s*-\s+)(?:Target(?:\/non-goals)?|Planned target|File ownership|Tests|Focused validation|Change|Acceptance):/i.test(line);
     const baseline = section === 'entry conditions and baseline' || /^Repository evidence basis:/i.test(line);
+    if (planned && /^\s*-\s+(?:Change|Acceptance):/i.test(line)) {
+      // An explicitly cited input or evidence path must already exist even on a planned line.
+      const pieces = line.split(/((?:\b(?:existing|current|baseline)\s+(?:file|path|evidence|source)(?:\s*:\s*|\s+))(?:\x60[^\x60\n]+\x60|\[[^\]\n]+\]\([^)]+\)))/gi);
+      return pieces.map((text, index) => ({ text, planned: index % 2 === 0, baseline }));
+    }
     return [{ text: line, planned, baseline }];
   }).flat();
 }

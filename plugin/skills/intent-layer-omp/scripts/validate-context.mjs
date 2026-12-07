@@ -41,7 +41,7 @@ import {
   withoutFencedBlocks,
 } from './common.mjs';
 import { activeScopeIssues, compareBasis, historyIssues, phasePlanState } from './phase-plan-state.mjs';
-import { checklistHistory, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
+import { missingArchiveIssues, checklistHistory, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let targetArgument;
@@ -50,12 +50,18 @@ function parseArguments(argv) {
   let planWrite = false;
   let checklist;
   const routeResults = new Map();
+  const contextFiles = [];
+  const contextNames = [];
+  let approvalRecord;
   for (const argument of argv) {
     if (argument === '--strict') strict = true;
+    else if (argument.startsWith('--context-file=') && argument.slice(15)) contextFiles.push(argument.slice(15));
+    else if (/^--context-name=[^/\\\\]+$/.test(argument)) contextNames.push(argument.slice(15));
+    else if (argument.startsWith('--approval-record=') && argument.slice(18)) approvalRecord = path.resolve(argument.slice(18));
     else if (argument.startsWith('--checklist=') && argument.length > '--checklist='.length) checklist = argument.slice('--checklist='.length);
     else if (/^--(?:available|missing)-route=/.test(argument)) {
       const [, status, route] = argument.match(/^--(available|missing)-route=(.*)$/);
-      if (!/^(?:skill|rule):\/\/[\w@.:-]+(?:\/[\w@.:-]+)*$/.test(route) || (routeResults.has(route) && routeResults.get(route) !== status)) {
+      if (!/^(?:skill|rule):\/\/[\w@.:~-]+(?:\/[\w@.:~-]+)*$/.test(route) || (routeResults.has(route) && routeResults.get(route) !== status)) {
         console.error(`Invalid or conflicting OMP route result: ${argument}`);
         process.exit(2);
       }
@@ -63,16 +69,16 @@ function parseArguments(argv) {
     } else if (argument === '--owners-only') ownersOnly = true;
     else if (argument === '--plan-write') planWrite = true;
     else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.log('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--context-file=<path>] [--context-name=<basename>] [--approval-record=<file>] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--context-file=<path>] [--context-name=<basename>] [--approval-record=<file>] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(2);
     } else if (targetArgument === undefined) targetArgument = argument;
     else {
       console.error(`Unexpected argument: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--context-file=<path>] [--context-name=<basename>] [--approval-record=<file>] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
       process.exit(2);
     }
   }
@@ -80,7 +86,7 @@ function parseArguments(argv) {
     console.error('--plan-write requires --owners-only and --checklist=<path>.');
     process.exit(2);
   }
-  return { target: path.resolve(targetArgument || '.'), strict, ownersOnly, planWrite, checklist, routeResults };
+  return { target: path.resolve(targetArgument || '.'), strict, ownersOnly, planWrite, checklist, routeResults, contextFiles, contextNames, approvalRecord };
 }
 
 const parsedArguments = parseArguments(process.argv.slice(2));
@@ -91,7 +97,7 @@ const projectRoot = findProjectRoot(target);
 const intentConfig = loadIntentLayerConfig(target);
 const specification = resolveSpecification(target, intentConfig);
 
-const ownershipIssues = ownerPathIssues(target, intentConfig, specification, parsedArguments.checklist);
+const ownershipIssues = ownerPathIssues(target, intentConfig, specification, parsedArguments.checklist, parsedArguments);
 if (parsedArguments.ownersOnly) {
   const issues = [...intentConfig.warnings, ...specification.warnings, ...ownershipIssues];
   console.log(`owner_destinations_safe: ${issues.length === 0}`);
@@ -163,6 +169,11 @@ const errors = [...ownershipIssues];
 const warnings = [];
 const unverified = [];
 const unverifiedEvidence = new Set();
+if (parsedArguments.strict) {
+  const { issues, limits } = missingArchiveIssues(target, selectedChecklists);
+  errors.push(...issues);
+  limits.forEach(limit => unverifiedEvidence.add(limit));
+}
 for (const file of selectedChecklists) {
   if (!phaseFiles.includes(file)) errors.push(`Delivery checklist unavailable to audit: ${file}`);
 }
@@ -328,7 +339,7 @@ for (const file of active) {
   const inspectableContent = withoutFencedBlocks(content);
   if (routingSurfaces.includes(file)) {
     for (const line of inspectableContent.split(/\r?\n/)) {
-      for (const match of line.matchAll(/\b(?:skill|rule):\/\/[\w@.:-]+(?:\/[\w@.:-]+)*/g)) {
+      for (const match of line.matchAll(/\b(?:skill|rule):\/\/[\w@.:~-]+(?:\/[\w@.:~-]+)*/g)) {
         const route = match[0].replace(/[.:]+$/, '');
         const status = parsedArguments.routeResults.get(route);
         if (!status) unverifiedEvidence.add(`Unverified OMP route in ${file}: ${route} (check effective cwd, profile and role)`);
@@ -355,7 +366,7 @@ for (const file of active) {
       : historicalUnknown || existsSync(candidate);
     const markdownLinks = links || [...markdownLinkDestinations(referenceText), ...markdownReferenceLinks(referenceText, referenceDefinitions, file, usedReferences, false)];
     for (const link of markdownLinks) {
-      if (!link || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
+      if (!link || link.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
       const withoutAnchor = link.split('#')[0];
       if (/[{}<>]/.test(withoutAnchor)) continue;
       let decoded = withoutAnchor;
@@ -382,7 +393,7 @@ for (const file of active) {
       const withoutAnchor = value.split('#')[0].replace(/[.,;:]$/, '');
       if (!withoutAnchor || /\s|[*?{}<>$|]/.test(withoutAnchor)) continue;
       if (/^[a-z][a-z0-9+.-]*:/i.test(withoutAnchor)) continue;
-      if (/^\/[a-z][a-z0-9:_-]*$/i.test(withoutAnchor)) continue;
+      if (withoutAnchor.startsWith('/')) continue; // Absolute files were checked in context above.
       const contextDirectory = path.dirname(path.join(target, file));
       const firstSegment = withoutAnchor.replace(/^\.\//, '').split('/')[0];
       const knownDirectory = [target, contextDirectory].some((base) => existsSync(path.join(base, firstSegment)));
@@ -535,7 +546,7 @@ for (const file of active.filter((item) => item.startsWith('.omp/rules/') || ite
 }
 
 const normalizedLines = new Map();
-for (const file of active) {
+for (const file of routingSurfaces) {
   for (const rawLine of readSurface(file).split(/\r?\n/)) {
     const line = rawLine.trim().replace(/\s+/g, ' ');
     if (line.length < 100 || /^[-|#`]/.test(line) || !/[a-z]/i.test(line)) continue;
@@ -707,8 +718,10 @@ for (const phaseFile of phaseFiles) {
 
   const matrix = planState.matrix;
   if (matrix && planState.lifecycle !== 'completed') {
+    planState.approvalRecord = parsedArguments.approvalRecord;
     const pins = new Map();
     warnings.push(...activeScopeIssues(content, planState, target, specification, path.join(target, phaseFile), pins));
+    if (['PASS', 'PASS_WITH_WARNINGS'].includes(planState.status)) warnings.push(...(planState.reviewIssues || []));
     if (planState.scopeCoverage === 'semantic review required') {
       unverifiedEvidence.add(`Canonical assignment coverage requires semantic review: ${phaseFile}`);
     }

@@ -8,13 +8,13 @@
 ## Working directory
 
 - Treat active process working directory or isolated workspace as authoritative.
-- Start OMP at the repository root when relying on root `.omp/rules/` routers or `.omp/commands/` commands; these directories are working-directory scoped. From a subtree, read exact routed files when relevant; never create nested `.omp/` copies as a workaround.
+- Start OMP at the repository root when relying on project-local routers or custom commands; these directories are working-directory scoped. From a subtree, read exact routed files when relevant; never create nested `.omp/` copies as a workaround.
 - Never jump to a hardcoded clone or sibling project.
 - Do not edit generated output, vendored dependencies, caches, build artifacts, or secrets.
 
 ## Progressive context loading
 
-1. Read `docs/PROGRESS.md` for current phase, focus, blocker, and latest material validation.
+1. For phase work, use the current phase, focus, blocker, and validation from `docs/PROGRESS.md`. Reuse fresh visible evidence. A small isolated edit needs only its applicable instructions, target and focused proof.
 2. If `docs/CURRENT_TASK.md` is active, match its delivery/goal/scope to the latest request and verify named files and original authorization before resuming. A checkpoint never authorizes unrelated edits; suspend existing work before an authorized task switch.
 3. Read current `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md` only when task belongs to that phase. For recovery, inspect headings and read global guardrails, validation, current package/rows, unmet dependencies and unresolved gates; omit completed-package detail unless needed. Planning, formal validation and closeout still cover the whole required scope.
 4. Before editing, manually read the applicable ancestor `AGENTS.md` lineage, including the nearest node.
@@ -38,10 +38,10 @@ Do not load complete documentation set for routine work.
 | Acceptance/regression verification flows | `docs/SCENARIOS.md` |
 | Term lookup and spec pointers | `docs/GLOSSARY.md` |
 | Phase work/evidence | `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md` |
-| Archived chronology | `docs/history/` |
+| Archived chronology (if present) | {existing history directory} |
 | Mutable visual design | `{design-owner-or-not-applicable}` |
 
-The configured unified file or every file in the approved modular set is immutable during ordinary setup, planning, implementation, closeout, recovery, and documentation sync. Change canonical requirements only through explicitly authorized specification amendment.
+The approved specification is immutable, including every declared module, during ordinary setup, planning, implementation, closeout, recovery, and documentation sync. Change canonical requirements only through explicitly authorized specification amendment.
 
 For any unexpected implementation change, the agent compares the exact change with approved intent and decides `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION`. Continue clear non-amendment work without asking the user to classify it. Stop only affected amendment work, recommend the product outcome when uncertain, and route an exact proposal through `/intent-layer-omp:intent-layer-amend`.
 

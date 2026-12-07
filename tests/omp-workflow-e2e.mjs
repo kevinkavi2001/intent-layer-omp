@@ -137,7 +137,7 @@ try {
   write('smoke.mjs', "import assert from 'node:assert/strict';\nimport {format} from './format.mjs';\nimport {label} from './view.mjs';\nassert.equal(format(),'READY');\nassert.equal(label(),'[READY]');\n");
   write('docs/PROGRESS.md', 'Closed phases 2 and 9. Active CHANGE-export. Phase 12 depends on the format contract. External signoff pending.\n');
   write(checkpoint, 'Status: active\nPhase: CHANGE-export\nNext exact action: implement formatter\n');
-  const oldSpec = '# Approved specification\n## Format\nExport returns ready.\n## Display\nDisplay wraps the exported value in brackets.\n';
+  const oldSpec = '# Approved specification\nStatus: Approved\n## Format\nExport returns ready.\n## Display\nDisplay wraps the exported value in brackets.\n';
   write('docs/SPEC.md', oldSpec);
   write(open, plan('Phase 12', 'CHECK-DISPLAY', 'display', 'format'));
   pin(open);

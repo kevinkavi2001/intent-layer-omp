@@ -10,19 +10,19 @@ Never copy this skill body into sticky project context.
 ## Shared contract
 
 - Inspect repository instructions and current source before changing context. Detect the target stack from its own manifests, tests, configuration, and CI.
-- Before overwriting any delivery owner, resolve its role and run the installed `validate-context.mjs <repository> --owners-only` preflight (include `"--checklist=<resolved-path>"` when creating or updating a phase or follow-up checklist) immediately before the write. Recheck after config, link or worktree changes. Stop on unsafe destinations or historical checklist conflicts.
+- Before a delivery write, run `validate-context.mjs <repository> --owners-only` with the checklist path, active instruction paths and extra basenames (see `references/script-execution.md`). Stop on destination or history conflicts.
 - One fact, one canonical owner. Preserve established equivalent owners. Obtain explicit confirmation before deleting, replacing, or destructively consolidating user-authored context or documentation. Preserve unique guidance during merges.
 - Approved specifications are immutable outside an exactly authorized amendment. Specification approval, plan validation, implementation authorization, and amendment authorization are separate.
 - Keep context small: exact specification ranges, applicable local nodes, and affected owner sections. Reuse unchanged session evidence. Current source owns implementation facts; repository owners own intent/state; configured durable memory supplies historical context.
 - Match checkpoints to current requests and authority before resuming or overwriting. Read the applicable ancestor-node lineage. Load only the needed `references/execution-continuity.md` section for task switching, bounded recovery or follow-up impact.
-- Read matching enabled OMP skills/rules on demand for the active role. Follow workspace instructions, target runtime and authorization. Reuse visible guidance.
+- Read matching enabled OMP skills/rules on demand for the active role. Follow workspace instructions, target runtime and authorization. User authorization bounds the task; effective project rules govern local work. Report competing sources and their consequence, pause only unresolved work, and pass the decision to workers. Rules cannot grant permissions, waive proof or authorize amendments.
 - Never install or configure MCP, graph, memory, models, credentials, telemetry, or external systems. Discover existing capabilities and follow project routing; missing tools use an available fallback or a precise blocker.
 - Parent owns shared contracts, sequencing, integration, and final proof. Delegate only independent slices with disjoint files; children never delegate.
 - An uncertain cause, a first failed evidence-backed fix, or a repeated normalized failure triggers `references/progressive-debugging.md`; stop silent repeated retries and disclose evidence before another attempt.
 
 ## Orient once
 
-Use the already-active root and sticky context. Read the current status owner and only an active checkpoint; read the relevant local nodes before editing. Read `.omp/intent-layer.json` when present for documentProfile, specificationRoot, documentEquivalents, ownerAbsenceWaivers and checklists. Infer unified/modular storage from the specification root.
+Use the injected root and sticky context. For small scoped edits, reuse visible instructions and evidence. For phase work, check current status and an active checkpoint. Read applicable local nodes before editing. Read `.omp/intent-layer.json` for documentProfile, specificationRoot, documentEquivalents, ownerAbsenceWaivers and checklists.
 
 Supported runtime baseline: OMP 18.1.18 or newer; recheck discovery on upgrades. Read `references/omp-surfaces.md` only for setup or discovery questions. At the same depth `.omp/AGENTS.md` shadows standalone `AGENTS.md`; needed provider-managed guidance requires an explicit targeted route. OMP uses separate project/user sticky identities.
 
@@ -40,18 +40,17 @@ For closed work, read Changes after closeout in `references/phased-delivery.md`.
 | `/intent-layer-omp:intent-layer-amend` | `references/spec-impact-gate.md` and `references/spec-integrity.md` for the exact proposal and selected amendment workflow |
 | `/intent-layer-omp:intent-layer-closeout` | Closeout section of `references/phased-delivery.md` when needed; no next-phase authorization |
 | `/intent-layer-omp:intent-layer-update-docs` | `references/staleness-controls.md` only for affected-owner freshness questions |
-| `/intent-layer-omp:intent-layer-recover` | Recovery section of `references/staleness-controls.md` after interruption, compaction, handoff, or unclear state |
+| `/intent-layer-omp:intent-layer-recover` | Bounded plan recovery in `references/execution-continuity.md` after interruption, compaction, handoff, or unclear state |
 | `/intent-layer-omp:delegate-task` | `references/delegation-workflow.md` for task dispatch and result handling |
 
 Additional conditional resources:
 
-- `references/specification-routing.md`: resolving a non-default or modular specification root.
-- `references/spec-impact-gate.md`: possible deviation from approved intent. Agent decides `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION`; continue clear non-amendment work, stop affected amendment work, ask only an unresolved product question.
-- `references/spec-integrity.md`: lifecycle, approved amendment, or coordinated modular revision. Kavash is optional; follow the repository-selected workflow and never load it without authorization.
-- `references/evidence-routing.md`: selecting among available graph, LSP, search, runtime, or memory capabilities.
-- `references/capture-protocol.md`: repository evidence cannot reveal a hidden contract.
-- `references/node-examples.md`: judging whether a semantic local node is useful.
-- `references/script-execution.md`: before first bundled-helper execution. Resolve installed paths with native `realpath` or trusted skill attribution, then run the original files with Node; never transcribe executable source.
+- `references/specification-routing.md` for modular or non-default roots.
+- `references/spec-impact-gate.md` for `NO_AMENDMENT`, `AMENDMENT_REQUIRED` or `NEEDS_PRODUCT_DECISION`.
+- `references/spec-integrity.md` for lifecycle and approved amendments. Use Kavash only when selected and authorized.
+- `references/evidence-routing.md` for graph, LSP, search, runtime and memory selection.
+- `references/capture-protocol.md` for hidden contracts; `references/node-examples.md` for local node decisions.
+- `references/script-execution.md` before first helper execution. Use native realpath or trusted attribution and execute original files.
 
 ## Verification by workflow
 

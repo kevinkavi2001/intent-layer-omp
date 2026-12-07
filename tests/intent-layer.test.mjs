@@ -278,6 +278,7 @@ function createValidModularProject(ecosystem = 'rust') {
       '**Canonical owner:** Engineering owner',
       '',
       '## Phase 1: Readiness',
+      'Assigned headings: readiness#product-behavior',
       '',
       '### Verification',
       '',
@@ -432,11 +433,11 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.4');
-  assert.equal(pluginPackage.version, '2.4.0-dev.4');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.5');
+  assert.equal(pluginPackage.version, '2.4.0-dev.5');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.4');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.4');
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.5');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.5');
   assert.equal(marketplace.plugins[0].source, './plugin');
   assert.equal(Object.hasOwn(pluginPackage, 'omp'), false);
   assert.equal(Object.hasOwn(pluginPackage, 'pi'), false);
@@ -498,6 +499,7 @@ test('materialized phase-plan helper keeps its complete dependency closure', () 
   const materializedPhaseState = path.join(materialized, 'phase-plan-state.mjs');
   try {
     write(root, 'repository/docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', phasePlanFixture());
+    write(root, 'materialized/delivery-approval.mjs', readFileSync(path.join(skillRoot, 'scripts', 'delivery-approval.mjs'), 'utf8'));
     write(root, 'materialized/common.mjs', readFileSync(path.join(skillRoot, 'scripts', 'common.mjs'), 'utf8'));
     write(root, 'materialized/context-freshness.mjs', readFileSync(path.join(skillRoot, 'scripts', 'context-freshness.mjs'), 'utf8'));
     write(root, 'materialized/phase-plan-state.mjs', readFileSync(phaseState, 'utf8'));
@@ -518,7 +520,7 @@ test('materialized context validator keeps its complete dependency closure', () 
   const materialized = path.join(root, 'materialized');
   const materializedValidator = path.join(materialized, 'validate-context.mjs');
   try {
-    for (const name of ['common.mjs', 'phase-plan-state.mjs', 'context-freshness.mjs', 'validate-context.mjs']) {
+    for (const name of ['common.mjs', 'delivery-approval.mjs', 'phase-plan-state.mjs', 'context-freshness.mjs', 'validate-context.mjs']) {
       write(
         root,
         `materialized/${name}`,
@@ -712,7 +714,7 @@ test('makes spec-impact classification agent-owned and Kavash handoff approval-g
   assert.match(implement, /Do not draft or apply the canonical diff, ask for amendment approval/);
   assert.match(amend, /initial proposal pass is read-only by default/i);
   assert.match(amend, /Only with explicit persistence authorization/i);
-  assert.match(amend, /read `skill:\/\/kavash-spec-kit`/i);
+  assert.match(amend, /read the approved, resolved Kavash skill URI/i);
   assert.match(amend, /follow its `Amendment of protected scope` route/i);
   assert.match(amend, /never authorize implementation/i);
   assert.doesNotMatch(implement, /skill:\/\/kavash-spec-kit/);
@@ -2512,6 +2514,7 @@ test('review C1: entry workflows reuse injected roots and keep stale-context fal
 
 function pinnedPlan(root, file, content) {
   const full = path.resolve(root, file);
+  mkdirSync(path.dirname(full), { recursive: true });
   writeFileSync(full, content);
   const basis = run(phaseState, full, '--repository', root, '--print-basis');
   assert.equal(basis.status, 0, basis.stderr);
@@ -2575,7 +2578,7 @@ test('closed delivery IDs reject implementation while an independently validated
 test('custom delivery paths require active lifecycle, full matrix, and real row-specific canonical locations', () => {
   const root = createValidModularProject();
   const file = 'custom/change.md';
-  const draft = phasePlanFixture().replace('Scope source: heading', 'Scope source: readiness heading').replace('`docs/SPEC.md` heading `Product behavior` | docs/SPEC.md#product-behavior', 'readiness#product-behavior | readiness#product-behavior');
+  const draft = phasePlanFixture().replace('Scope source: heading `Product behavior`', 'Scope source: delivery#phase-1-readiness').replace('`docs/SPEC.md` heading `Product behavior` | docs/SPEC.md#product-behavior', 'readiness#product-behavior | readiness#product-behavior');
   write(root, file, draft);
   const pinned = pinnedPlan(root, file, passingPlan(draft)).match(/^Canonical section hashes: .+$/m)[0];
   const check = plan => {
@@ -2701,7 +2704,7 @@ test('a phase can close only with proof for each work package, matrix row and ma
 test('section pins cover nested content and closure while ignoring sibling sections', () => {
   const root = createValidProject();
   const file = 'docs/phases/CHANGE-sections.md';
-  const spec = '# Rules\n\n## Product behavior\nREQ-1: export.\n### Detail\n```txt\nkeep bytes\n```\n## Closure\nKeep old exports readable.\n## Elsewhere\nOne.\n';
+  const spec = '# Rules\nStatus: approved\n\n## Product behavior\nREQ-1: export.\n### Detail\n```txt\nkeep bytes\n```\n## Closure\nKeep old exports readable.\n## Elsewhere\nOne.\n';
   write(root, 'docs/SPEC.md', spec);
   const draft = phasePlanFixture().replace('docs/SPEC.md#product-behavior |', 'docs/SPEC.md#closure |');
   write(root, file, draft);
@@ -2808,7 +2811,7 @@ test('a new assignment, draft lifecycle, or omitted scope row blocks the active 
   const file = 'delivery/export.md';
   const source = '# Spec\nStatus: approved\n## Phase 5\nAssigned requirements: REQ-1\n## Product behavior\nREQ-1: Observe readiness.\n## Consumer\nREQ-2: Read readiness.\n';
   write(root, 'docs/SPEC.md', source);
-  const draft = phasePlanFixture().replace('Scope source: heading `Product behavior`', 'Scope source: docs/SPEC.md#phase-5')
+  const draft = phasePlanFixture().replace('# Phase 1:', '# Phase 5:').replace('Scope source: heading `Product behavior`', 'Scope source: docs/SPEC.md#phase-5')
     .replace('heading `Product behavior` |', 'REQ-1 |');
   write(root, file, draft);
   write(root, file, pinnedPlan(root, file, passingPlan(draft)));
@@ -2970,7 +2973,7 @@ test('closeout rejects carried proof after plan, pinned spec or tested input cha
 test('ambiguity is detected inside one heading and prose scope coverage is reported', () => {
   const root = createValidProject();
   const file = 'docs/phases/PHASE5.md';
-  const draft = phasePlanFixture().replace('Scope source: heading `Product behavior`', 'Scope source: docs/SPEC.md#phase-5')
+  const draft = phasePlanFixture().replace('# Phase 1:', '# Phase 5:').replace('Scope source: heading `Product behavior`', 'Scope source: docs/SPEC.md#phase-5')
     .replace('`docs/SPEC.md` heading `Product behavior`', 'docs/SPEC.md#REQ-1');
   const spec = '# Specification\nStatus: approved\n## Phase 5\nThis phase includes REQ-1 and REQ-2.\n' +
     '## Product behavior\n<a id="REQ-1"></a>\n\nREQ-1: Report readiness.\nREQ-2: Report details.\n';
@@ -2979,6 +2982,7 @@ test('ambiguity is detected inside one heading and prose scope coverage is repor
   const basis = () => run(phaseState, file, '--repository', root, '--print-basis');
   assert.equal(basis().status, 0, basis().stderr);
   assert.match(run(phaseState, file, '--repository', root).stdout, /canonical_scope_coverage: semantic review required/);
+  assert.match(run(phaseState, file, '--repository', root, '--check').stdout, /no exact matrix source for REQ-2/);
   write(root, 'docs/SPEC.md', spec + 'REQ-1: Conceal readiness.\n');
   assert.match(basis().stderr, /Ambiguous canonical requirement definitions/);
 });
@@ -3040,4 +3044,177 @@ test('each template is independently loadable from the index and closes its Mark
     const lines = (document + '\nOutside templates').split(/\r?\n/);
     assert.equal(fencedLineMask(lines).at(-1), false, file);
   }
+});
+
+test('delivery gate reconciles lifecycle with the original exact-scope decision', () => {
+  const root = createValidProject();
+  const file = 'delivery/change.md';
+  const decisionFile = 'docs/DECISIONS.md';
+  const draft = phasePlanFixture().replace('readiness accepted in fixture approval A-1', decisionFile + '#release');
+  const saveSpec = header => write(root, 'docs/SPEC.md', '# Spec\n' + header + '\n## Product behavior\nKeep readiness visible.\n');
+  const original = '# Decisions\n## Release\nDecision: Approved\nApproved scope: heading \x60Product behavior\x60\n';
+  write(root, decisionFile, original);
+  saveSpec('## Document metadata\n| Document status | Launch label |');
+  write(root, file, pinnedPlan(root, file, passingPlan(draft)));
+  const gate = () => run(phaseState, file, '--repository', root, '--check');
+  assert.equal(gate().status, 0);
+  for (const bad of [original.replace('Decision: Approved', 'Decision: Blocked'),
+    original.replace('heading \x60Product behavior\x60', 'docs/SPEC.md#another-heading')]) {
+    write(root, decisionFile, bad);
+    assert.equal(gate().status, 1);
+  }
+  write(root, decisionFile, original);
+  for (const header of ['| Document status | Discovery draft |', '## Overview\nStatus: Draft',
+    'Status: Approved\nCanonical status: Discovery draft', 'Status: Draft\nCanonical status: Approved']) {
+    saveSpec(header);
+    assert.equal(gate().status, 1);
+  }
+  saveSpec('Status: Product sign-off\nCanonical status: Approved');
+  write(root, file, pinnedPlan(root, file, passingPlan(draft)));
+  assert.equal(gate().status, 0);
+});
+
+test('conditional follow-up checks every owning phase, scoped pins and both blocker directions', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/CHANGE-multi.md';
+  const spec = [
+    '# Product','Status: Conditionally ready','Approved by: owner','## Phase 5 Export','Assigned requirements: REQ-1',
+    '## Phase 6 Display','Assigned requirements: REQ-2','## Phase 8 Future','## Contracts',
+    'REQ-1: Export it.','REQ-2: Display it.','## Shared context','Preserve the public format.',
+    '## Implementation Readiness','| Phase | Readiness | Acceptance | Required canonical context | Unresolved decisions |',
+    '|---|---|---|---|---|',
+    ...['phase-5-export','phase-6-display','phase-8-future'].map(slug => '| [Phase](#' + slug + ') | Ready | Accepted | [Shared](#shared-context) | none |'),
+    '## Unresolved Decisions','| Decision | Blocks | Owner | Resolution trigger |','|---|---|---|---|',''
+  ].join('\n');
+  const row1 = '| REQ-1 | docs/SPEC.md#REQ-1 | docs/SPEC.md#phase-8-future | src/lib.rs | src/lib.rs | cargo test | WP-1 |';
+  const row2 = row1.replaceAll('REQ-1','REQ-2');
+  const draft = phasePlanFixture().replace(/^# .+$/m,'# CHANGE-multi')
+    .replace(/^Scope source:.+$/m,'Scope source: docs/SPEC.md#phase-5-export; docs/SPEC.md#phase-6-display')
+    .replace(/^Scope rows:.+$/m,'Scope rows: REQ-1, REQ-2')
+    .replace(/^\| REQ-1 \|.+$/m,row1 + '\n' + row2).replace('Requirement rows: REQ-1','Requirement rows: REQ-1, REQ-2');
+  write(root,'docs/SPEC.md',spec);
+  const pinned = pinnedPlan(root,file,passingPlan(draft));
+  const gate = (text, plan = pinned) => {
+    write(root,'docs/SPEC.md',text);
+    write(root,file,plan);
+    return run(phaseState,file,'--repository',root,'--check');
+  };
+  assert.equal(gate(spec).status, 0);
+  assert.equal(gate(spec.replace(/^(.*#phase-8-future\).*)Accepted/m,'$1Unaccepted')).status, 0);
+  for (const text of [spec.replace(/^(.*#phase-6-display\).*)Accepted/m,'$1Unaccepted'),
+    spec.replace(/^.*\(#phase-5-export\).*$/m,''), spec.replace(/^(.*\(#phase-6-display\).*)$/m,'$1\n$1'),
+    spec + '| UD-1 | [Display](#phase-6-display) | Owner | sign off |\n',
+    spec.replace('Preserve the public format.', 'Use a different format.')]) assert.equal(gate(text).status, 1);
+  write(root,'docs/SPEC.md',spec);
+  const mixed = draft.replace('Scope source: docs/SPEC.md#phase-5-export; docs/SPEC.md#phase-6-display',
+    'Scope source: docs/SPEC.md#phase-5-export; docs/SPEC.md#REQ-2');
+  assert.equal(gate(spec, pinnedPlan(root, file, passingPlan(mixed))).status, 0);
+  const extra = pinned.replace('Scope rows: REQ-1, REQ-2','Scope rows: REQ-1, REQ-2, FUTURE')
+    .replace(row2,row2+'\n'+row1.replace('REQ-1 | docs/SPEC.md#REQ-1','FUTURE | docs/SPEC.md#phase-8-future'));
+  assert.match(gate(spec,extra).stdout,/outside declared delivery assignment: FUTURE/);
+});
+
+test('modular readiness resolves a domain assignment to its delivery module phase', () => {
+  const root = createValidModularProject();
+  const file = 'delivery/change.md';
+  const manifest = 'docs/spec/SPEC.md';
+  for (const name of [manifest, 'docs/spec/delivery-phases.md', 'docs/spec/domains/readiness.md', 'docs/spec/traceability.md']) {
+    const original = readFileSync(path.join(root, name), 'utf8');
+    write(root, name, original.replace('**Status:** Approved', '**Status:** Conditionally ready'));
+  }
+  const manifestText = readFileSync(path.join(root, manifest), 'utf8')
+    .replace('**Status:** Conditionally ready', '**Status:** Conditionally ready\n**Approved by:** Product owner') + [
+      '## Implementation Readiness',
+      '| Phase | Readiness | Acceptance | Required canonical context | Unresolved decisions |',
+      '|---|---|---|---|---|',
+      '| [Delivery](delivery-phases.md#phase-1-readiness) | Ready | Accepted | [Contract](domains/readiness.md#product-behavior) | none |',
+      '## Unresolved Decisions', '| Decision | Blocks | Owner | Resolution trigger |', '|---|---|---|---|', ''
+    ].join('\n');
+  write(root, manifest, manifestText);
+  const draft = phasePlanFixture().replace(/^# .+$/m, '# CHANGE-readiness')
+    .replace('Scope source: heading \x60Product behavior\x60', 'Scope source: readiness#product-behavior')
+    .replace('\x60docs/SPEC.md\x60 heading \x60Product behavior\x60 | docs/SPEC.md#product-behavior', 'readiness#product-behavior | readiness#product-behavior');
+  write(root, file, pinnedPlan(root, file, passingPlan(draft)));
+  const gate = () => run(phaseState, file, '--repository', root, '--check');
+  const ready = gate();
+  assert.equal(ready.status, 0, ready.stdout + ready.stderr);
+  write(root, manifest, manifestText.replace(' | Accepted |', ' | Unaccepted |'));
+  assert.equal(gate().status, 1);
+});
+
+test('standalone and session owner preflight and strict route validation distinguish real destinations', () => {
+  const root = createValidProject();
+  const preflight = (...args) => run(validator,root,'--owners-only',...args);
+  for (const target of ['README.md','.cursor/rules/main.md','.github/instructions/code.md']) {
+    assert.equal(preflight('--checklist='+target).status,1,target);
+  }
+  assert.equal(preflight('--checklist=PROGRESS-CUSTOM.md').status,0);
+  write(root,'docs/CUSTOM_GUIDANCE.md','Rules for the project.');
+  assert.equal(preflight('--checklist=docs/CUSTOM_GUIDANCE.md','--context-name=CUSTOM_GUIDANCE.md').status,1);
+  assert.equal(preflight('--checklist=docs/CUSTOM_GUIDANCE.md','--context-file=docs/CUSTOM_GUIDANCE.md').status,1);
+  write(root,'docs/PROGRESS.md','Current focus: GET /home, visit \x60/lib/widgets\x60 and [upload](/tmp/upload).\n');
+  const rootGuide = readFileSync(path.join(root,'.omp/AGENTS.md'),'utf8');
+  write(root,'.omp/AGENTS.md',rootGuide+'\nUse skill://provider/export~2 when requested.\n');
+  const ok = run(validator,root,'--strict','--available-route=skill://provider/export~2');
+  assert.equal(ok.status,0,ok.stdout + ok.stderr);
+  assert.equal(run(validator,root,'--strict','--missing-route=skill://provider/export~2').status,1);
+});
+
+test('a dev.2 prerequisite needs original version evidence and unchanged proven archive history', () => {
+  const root = createValidProject();
+  const closed = 'docs/phases/PHASE1.md', active = 'docs/phases/CHANGE-dependent.md';
+  const git = (...args) => {
+    const r=spawnSync('git',['-C',root,'-c','user.name=Fixture','-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'});
+    assert.equal(r.status,0,r.stderr);
+  };
+  git('init','-q');
+  const older = phasePlanFixture().replace(/^Scope (?:source|rows|approval):.*\n/gm,'')
+    .replace(/^(?:Archive seal|Integrated spec impact|Applied amendment):.*\n/gm,'');
+  const archive = withProof(passingPlan(older)).replace('Phase lifecycle: active','Phase lifecycle: completed');
+  write(root,closed,archive);
+  const log = 'docs/validation-record.md';
+  write(root,log,'Plugin version: 2.4.0-dev.2\nChecklist: '+closed+'\nValidated plan digest: '+planDigest(older)+'\nCloseout result: PASS\n');
+  git('add','.');git('commit','-qm','original closeout');
+  const draft = phasePlanFixture().replace('Scope rows: REQ-1','Prerequisite checklists: ["'+closed+'"]\nScope rows: REQ-1');
+  function check(plan) {
+    write(root,active,pinnedPlan(root,active,passingPlan(plan)));
+    return run(phaseState,active,'--repository',root,'--check');
+  }
+  assert.match(check(draft).stdout,/origin unverified/i);
+  const withLog = draft.replace('Prerequisite checklists:', 'Legacy closeout evidence: '+JSON.stringify({[closed]:log})+'\nPrerequisite checklists:');
+  const result=check(withLog);
+  assert.equal(result.status,0,result.stdout);
+  assert.match(result.stdout,/legacy \(unsealed\)/);
+  git('mv',closed,'docs/phases/PHASE1-old.md');git('commit','-qm','rename archive');
+  assert.doesNotMatch(run(validator,root,'--strict').stdout,/Deleted or replaced completed checklist/);
+  git('rm','docs/phases/PHASE1-old.md');git('commit','-qm','delete archive');
+  const audit=run(validator,root,'--strict');
+  assert.equal(audit.status,1);
+  assert.match(audit.stdout,/Deleted or replaced completed checklist/);
+});
+
+test('generated root and recovery documents pass strict validation without optional directories', () => {
+  const root = createValidProject();
+  rmSync(path.join(root,'docs/history'), {recursive:true,force:true});
+  for (const [template, file] of [['root-agents','.omp/AGENTS.md'],['session-recovery','docs/SESSION_START.md']]) {
+    const body = readTemplate(template).split('\x60\x60\x60\x60markdown\n')[1].split('\n\x60\x60\x60\x60')[0]
+      .replaceAll('{specification-root}','docs/SPEC.md').replaceAll('{verified-intent-layer-skill-name}','intent-layer-omp');
+    write(root,file,body);
+  }
+  const result = run(validator,root,'--strict');
+  assert.equal(result.status,0,result.stdout + result.stderr);
+});
+
+test('two delivery records can repeat template instructions and describe future files', () => {
+  const root = createValidProject();
+  const boilerplate = 'Follow the original phase plan and require fresh evidence of every observable outcome before closing the active delivery.';
+  const content = phasePlanFixture().replace('## Exit criteria',boilerplate+'\n- Change: create \x60src/future.rs\x60\n- Acceptance: \x60src/future.rs\x60 will provide the new implementation.\n## Exit criteria');
+  for (const phase of ['1','2']) write(root,'docs/phases/PHASE'+phase+'.md',content);
+  const audit = () => run(validator,root,'--strict');
+  const pass = audit();
+  assert.equal(pass.status,0,pass.stdout + pass.stderr);
+  write(root,'docs/phases/PHASE2.md',content.replace('## Exit criteria','Current evidence: \x60src/missing.rs\x60\n## Exit criteria'));
+  assert.match(audit().stdout,/Stale backticked path.*src\/missing.rs/);
+  write(root,'docs/phases/PHASE2.md',content.replace('create \x60src/future.rs\x60','create \x60src/future.rs\x60 from existing file \x60src/missing.rs\x60'));
+  assert.match(audit().stdout,/Stale backticked path.*src\/missing.rs/);
 });

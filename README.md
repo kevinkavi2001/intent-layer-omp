@@ -1,4 +1,4 @@
-# Intent Layer OMP 2.4.0-dev.4
+# Intent Layer OMP 2.4.0-dev.5
 
 Supported OMP baseline: **18.1.18**. The dev.4 native integration and offline workflow probes were checked on **OMP 19.4.3** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
 
@@ -628,6 +628,9 @@ plugin/skills/intent-layer-omp/
   scripts/
 tests/intent-layer.test.mjs
 tests/omp-command-e2e.mjs
+tests/omp-workflow-e2e.mjs
+tests/omp-behavior-e2e.mjs
+tests/omp-domain-e2e.mjs
 tests/skill-eval-cases.json
 tests/evaluate-skill.mjs
 ```

@@ -7,8 +7,6 @@ Default to `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md` for numbered work or `doc
 
 > Deliverable: {observable user/operator outcome}
 
-Planning note: This file owns Phase {N} execution and evidence. It does not own global current status; see `PROGRESS.md`. It cannot change approved behavior.
-
 Baseline revision: {immutable Git commit for pre-change evidence, or unavailable with reason}
 
 Scope source: {exact canonical phase assignment heading or section locator; separate multiple with semicolons}
@@ -25,8 +23,6 @@ Canonical scope:
 - Related scenarios: {IDs}
 - Detailed engineering rules: {sections}
 - Mutable visual design source: {established owner or not applicable}
-
-For a follow-up, include the bounded impact record from `skill://{verified-intent-layer-skill-name}/references/execution-continuity.md`: affected requirements/origins, actual consumers/contracts, stored-data transitions, regression proof, affected open plans and future dependencies, with evidence-backed exclusions. Resolve the installed skill's actual attributed catalog name. This is plan-bearing traceability, not a second graph or status owner.
 
 ## 0. Scope guardrails
 
@@ -50,20 +46,9 @@ For a follow-up, include the bounded impact record from `skill://{verified-inten
 
 ## 3. Requirement implementation matrix
 
-Every in-scope requirement or constraint must have one row. `Required closure` names the dependencies, acceptance criteria, cross-cutting obligations, and non-goals that must travel with the canonical item. `Current repository evidence` records observed pre-change facts, tied to `Baseline revision` when available. Planned execution may intentionally replace them; verify resulting behavior through completion evidence rather than rewriting the baseline. `Planned target` records the future implementation destination and must never be presented as current evidence. Use `N/A - no repository implementation yet` when that is the observed baseline; never invent a current symbol.
-
 | Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |
 |---|---|---|---|---|---|---|
 | {ID or stable local label} | `{root/module + exact heading/ID}` | {dependency/acceptance/cross-cutting/non-goal locators} | `{observed path/symbol/test/config, or N/A with reason}` | `{planned path/symbol/behavior}` | `{test/scenario/gate}` | `{WP-ID, or no-change with proof}` |
-
-Matrix rules:
-
-- Write each canonical source and closure as `module-id#heading-slug`, `repository/path.md#REQ-1`, a Markdown section link, or a named module/path with an exact heading or requirement ID. Separate multiple locators with semicolons. Use `N/A - <specific reason>` for empty closure. Record the helper-generated section hashes once in the validation block.
-
-- Required closure comes from the canonical source graph, not from a summary or remembered phase title.
-- Every row maps to one or more work packages or has an evidence-backed no-change/not-applicable disposition.
-- Every work package cites the rows it implements. No orphan requirement row and no orphan work package is allowed.
-- Canonical requirement text remains in the specification. The matrix stores exact locators and implementation traceability, not a copied shadow specification.
 
 ## 4. Execution graph
 
@@ -124,11 +109,7 @@ Main prerequisite: {shared contract or none}
 
 ## 9. Closeout
 
-1. Require proof for every matrix row, work package, mandatory checkbox and exit criterion; automated and real smoke gates must pass. An external/manual blocker leaves the phase incomplete.
-2. Resolve applicable cross-cutting obligations, approved deferrals and specification impact. Change canonical intent only through a separate authorized amendment.
-3. Run the active closeout gate before marking lifecycle completed, then verify the frozen archive.
-4. Update only changed delivery owners from observed proof. Reset the active checkpoint after archive verification; retain suspended-task pointers and do not resume them automatically.
-5. Do not start the next phase without user request.
+Use the closeout command. After the archive verifies, reset only the checkpoint for this delivery.
 
 ## 10. Phase plan validation
 
@@ -142,8 +123,6 @@ Non-blocking warnings: pending
 Validated at: pending
 Revalidation triggers: canonical scope/version change; material source, contract, path, symbol, dependency, ownership, command, or plan-content change
 
-Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Approved planned changes do not invalidate the pre-change baseline; compare remaining assumptions and expected transitions as defined in `skill://{verified-intent-layer-skill-name}/references/phase-plan-validation.md`. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, fenced suspension records, and the closeout archive note inside `Completion evidence`.
-
 ## Completion evidence
 
 Phase lifecycle: active
@@ -155,11 +134,30 @@ Integrated spec impact: pending
 Applied amendment: pending
 Archive seal: pending
 
-For closeout record the resolved integrated verdict `NO_AMENDMENT` against current intent. Set Applied amendment to `none` or the amendment ID and canonical revision, matching the formal validation block's `Validated amendment:`, with separate `Amendment approval:` locator and `Revalidated plan digest:` matching the current passing plan. Use the closeout command for the proof basis and seal procedure. During closeout, use the exact matrix label or exit ID in column one. Record observed implementation evidence, automated and smoke proof (or `N/A - specific reason` for an inapplicable method), `PASS` and ISO date. Convert every requirement matrix row and every mandatory exit gate into proof rows. Every unfenced plan checkbox is mandatory; use ordinary numbered prose for administrative steps performed after the gate. Do not infer a pass from a completed package checkbox. A fenced suspended checkpoint may live under `### Suspended execution` here without changing approved plan text; it never counts as completion proof.
-
 | Requirement/gate | Implemented or no-change evidence | Automated proof | Smoke/manual proof | Result | Date |
 |---|---|---|---|---|---|
 | {initially empty} | | | | | |
 ````
 
 For a delivery prerequisite, replace the empty array with exact repository-relative checklist paths. At closeout use `Tested inputs: {"paths":["src/file","tests/file"],"deleted":[]}` with the actual checked files and planned removals. Keep the files exact even if the approved checks run repository-wide. Use the closeout command to bind the evidence to its tested scope and validated plan.
+
+## Instructions for preparing the checklist
+
+Planning note: This file owns Phase {N} execution and evidence. It does not own global current status; see `PROGRESS.md`. It cannot change approved behavior.
+
+For a follow-up, include the bounded impact record from `skill://{verified-intent-layer-skill-name}/references/execution-continuity.md`: affected requirements/origins, actual consumers/contracts, stored-data transitions, regression proof, affected open plans and future dependencies, with evidence-backed exclusions. Resolve the installed skill's actual attributed catalog name. This is plan-bearing traceability, not a second graph or status owner.
+
+Every in-scope requirement or constraint must have one row. `Required closure` names the dependencies, acceptance criteria, cross-cutting obligations, and non-goals that must travel with the canonical item. `Current repository evidence` records observed pre-change facts, tied to `Baseline revision` when available. Planned execution may intentionally replace them; verify resulting behavior through completion evidence rather than rewriting the baseline. `Planned target` records the future implementation destination and must never be presented as current evidence. Use `N/A - no repository implementation yet` when that is the observed baseline; never invent a current symbol.
+
+Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Approved planned changes do not invalidate the pre-change baseline; compare remaining assumptions and expected transitions as defined in `skill://{verified-intent-layer-skill-name}/references/phase-plan-validation.md`. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, fenced suspension records, and the closeout archive note inside `Completion evidence`.
+
+For closeout record the resolved integrated verdict `NO_AMENDMENT` against current intent. Set Applied amendment to `none` or the amendment ID and canonical revision, matching the formal validation block's `Validated amendment:`, with separate `Amendment approval:` locator and `Revalidated plan digest:` matching the current passing plan. Use the closeout command for the proof basis and seal procedure. During closeout, use the exact matrix label or exit ID in column one. Record observed implementation evidence, automated and smoke proof (or `N/A - specific reason` for an inapplicable method), `PASS` and ISO date. Convert every requirement matrix row and every mandatory exit gate into proof rows. Every unfenced plan checkbox is mandatory; use ordinary numbered prose for administrative steps performed after the gate. Do not infer a pass from a completed package checkbox. A fenced suspended checkpoint may live under `### Suspended execution` here without changing approved plan text; it never counts as completion proof.
+
+Matrix rules:
+
+- Write each canonical source and closure as `module-id#heading-slug`, `repository/path.md#REQ-1`, a Markdown section link, or a named module/path with an exact heading or requirement ID (for example, `docs/SPEC.md#bulk-export` or the literal word `heading` followed by the backticked title). Separate multiple locators with semicolons. Use `N/A - <specific reason>` for empty closure. Record the helper-generated section hashes once in the validation block.
+
+- Required closure comes from the canonical source graph, not from a summary or remembered phase title.
+- Every row maps to one or more work packages or has an evidence-backed no-change/not-applicable disposition.
+- Every work package cites the rows it implements. No orphan requirement row and no orphan work package is allowed.
+- Canonical requirement text remains in the specification. The matrix stores exact locators and implementation traceability, not a copied shadow specification.

@@ -1,0 +1,189 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { markdownTargets, normalizeRepositoryRelativePath, withoutFencedBlocks } from './common.mjs';
+
+const clean = value => value.replace(/[*\x60]/g, '').trim();
+const stateName = value => clean(value).replace(/\.$/, '').toLowerCase();
+const states = new Set(['approved', 'conditionally ready', 'discovery draft']);
+
+function lifecycle(text) {
+  const display = new Set();
+  const canonical = new Set();
+  let metadata = true;
+  const secondary = new Set();
+  for (const raw of withoutFencedBlocks(text).split(/\r?\n/)) {
+    const heading = raw.match(/^#{2,6}\s+(.+)/);
+    if (heading) metadata = /^(?:(?:document|specification)\s+)?(?:metadata|overview|status|lifecycle|document control)\s*$/i.test(clean(heading[1]));
+    const line = clean(raw).replace(/^[-*]\s+/, '');
+    const match = line.match(/^(?:\|\s*)?(canonical status|(?:(?:spec(?:ification)?|document)\s+)?(?:status|lifecycle(?: state)?))\s*(?::\s*|\|\s*)([^|]+?)(?:\s*\|)?$/i);
+    if (match) {
+      const field = match[1].toLowerCase();
+      const target = field === 'canonical status' ? canonical : metadata || /^(?:spec|document)/.test(field) ? display : secondary;
+      target.add(stateName(match[2]));
+    }
+  }
+  if (!display.size) for (const candidate of secondary) display.add(candidate);
+  const [label] = display;
+  const [mapping] = canonical;
+  if (display.size > 1 || canonical.size > 1 || (mapping && (!label || !states.has(mapping) || (states.has(label) && label !== mapping)))) return 'conflict';
+  const refused = /^(?:draft|discovery draft|rejected|blocked|unapproved|unaccepted|not approved)\b/i.test(label || '');
+  if (refused) return mapping && mapping !== 'discovery draft' ? 'conflict' : 'discovery draft';
+  if (mapping) return mapping;
+  if (['approved for implementation', 'ready for implementation', 'implementation-ready'].includes(label)) return 'approved';
+  return label || 'unrecognized';
+}
+
+function indexDocument(text) {
+  const headings = markdownTargets(text).sections;
+  const sections = new Map();
+  const stack = [];
+  const lines = text.split(/\r?\n/);
+  for (const heading of headings) {
+    while (stack.length && stack.at(-1).level >= heading.level) stack.pop().end = heading.start;
+    const item = { ...heading, end: lines.length };
+    stack.push(item);
+    sections.set(item.slug, item);
+  }
+  return { text, sections, lines };
+}
+
+function section(document, slug) {
+  const range = document.sections.get(slug);
+  return range && document.lines.slice(range.start, range.end).join('\n');
+}
+
+function pin(basis, key, value) {
+  if (basis) basis.set(key, { hash: createHash('sha256').update(value).digest('hex'), rows: new Set(['delivery approval']) });
+}
+
+function links(cell, rootFile, texts) {
+  const result = [];
+  for (const match of cell.matchAll(/\[[^\]\n]+\]\(\s*(?:<([^>]+)>|([^\s)]+))\s*\)/g)) {
+    let name, slug;
+    const [rawName, rawSlug, extra] = (match[1] || match[2]).split('#');
+    if (!rawSlug || extra !== undefined) return [];
+    try {
+      name = decodeURIComponent(rawName);
+      slug = decodeURIComponent(rawSlug);
+    } catch { return []; }
+    const file = name ? path.posix.normalize(path.posix.join(path.posix.dirname(rootFile), name)) : rootFile;
+    if (!texts.get(file)?.sections.has(slug)) return [];
+    result.push({ file, slug });
+  }
+  return result;
+}
+
+function table(document, title, columns) {
+  const matches = [...document.sections.values()].filter(h => h.level === 2 && h.title === title);
+  if (matches.length !== 1) return undefined;
+  const body = withoutFencedBlocks(section(document, matches[0].slug)).split('\n').slice(1);
+  const lines = body.filter(line => /^\s*\|/.test(line)).map(line =>
+    line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim()));
+  const [header, divider, ...rows] = lines;
+  if (header?.map(c => clean(c).toLowerCase()).join('|') !== columns || divider?.length !== header.length ||
+      !divider.every(c => /^:?-{3,}:?$/.test(c)) || rows.some(row => row.length !== header.length || row.some(c => !c))) return undefined;
+  return rows;
+}
+
+function conditionalReadiness(spec, texts, phases, basis) {
+  const root = spec.rootRelative;
+  const metadata = withoutFencedBlocks(texts.get(root).text).split(/^\s*##\s/m, 1)[0].replace(/[*\x60]/g, '');
+  const authorities = [...metadata.matchAll(/^\s*(?:[-*]\s+)?Approved by:[ \t]*(.+)$/gim)];
+  if (authorities.length !== 1 || /^(?:pending|tbd|none|unknown|n\/a|\{)/i.test(authorities[0][1].trim()))
+    return ['Conditional scope requires the original Approved by authority'];
+  pin(basis, 'approval-authority:' + root, authorities[0][1].trim());
+  const readiness = table(texts.get(root), 'implementation readiness', 'phase|readiness|acceptance|required canonical context|unresolved decisions');
+  const decisions = table(texts.get(root), 'unresolved decisions', 'decision|blocks|owner|resolution trigger');
+  if (!readiness || !decisions) return ['Missing or malformed Implementation Readiness or Unresolved Decisions table'];
+  const settled = new Set();
+  const issues = [];
+  for (const row of readiness) {
+    const targets = links(row[0], root, texts);
+    const heading = targets.length === 1 && texts.get(targets[0].file).sections.get(targets[0].slug);
+    if (!heading || heading.level !== 2 || !/^phase\s+\d+\b/i.test(heading.title)) {
+      issues.push('Unresolved or ambiguous readiness phase: ' + row[0]);
+      continue;
+    }
+    const key = targets[0].file + '#' + targets[0].slug;
+    if (!phases.has(key)) continue;
+    if (settled.has(key)) issues.push('Duplicate readiness row for ' + key);
+    settled.add(key);
+    const context = links(row[3], root, texts);
+    if (clean(row[1]).toLowerCase() !== 'ready' || clean(row[2]).toLowerCase() !== 'accepted' || clean(row[4]).toLowerCase() !== 'none' || !context.length)
+      issues.push('Require Ready, Accepted, resolved canonical context and no blockers for ' + key);
+    pin(basis, 'readiness:' + key, JSON.stringify(row));
+    for (const {file, slug} of context) pin(basis, 'approval-context:' + file + '#' + slug, section(texts.get(file), slug));
+  }
+  if (!phases.size) issues.push('Cannot resolve owning phase for conditional implementation');
+  for (const key of phases) if (!settled.has(key)) issues.push('Missing readiness row for ' + key);
+  for (const row of decisions) {
+    const targets = links(row[1], root, texts);
+    if (!targets.length) issues.push('Unresolved blocked phase in decision ' + row[0]);
+    if (targets.some(t => phases.has(t.file + '#' + t.slug))) issues.push('Unresolved decision blocks this delivery: ' + row[0]);
+  }
+  return issues;
+}
+
+function decisionIssues(repository, locator, scope, basis, external, checklist, review) {
+  const match = locator?.match(/^([^#]+)#([^#\s]+)$/);
+  if (!match) return ['Scope approval requires an independently verifiable affirmative decision and exact scope locator'];
+  const [, name, slug] = match;
+  try {
+    let file;
+    if (name === 'external') {
+      if (!external) throw Error('supply the original --approval-record=<file> for this session');
+      file = external;
+    } else {
+      if (!normalizeRepositoryRelativePath(name) || !/\.md$/i.test(name)) throw Error('invalid repository decision path');
+      file = realpathSync(path.resolve(repository, name));
+      const rel = path.relative(realpathSync(repository), file);
+      if (rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) throw Error('decision is outside repository');
+    }
+    const record = statSync(file, { bigint: true });
+    const plan = statSync(checklist, { bigint: true });
+    if (realpathSync(file) === realpathSync(checklist) || (record.ino && record.ino === plan.ino && record.dev === plan.dev)) throw Error('the checklist cannot approve its own scope');
+    const original = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    const evidence = name === 'external' && slug === '@record' ? original : section(indexDocument(original), slug);
+    if (!evidence) throw Error('missing decision heading');
+    const body = withoutFencedBlocks(evidence);
+    const verdicts = [...body.matchAll(/^(?:Decision|Approval):[ \t]*(.+)$/gmi)];
+    const scopes = [...body.matchAll(/^Approved scope:[ \t]*(.+)$/gmi)];
+    const parts = value => value.split(';').map(s => s.trim()).sort().join(';');
+    if (verdicts.length || scopes.length) {
+      if (verdicts.length !== 1 || !/^(approved|accepted)$/i.test(verdicts[0][1].trim()) ||
+          scopes.length !== 1 || parts(scopes[0][1]) !== parts(scope || '')) throw Error('decision does not affirm this exact scope');
+    } else {
+      // Formal review can interpret an original nonstandard decision. Bind the complete
+      // statement and its named subjects to this plan without trusting a checklist assertion.
+      const paragraph = review?.quote;
+      const names = (scope || '').split(';').map(s => s.trim());
+      const approved = typeof paragraph === 'string' &&
+        /^(?:(?:I|we)\s+(?:explicitly\s+)?(?:approve|accept)\b|(?:approved|accepted)\s+(?:scope|for implementation)\b)/i.test(paragraph.trim()) &&
+        !/\b(?:not|never|unaccepted|unapproved|blocked|pending|awaiting|draft|discussion only|except|unless|conditional(?:ly)?)\b/i.test(paragraph);
+      if (!approved || !body.split(/\n\s*\n/).some(block => block.trim() === paragraph.trim()) ||
+          review?.source !== locator || !names.every(name => {
+            const subject = review?.subjects?.[name];
+            return typeof subject === 'string' && subject.trim().length > 1 && paragraph.includes(subject);
+          })) throw Error('missing reviewed affirmative original decision for the assigned scope');
+    }
+    pin(basis, 'approval:' + locator, evidence);
+    return [];
+  } catch (error) { return ['Unverified scope approval: ' + error.message]; }
+}
+
+export function deliveryApproval(repository, spec, scope, approval, phases, basis, external, unowned = [], checklist, review) {
+  const texts = new Map(spec.canonicalFiles.map(file => [file, indexDocument(readFileSync(path.join(repository, file), 'utf8'))]));
+  const recognized = new Set([...texts.values()].map(document => lifecycle(document.text)));
+  if (recognized.has('conflict') || recognized.has('discovery draft') || (recognized.size > 1 && spec.specificationProfile === 'modular'))
+    return ['Unapproved or conflicting specification lifecycle'];
+  if (approval && !/^[^\s#]+#[^#\s]+$/.test(approval) &&
+      /\b(?:not approved|not accepted|unapproved|unaccepted|rejected|pending|blocked|awaiting (?:approval|sign-off))\b/i.test(approval))
+    return ['Scope approval records a refusal or pending approval'];
+  if (recognized.has('conditionally ready')) {
+    if (unowned.length) return ['Cannot resolve owning phase for ' + unowned.join(', ')];
+    return conditionalReadiness(spec, texts, phases, basis);
+  }
+  if (!recognized.has('approved')) return decisionIssues(repository, approval, scope, basis, external, checklist, review);
+  return [];
+}

@@ -433,8 +433,18 @@ export function containsChangingStatus(content) {
 }
 
 export function hardcodedAbsolutePaths(content) {
-  HARDCODED_ABSOLUTE_PATH_PATTERN.lastIndex = 0;
-  return String(content ?? '').match(HARDCODED_ABSOLUTE_PATH_PATTERN) || [];
+  const paths = [];
+  for (const line of String(content ?? '').split(/\r?\n/)) {
+    for (const match of line.matchAll(new RegExp(HARDCODED_ABSOLUTE_PATH_PATTERN.source, 'g'))) {
+      const value = match[0];
+      const before = line.slice(0, match.index);
+      // Slash-leading web paths and OMP commands have no filesystem identity by themselves.
+      const web = /(?:\b(?:route|url|endpoint|navigate to|visit|GET|POST|PUT|PATCH|DELETE)\s*[:=]?\s*[`"']?|\]\()$/i.test(before);
+      const filesystem = /\b(?:read|file|directory|filesystem|clone|path|cd|write to|stored in)\s*[:=]?\s*[`"']?$/i.test(before);
+      if (!value.startsWith('/') || (!web && (filesystem || /^\/(?:usr\/(?:bin|lib)|Users\/[^/]+\/|home\/[^/]+\/)/.test(value)))) paths.push(value);
+    }
+  }
+  return paths;
 }
 
 export function specificationExecutionHeadings(content) {
@@ -779,8 +789,10 @@ function ownerDestination(root, name) {
   return { physical, identity: process.platform === 'win32' ? physical.toLowerCase() : physical };
 }
 
-function deliveryDocument(root, file, role) {
+function deliveryDocument(root, file, role, extraNames) {
   const relative = toPosix(path.relative(root, file));
+  if (/^(?:README|CONTRIBUTING)\.md$/i.test(relative) || /(?:^|\/)(?:\.cursor\/rules|\.github\/instructions|\.windsurf\/rules)\//i.test(relative)) return false;
+  if (extraNames.has(path.basename(file).toLowerCase()) && !(relative === role && ['docs/AGENTS.md', 'docs/RULES.md'].includes(role))) return false;
   if (!/\.md$/i.test(relative) || /(?:^|\/)(?:\.git|\.omp|\.agents|\.codex|\.claude|node_modules|vendor)\//i.test(relative)) return false;
   const basename = path.basename(file).toLowerCase();
   if (basename === 'agents.md') {
@@ -790,7 +802,17 @@ function deliveryDocument(root, file, role) {
   return !['skill.md', 'claude.md', 'gemini.md', 'copilot-instructions.md'].includes(basename);
 }
 
-export function ownerPathIssues(root, config, specification, checklist) {
+export function ownerPathIssues(root, config, specification, checklist, { contextFiles = [], contextNames = [] } = {}) {
+  const extraNames = new Set(contextNames.map(name => name.toLowerCase()));
+  const protectedFiles = new Set();
+  for (const name of contextFiles) {
+    const full = path.resolve(root, name);
+    protectedFiles.add(process.platform === 'win32' ? full.toLowerCase() : full);
+    if (existsSync(full)) {
+      const actual = realpathSync(full);
+      protectedFiles.add(process.platform === 'win32' ? actual.toLowerCase() : actual);
+    }
+  }
   const issues = [];
   const seen = new Map();
   const rootGuides = new Set(ROOT_CONTEXT_CANDIDATES.filter(name => name !== '.omp/RULES.md'));
@@ -808,8 +830,11 @@ export function ownerPathIssues(root, config, specification, checklist) {
     try {
       const { physical, identity, multipleLinks } = ownerDestination(root, name);
       if (role === 'delivery checklist' || EQUIVALENT_DOCUMENT_OWNERS.includes(role)) {
-        if (multipleLinks || !deliveryDocument(root, path.resolve(root, name), role) ||
-            !deliveryDocument(realpathSync(root), physical, role)) {
+        const dedicatedGuide = ['docs/AGENTS.md', 'docs/RULES.md'].includes(role) &&
+          toPosix(path.relative(realpathSync(root), physical)) === role && name === role;
+        if (multipleLinks || (!dedicatedGuide && protectedFiles.has(process.platform === 'win32' ? physical.toLowerCase() : physical)) ||
+            !deliveryDocument(root, path.resolve(root, name), role, extraNames) ||
+            !deliveryDocument(realpathSync(root), physical, role, extraNames)) {
           throw new Error('expected a dedicated Markdown document outside reserved instruction and configuration surfaces');
         }
       }
