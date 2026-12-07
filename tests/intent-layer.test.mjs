@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { archiveSeal, canonicalRowIssues, phasePlanState, planDigest, VALIDATION_FIELDS } from '../plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs';
+import { archiveSeal, assignmentTokens, canonicalRowIssues, phasePlanState, planDigest, VALIDATION_FIELDS } from '../plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs';
 import { matchesTestedSnapshot, revisionContains, inspectCommands, safePlannedPath, phaseReferenceState } from '../plugin/skills/intent-layer-omp/scripts/context-freshness.mjs';
 import {
   activeOmpAgentDirectory,
@@ -13,6 +13,7 @@ import {
   ompRuleShadowing,
   createDirectoryInventory,
   fencedLineMask,
+  hardcodedAbsolutePaths,
   readGitignore,
   resolveSpecification,
   walkFiles,
@@ -433,11 +434,11 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.5');
-  assert.equal(pluginPackage.version, '2.4.0-dev.5');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.6');
+  assert.equal(pluginPackage.version, '2.4.0-dev.6');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.5');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.5');
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.6');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.6');
   assert.equal(marketplace.plugins[0].source, './plugin');
   assert.equal(Object.hasOwn(pluginPackage, 'omp'), false);
   assert.equal(Object.hasOwn(pluginPackage, 'pi'), false);
@@ -2578,7 +2579,10 @@ test('closed delivery IDs reject implementation while an independently validated
 test('custom delivery paths require active lifecycle, full matrix, and real row-specific canonical locations', () => {
   const root = createValidModularProject();
   const file = 'custom/change.md';
-  const draft = phasePlanFixture().replace('Scope source: heading `Product behavior`', 'Scope source: delivery#phase-1-readiness').replace('`docs/SPEC.md` heading `Product behavior` | docs/SPEC.md#product-behavior', 'readiness#product-behavior | readiness#product-behavior');
+  // The traceability module assigns RDY-001 to this phase, so the plan carries its row.
+  const draft = phasePlanFixture().replace('Scope source: heading `Product behavior`', 'Scope source: delivery#phase-1-readiness').replace('`docs/SPEC.md` heading `Product behavior` | docs/SPEC.md#product-behavior', 'readiness#product-behavior | readiness#product-behavior')
+    .replace('Scope rows: REQ-1', 'Scope rows: REQ-1, RDY-001').replace('- Requirement rows: REQ-1', '- Requirement rows: REQ-1, RDY-001')
+    .replace(/^(\| REQ-1 \|.+)$/m, '$1\n| RDY-001 | readiness#RDY-001 | readiness#product-behavior | `src/lib.rs` symbol `READY` | `src/lib.rs` symbol `READY` | `cargo test` | WP-1 |');
   write(root, file, draft);
   const pinned = pinnedPlan(root, file, passingPlan(draft)).match(/^Canonical section hashes: .+$/m)[0];
   const check = plan => {
@@ -3056,12 +3060,20 @@ test('delivery gate reconciles lifecycle with the original exact-scope decision'
   write(root, decisionFile, original);
   saveSpec('## Document metadata\n| Document status | Launch label |');
   write(root, file, pinnedPlan(root, file, passingPlan(draft)));
-  const gate = () => run(phaseState, file, '--repository', root, '--check');
-  assert.equal(gate().status, 0);
+  const gate = (...flags) => run(phaseState, file, '--repository', root, '--check', ...flags);
+  // A decision record shows what was decided, never who decided it: the user confirms that per run.
+  const unconfirmed = gate();
+  assert.equal(unconfirmed.status, 1);
+  const token = unconfirmed.stdout.match(/^confirmation_required: ([a-f0-9]{16}) /m)[1];
+  assert.match(unconfirmed.stdout, new RegExp('User confirmation required \\(' + token + '\\)'));
+  assert.equal(gate('--user-confirmed=' + '0'.repeat(16)).status, 1);
+  const confirmed = gate('--user-confirmed=' + token);
+  assert.equal(confirmed.status, 0, confirmed.stdout);
+  assert.match(confirmed.stdout, new RegExp('^confirmation_supplied: ' + token, 'm'));
   for (const bad of [original.replace('Decision: Approved', 'Decision: Blocked'),
     original.replace('heading \x60Product behavior\x60', 'docs/SPEC.md#another-heading')]) {
     write(root, decisionFile, bad);
-    assert.equal(gate().status, 1);
+    assert.equal(gate('--user-confirmed=' + token).status, 1);
   }
   write(root, decisionFile, original);
   for (const header of ['| Document status | Discovery draft |', '## Overview\nStatus: Draft',
@@ -3217,4 +3229,341 @@ test('two delivery records can repeat template instructions and describe future 
   assert.match(audit().stdout,/Stale backticked path.*src\/missing.rs/);
   write(root,'docs/phases/PHASE2.md',content.replace('create \x60src/future.rs\x60','create \x60src/future.rs\x60 from existing file \x60src/missing.rs\x60'));
   assert.match(audit().stdout,/Stale backticked path.*src\/missing.rs/);
+});
+
+// ---- 2.4.0-dev.6 regressions ----
+
+function gatePlan({ title, source, rows, approval, header = [], extra = [] }) {
+  const labels = rows.map(row => row[0]).join(', ');
+  return [
+    '# ' + title + ' - Implementation Checklist', '', 'Scope source: ' + source, 'Scope rows: ' + labels,
+    ...(approval ? ['Scope approval: ' + approval] : []), ...header, '',
+    '## 3. Requirement implementation matrix', '',
+    '| Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |',
+    '|---|---|---|---|---|---|---|',
+    ...rows.map(([label, locator]) => '| ' + label + ' | ' + locator + ' | N/A - self-contained | `src/lib.rs` symbol `READY` | `src/lib.rs` symbol `READY` | `cargo test` | WP-1 |'), '',
+    '## 5. Work packages', '', '### WP-1: Behavior', '', '- [ ] Implementation complete.', '- Requirement rows: ' + labels,
+    '- Acceptance: behavior remains observable.', '- Evidence: pending', '',
+    '## Exit criteria', '- [ ] EXIT-1: read the result.', '',
+    '## 10. Phase plan validation', '', 'Status: NOT_VALIDATED', 'Validated plan digest: pending',
+    'Specification basis: `docs/SPEC.md` exact phase and requirement sections', 'Repository evidence basis: `src/lib.rs` inspected',
+    'Blocking findings: none', 'Non-blocking warnings: none', 'Validated at: 2026-12-07', ...extra,
+    'Revalidation triggers: material scope, source, contract or plan change', '',
+    '## Completion evidence', 'Phase lifecycle: active', 'Integrated spec impact: pending', 'Applied amendment: pending', 'Archive seal: pending',
+    'Evidence revision: unavailable - disposable test project has no implementation commit', '',
+    '| Requirement/gate | Implemented or no-change evidence | Automated proof | Smoke/manual proof | Result | Date |', '|---|---|---|---|---|---|', '| initially empty | | | | | |', '',
+  ].join('\n');
+}
+
+// Validate, pin when the helper can, then run the implementation gate.
+function checkGate(root, file, options, ...flags) {
+  const plan = passingPlan(gatePlan(options));
+  write(root, file, plan);
+  const basis = run(phaseState, file, '--repository', root, '--print-basis');
+  if (basis.status === 0) write(root, file, plan.replace('Revalidation triggers:', basis.stdout.trim() + '\nRevalidation triggers:'));
+  return run(phaseState, file, '--repository', root, '--check', ...flags);
+}
+
+// A conditionally ready unified specification written to the Kavash phase template.
+function kavashSpec({ scope = '- Create and list tasks (FR-001, FR-002).', traceability = true } = {}) {
+  return [
+    '# Tasks Spec', '', '**Status:** Conditionally ready', '**Spec version:** 1.0', '**Last approved:** 2026-10-15', '**Approved by:** Product owner', '',
+    '## Requirements', '', '### FR-001 Create task', '', 'The user can create a task.', '', '### FR-002 List tasks', '', 'The user can list tasks.', '',
+    '### FR-010 Sync tasks', '', 'Tasks sync across devices.', '',
+    '## Storage and data lifecycle', '', 'Tasks persist locally.', '', '## Synchronization', '', 'Sync boundary.', '',
+    '## Phase 1: Local storage', '', '> "Users can save tasks locally"', '', '### Scope', '', '**In scope**', '', scope, '',
+    '**Out of scope**', '', '- Sync (FR-010).', '',
+    '### Required Canonical Context', '', '- [FR-001](#fr-001-create-task), [FR-002](#fr-002-list-tasks)', '- [Storage contract](#storage-and-data-lifecycle)', '',
+    '### Deliverable', '', 'Users can save tasks locally.', '',
+    '## Phase 2: Sync', '', 'Candidate outcome: tasks sync.', '',
+    ...(traceability ? ['## Requirement Traceability', '',
+      '| Requirement/Outcome | Source | Spec location | Phase | Verification |', '|---|---|---|---|---|',
+      '| FR-001 | Interview | [Create task](#fr-001-create-task) | Phase 1 | Manual review |',
+      '| FR-002 | Interview | [List tasks](#fr-002-list-tasks) | [Phase 1](#phase-1-local-storage) | Manual review |',
+      '| FR-010 | Interview | [Sync tasks](#fr-010-sync-tasks) | Phase 2 | Manual review |', ''] : []),
+    '## Implementation Readiness', '',
+    '| Phase | Readiness | Acceptance | Required canonical context | Unresolved decisions |', '|---|---|---|---|---|',
+    '| [Phase 1](#phase-1-local-storage) | Ready | Accepted | [Storage contract](#storage-and-data-lifecycle) | none |',
+    '| [Phase 2](#phase-2-sync) | Blocked | Unaccepted | [Sync boundary](#synchronization) | UD-001 |', '',
+    '## Unresolved Decisions', '', '| Decision | Blocks | Owner | Resolution trigger |', '|---|---|---|---|',
+    '| UD-001 | [Phase 2](#phase-2-sync) | Product owner | Accept conflict policy before promoting sync |', '',
+  ].join('\n');
+}
+
+const kavashRows = [['FR-001', 'docs/SPEC.md#FR-001'], ['FR-002', 'docs/SPEC.md#FR-002']];
+const kavashPhase = { title: 'Phase 1: Local storage', source: 'docs/SPEC.md#phase-1-local-storage', rows: kavashRows };
+
+test('a Kavash phase takes its requirements from Requirement Traceability without a review record', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  write(root, 'docs/SPEC.md', kavashSpec());
+  const ready = checkGate(root, file, kavashPhase);
+  assert.equal(ready.status, 0, ready.stdout);
+  assert.match(ready.stdout, /canonical_scope_coverage: declared assignments checked/);
+
+  const omitted = checkGate(root, file, { ...kavashPhase, rows: kavashRows.slice(0, 1) });
+  assert.equal(omitted.status, 1);
+  assert.match(omitted.stdout, /no exact matrix source for FR-002/);
+
+  const pulled = checkGate(root, file, { ...kavashPhase, rows: [...kavashRows, ['FR-010', 'docs/SPEC.md#FR-010']] });
+  assert.equal(pulled.status, 1);
+  assert.match(pulled.stdout, /outside declared delivery assignment: FR-010/);
+
+  // The traceability rows are pinned: reassigning a requirement invalidates the passing plan.
+  assert.equal(checkGate(root, file, kavashPhase).status, 0);
+  write(root, 'docs/SPEC.md', kavashSpec().replace('(#fr-001-create-task) | Phase 1 |', '(#fr-001-create-task) | Phase 2 |'));
+  const moved = run(phaseState, file, '--repository', root, '--check');
+  assert.equal(moved.status, 1);
+  assert.match(moved.stdout, /outside declared delivery assignment: FR-001/);
+  assert.match(moved.stdout, /Obsolete canonical section pin: assignment:docs\/SPEC\.md#FR-001/);
+
+  // A linked requirement cell, a phase cell mixing a link with plain text, and a blank line inside the table all still assign.
+  write(root, 'docs/SPEC.md', kavashSpec()
+    .replace('| FR-010 | Interview | [Sync tasks](#fr-010-sync-tasks) | Phase 2 |', '| [FR-010](#FR-010) | Interview | [Sync tasks](#fr-010-sync-tasks) | [Phase 2](#phase-2-sync), Phase 1 |')
+    .replace('| FR-002 | Interview |', '\n| FR-002 | Interview |'));
+  const shared = checkGate(root, file, kavashPhase);
+  assert.equal(shared.status, 1);
+  assert.match(shared.stdout, /no exact matrix source for FR-010/);
+  assert.doesNotMatch(shared.stdout, /no exact matrix source for FR-002|outside declared/);
+  const both = checkGate(root, file, { ...kavashPhase, rows: [...kavashRows, ['FR-010', 'docs/SPEC.md#FR-010']] });
+  assert.equal(both.status, 0, both.stdout);
+
+  // An ID the phase mentions but the table omits keeps the coverage claim modest.
+  write(root, 'docs/SPEC.md', kavashSpec({ scope: '- Create and list tasks (FR-001, FR-002) and audit them (FR-099).' }));
+  assert.match(checkGate(root, file, kavashPhase).stdout, /canonical_scope_coverage: semantic review required/);
+});
+
+test('a missing traceability module is reported, not thrown', () => {
+  const root = createValidModularProject();
+  const file = 'custom/change.md';
+  const draft = phasePlanFixture().replace('Scope source: heading `Product behavior`', 'Scope source: readiness#product-behavior')
+    .replace('`docs/SPEC.md` heading `Product behavior` | docs/SPEC.md#product-behavior', 'readiness#product-behavior | readiness#product-behavior');
+  write(root, file, passingPlan(draft));
+  rmSync(path.join(root, 'docs/spec/traceability.md'));
+  for (const command of [[phaseState, file, '--repository', root, '--check'], [validator, root, '--strict']]) {
+    const result = run(...command);
+    assert.equal(result.status, 1, result.stderr);
+    assert.doesNotMatch(result.stderr, /ENOENT|\.mjs:\d+/);
+    assert.match(result.stdout, /Declared modular specification file does not exist: docs\/spec\/traceability\.md/);
+  }
+});
+
+test('without traceability only an In scope line naming the exact IDs assigns work', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const bullet = '- Create and list tasks (FR-001, FR-002).';
+  const source = kavashPhase.source;
+  const record = entries => ['Reviewed assignments: ' + JSON.stringify(Object.fromEntries(entries.map(([label, quote, slug]) =>
+    [label, { source, quote, targets: ['docs/SPEC.md#' + slug] }])))];
+  const reviewed = quote => [['FR-001', quote, 'fr-001-create-task'], ['FR-002', quote, 'fr-002-list-tasks']];
+  const gate = (extra, rows = kavashRows) => checkGate(root, file, { ...kavashPhase, rows, extra });
+  write(root, 'docs/SPEC.md', kavashSpec({ traceability: false }));
+
+  const unreviewed = gate([]);
+  assert.equal(unreviewed.status, 1);
+  assert.match(unreviewed.stdout, /Missing affirmative reviewed assignment for FR-001/);
+
+  const ready = gate(record(reviewed(bullet)));
+  assert.equal(ready.status, 0, ready.stdout);
+  assert.match(ready.stdout, /canonical_scope_coverage: semantic review required/);
+
+  // A context link is a dependency, and an Out of scope line is an exclusion.
+  assert.equal(gate(record(reviewed('- [FR-001](#fr-001-create-task), [FR-002](#fr-002-list-tasks)'))).status, 1);
+  const excluded = gate(record([...reviewed(bullet), ['FR-010', '- Sync (FR-010).', 'fr-010-sync-tasks']]),
+    [...kavashRows, ['FR-010', 'docs/SPEC.md#FR-010']]);
+  assert.equal(excluded.status, 1);
+  assert.match(excluded.stdout, /Missing affirmative reviewed assignment for FR-010/);
+  assert.doesNotMatch(excluded.stdout, /reviewed assignment for FR-00[12]/);
+
+  // FR-0011 does not name FR-001.
+  const longer = '- Create tasks (FR-0011) and list tasks (FR-002).';
+  write(root, 'docs/SPEC.md', kavashSpec({ traceability: false, scope: longer }));
+  const partial = gate(record(reviewed(longer)));
+  assert.equal(partial.status, 1);
+  assert.match(partial.stdout, /Missing affirmative reviewed assignment for FR-001/);
+  assert.doesNotMatch(partial.stdout, /reviewed assignment for FR-002/);
+
+  // The In scope list ends at any other label, and a line listed under both labels is refused.
+  const relabel = (from, to) => write(root, 'docs/SPEC.md', kavashSpec({ traceability: false }).replace(from, to));
+  const syncRows = [...kavashRows, ['FR-010', 'docs/SPEC.md#FR-010']];
+  const syncRecord = record([...reviewed(bullet), ['FR-010', '- Sync (FR-010).', 'fr-010-sync-tasks']]);
+  for (const label of ['Out of scope for now:', 'Excluded:', 'Dependencies:', '- **Out of scope:**']) {
+    relabel('**Out of scope**', label);
+    const refused = gate(syncRecord, syncRows);
+    assert.equal(refused.status, 1, label);
+    assert.match(refused.stdout, /Missing affirmative reviewed assignment for FR-010/, label);
+  }
+  relabel('**Out of scope**\n\n- Sync (FR-010).', '- Sync (FR-010).\n\n**Out of scope**\n\n- Sync (FR-010).');
+  assert.equal(gate(syncRecord, syncRows).status, 1);
+  relabel('**Out of scope**\n\n', '');
+  const listed = gate(syncRecord, syncRows);
+  assert.equal(listed.status, 0, listed.stdout);
+});
+
+test('assignment lists and review quotes name complete requirement IDs', () => {
+  assert.deepEqual(assignmentTokens('REQ-1 and REQ-2.'), ['REQ-1', 'REQ-2']);
+  assert.deepEqual(assignmentTokens('`REQ-1`, REQ-2 (see Behavior); readiness#product-behavior & AND-3'),
+    ['REQ-1', 'REQ-2', 'readiness#product-behavior', 'AND-3']);
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE5.md';
+  const behavior = '## Behavior\n\n### REQ-1 Export\n\nExport records.\n\n### REQ-2 Import\n\nImport records.\n\n### REQ-10 Audit\n\nAudit records.\n';
+  const spec = phases => write(root, 'docs/SPEC.md', '# Spec\n\nStatus: Approved\n\n' + phases + '\n\n' + behavior);
+  const phase = { title: 'Phase 5: Data', source: 'docs/SPEC.md#phase-5', rows: [['REQ-1', 'docs/SPEC.md#REQ-1'], ['REQ-2', 'docs/SPEC.md#REQ-2']] };
+  for (const line of ['Assigned requirements: REQ-1, REQ-2', 'Assigned requirements: REQ-1 and REQ-2.', 'Assigned requirements: REQ-1, REQ-2 (see Behavior)']) {
+    spec('## Phase 5\n' + line);
+    const ready = checkGate(root, file, phase);
+    assert.equal(ready.status, 0, line + '\n' + ready.stdout);
+  }
+  for (const line of ['Assigned requirements: REQ-1 through REQ-2', 'Assigned requirements: (REQ-1, REQ-2)']) {
+    spec('## Phase 5\n' + line);
+    assert.match(checkGate(root, file, phase).stdout, /Ambiguous assignment declaration/, line);
+  }
+
+  const record = (quote, entries) => ['Reviewed assignments: ' + JSON.stringify(Object.fromEntries(entries.map(([label, slug]) =>
+    [label, { source: 'docs/SPEC.md#phase-5', quote, targets: ['docs/SPEC.md#' + slug] }])))];
+  // The REQ-10 sentence does not assign REQ-1.
+  spec('## Phase 5\n\nThis phase implements REQ-10.\n\n## Phase 8\n\nLater work.');
+  const substring = checkGate(root, file, { ...phase, rows: [['REQ-10', 'docs/SPEC.md#REQ-10'], ['REQ-1', 'docs/SPEC.md#REQ-1']],
+    extra: record('This phase implements REQ-10.', [['REQ-10', 'req-10-audit'], ['REQ-1', 'req-1-export']]) });
+  assert.equal(substring.status, 1);
+  assert.match(substring.stdout, /Missing affirmative reviewed assignment for REQ-1$/m);
+  assert.doesNotMatch(substring.stdout, /reviewed assignment for REQ-10/);
+
+  // A heading shared by two requirements does not assign either of them by ID.
+  write(root, 'docs/SPEC.md', '# Spec\n\nStatus: Approved\n\n## Phase 5\n\nThis phase implements the Behavior section.\n\n## Phase 8\n\nLater work.\n\n' +
+    '## Behavior\n\nREQ-1: Export records.\n\nREQ-2: Import records.\n');
+  const shared = checkGate(root, file, { ...phase,
+    extra: record('This phase implements the Behavior section.', [['REQ-1', 'behavior'], ['REQ-2', 'behavior']]) });
+  assert.equal(shared.status, 1);
+  assert.match(shared.stdout, /Missing affirmative reviewed assignment for REQ-1$/m);
+  assert.match(shared.stdout, /Missing affirmative reviewed assignment for REQ-2$/m);
+
+  // A requirement another phase declares stays with that phase.
+  spec('## Phase 5\n\nThis phase implements REQ-1.\n\n## Phase 8\nAssigned requirements: REQ-2');
+  const other = checkGate(root, file, { ...phase,
+    extra: record('This phase implements REQ-1.', [['REQ-1', 'req-1-export'], ['REQ-2', 'req-2-import']]) });
+  assert.equal(other.status, 1);
+  assert.match(other.stdout, /outside declared delivery assignment: REQ-2/);
+  assert.doesNotMatch(other.stdout, /assignment(?: for|:) REQ-1$/m);
+});
+
+test('only document metadata sets the lifecycle and a decision record needs user confirmation', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE5.md';
+  const body = '## Phase 5\nAssigned requirements: REQ-1\n\n## Behavior\n\n### REQ-1 Export\n\nExport records.\n\n';
+  const phase = { title: 'Phase 5: Export', source: 'docs/SPEC.md#phase-5', rows: [['REQ-1', 'docs/SPEC.md#REQ-1']] };
+
+  // A product field named Status is not a document approval.
+  write(root, 'docs/SPEC.md', '# Spec\n\n' + body + '## Order state\n\nStatus: Approved\n');
+  const unapproved = checkGate(root, file, phase);
+  assert.equal(unapproved.status, 1);
+  assert.match(unapproved.stdout, /Scope approval requires an independently verifiable affirmative decision/);
+  // Neither is a Status subsection of a product section, whichever way it points.
+  write(root, 'docs/SPEC.md', '# Spec\n\n' + body + '## Orders\n\n### Status\n\nStatus: Approved\n');
+  assert.equal(checkGate(root, file, phase).status, 1);
+  write(root, 'docs/SPEC.md', '# Spec\n\nStatus: Approved\n\n' + body + '## Orders\n\n### Lifecycle\n\nStatus: draft\n');
+  assert.equal(checkGate(root, file, phase).status, 0);
+  // A numbered top-level metadata section still carries the document status.
+  for (const section of ['## 1. Overview\n\nStatus: Approved', '## Document info\n\nDocument status: Approved']) {
+    write(root, 'docs/SPEC.md', '# Spec\n\n' + section + '\n\n' + body);
+    assert.equal(checkGate(root, file, phase).status, 0, section);
+  }
+
+  // Nor do two product statuses make the document's lifecycle contradictory.
+  write(root, 'docs/SPEC.md', '# Spec\n\n' + body + '## API responses\n\n### Created\n\nStatus: 201 Created\n\n### Missing\n\nStatus: 404 Not Found\n');
+  write(root, 'docs/PROGRESS.md', '# Progress\n\nCurrent focus: readiness.\n\n## Scope approval\n\nDecision: Approved\nApproved scope: docs/SPEC.md#phase-5\n');
+  const decided = { ...phase, approval: 'docs/PROGRESS.md#scope-approval' };
+  const unconfirmed = checkGate(root, file, decided);
+  assert.doesNotMatch(unconfirmed.stdout, /conflicting specification lifecycle/);
+  assert.equal(unconfirmed.status, 1);
+  assert.match(unconfirmed.stdout, /implementation_ready: false/);
+  const token = unconfirmed.stdout.match(/^confirmation_required: ([a-f0-9]{16}) scope approval for docs\/SPEC\.md#phase-5 rests on docs\/PROGRESS\.md#scope-approval/m)[1];
+  const confirmed = checkGate(root, file, decided, '--user-confirmed=' + token);
+  assert.equal(confirmed.status, 0, confirmed.stdout);
+  // A locator copied in backticks is the same locator.
+  assert.match(checkGate(root, file, { ...phase, approval: '`docs/PROGRESS.md#scope-approval`' }).stdout, new RegExp('^confirmation_required: ' + token, 'm'));
+
+  // A different decision text needs a new confirmation.
+  write(root, 'docs/PROGRESS.md', '# Progress\n\nCurrent focus: readiness.\n\n## Scope approval\n\nDecision: Accepted\nApproved scope: docs/SPEC.md#phase-5\n');
+  assert.equal(checkGate(root, file, decided, '--user-confirmed=' + token).status, 1);
+  assert.match(run(validator, root, '--strict').stdout, /User confirmation required before implementation of docs\/phases\/PHASE5\.md/);
+});
+
+test('a legacy prerequisite of unverified origin needs a recorded migration decision and user confirmation', () => {
+  const root = createValidProject();
+  const closed = 'docs/phases/PHASE1.md', active = 'docs/phases/CHANGE-dependent.md';
+  const git = (...args) => {
+    const r = spawnSync('git', ['-C', root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  git('init', '-q');
+  const older = phasePlanFixture().replace(/^Scope (?:source|rows|approval):.*\n/gm, '')
+    .replace(/^(?:Archive seal|Integrated spec impact|Applied amendment):.*\n/gm, '');
+  write(root, closed, withProof(passingPlan(older)).replace('Phase lifecycle: active', 'Phase lifecycle: completed'));
+  git('add', '.'); git('commit', '-qm', 'original closeout');
+  const revision = git('rev-parse', 'HEAD');
+  const draft = phasePlanFixture().replace('Scope rows: REQ-1', 'Prerequisite checklists: ["' + closed + '"]\nScope rows: REQ-1');
+  const check = (plan, ...flags) => {
+    write(root, active, pinnedPlan(root, active, passingPlan(plan)));
+    return run(phaseState, active, '--repository', root, '--check', ...flags);
+  };
+  const decide = value => draft.replace('Prerequisite checklists:', 'Legacy migration decision: ' + JSON.stringify({ [closed]: value }) + '\nPrerequisite checklists:');
+
+  const unverified = check(draft);
+  assert.equal(unverified.status, 1);
+  assert.match(unverified.stdout, new RegExp('origin unverified.*first completion at ' + revision));
+  for (const bad of [{ revision: '0'.repeat(40), 'accepted by': 'Product owner' }, { revision, 'accepted by': 'pending' }, { revision }]) {
+    assert.match(check(decide(bad)).stdout, /origin unverified/, JSON.stringify(bad));
+  }
+
+  const decision = decide({ revision, 'accepted by': 'Product owner' });
+  const recorded = check(decision);
+  assert.equal(recorded.status, 1);
+  const token = recorded.stdout.match(/^confirmation_required: ([a-f0-9]{16}) legacy prerequisite docs\/phases\/PHASE1\.md/m)[1];
+  const accepted = check(decision, '--user-confirmed=' + token);
+  assert.equal(accepted.status, 0, accepted.stdout);
+  assert.match(accepted.stdout, /legacy \(unsealed\), origin accepted by a user-confirmed migration decision/);
+
+  // The decision covers the archived revision only.
+  writeFileSync(path.join(root, closed), readFileSync(path.join(root, closed), 'utf8') + '\nEdited later.\n');
+  assert.equal(check(decision, '--user-confirmed=' + token).status, 1);
+});
+
+test('strict audit finds a deleted archive among unrelated deleted documents', () => {
+  const root = createValidProject();
+  const git = (...args) => {
+    const r = spawnSync('git', ['-C', root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  git('init', '-q');
+  // Repository settings must not hide the completion: it is in the root commit of a file excluded from diffs.
+  git('config', 'log.showRoot', 'false');
+  write(root, '.gitattributes', '*.md -diff\n');
+  const archive = 'docs/phases/PHASE1.md';
+  write(root, archive, withProof(passingPlan(phasePlanFixture())).replace('Phase lifecycle: active', 'Phase lifecycle: Completed'));
+  for (let index = 0; index < 12; index++) write(root, 'notes/old-' + index + '.md', '# Note ' + index + '\n\nThe phase lifecycle is discussed here.\n');
+  git('add', '.'); git('commit', '-qm', 'closeout and notes');
+  const first = git('rev-parse', 'HEAD');
+  rmSync(path.join(root, 'notes'), { recursive: true });
+  git('add', '-A'); git('commit', '-qm', 'remove notes');
+  assert.doesNotMatch(run(validator, root, '--strict').stdout, /Deleted or replaced completed checklist/);
+  git('mv', archive, 'docs/phases/PHASE1-old.md'); git('commit', '-qm', 'rename archive');
+  git('rm', '-q', 'docs/phases/PHASE1-old.md'); git('commit', '-qm', 'delete archive');
+  const audit = run(validator, root, '--strict');
+  assert.equal(audit.status, 1);
+  assert.match(audit.stdout, new RegExp('Deleted or replaced completed checklist: docs/phases/PHASE1-old\\.md \\(first completed in Git at ' + first.slice(0, 12) + ':docs/phases/PHASE1\\.md\\)'));
+});
+
+test('system paths are filesystem locations while web routes are not', () => {
+  assert.deepEqual(hardcodedAbsolutePaths('The service loads /etc/myapp/config.yml and writes /var/lib/myapp/data.db today.'),
+    ['/etc/myapp/config.yml', '/var/lib/myapp/data.db']);
+  assert.deepEqual(hardcodedAbsolutePaths('Open /home, then `/lib/widgets`, POST /tmp/upload and visit /var/reports.'), []);
+  assert.deepEqual(hardcodedAbsolutePaths('My checkout is /home/alice/project.'), ['/home/alice/project.']);
+  // Placeholder-relative paths, globs and request paths are not machine locations.
+  for (const text of ['`<repo>/etc/app.yml`', '${ROOT}/var/cache/x', '{workspace}/mnt/data', '$(pwd)/opt/tools', '"$PREFIX"/usr/local/bin/tool',
+    '%APPDATA%/etc/x', '**/var/**', '*/opt/build', '| `GET` | `/usr/{id}` |', 'fetch("/var/x")', 'href="/etc/x"', 'The endpoint is /var/x']) {
+    assert.deepEqual(hardcodedAbsolutePaths(text), [], text);
+  }
 });

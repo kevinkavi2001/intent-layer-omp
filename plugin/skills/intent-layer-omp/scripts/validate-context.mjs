@@ -722,6 +722,9 @@ for (const phaseFile of phaseFiles) {
     const pins = new Map();
     warnings.push(...activeScopeIssues(content, planState, target, specification, path.join(target, phaseFile), pins));
     if (['PASS', 'PASS_WITH_WARNINGS'].includes(planState.status)) warnings.push(...(planState.reviewIssues || []));
+    for (const { reason } of planState.confirmations || []) {
+      unverifiedEvidence.add(`User confirmation required before implementation of ${phaseFile}: ${reason}`);
+    }
     if (planState.scopeCoverage === 'semantic review required') {
       unverifiedEvidence.add(`Canonical assignment coverage requires semantic review: ${phaseFile}`);
     }

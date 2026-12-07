@@ -25,6 +25,7 @@ function parseArguments(argv) {
   let archive = false;
   let closeout = false;
   let approvalRecord;
+  const confirmed = new Set();
   let printBasis = false;
   let printSeal = false;
   let printProof = false;
@@ -36,6 +37,7 @@ function parseArguments(argv) {
     else if (argument === '--print-seal') printSeal = true;
     else if (argument === '--print-proof-basis') printProof = true;
     else if (argument.startsWith('--approval-record=') && argument.slice(18)) approvalRecord = path.resolve(argument.slice(18));
+    else if (/^--user-confirmed=[a-f0-9]{16}$/.test(argument)) confirmed.add(argument.slice(17));
     else if (argument === '--archive') archive = true;
     else if (argument === '--repository') {
       repositoryArgument = argv[index + 1];
@@ -51,7 +53,7 @@ function parseArguments(argv) {
         process.exit(2);
       }
     } else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--approval-record=<file>] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
+      console.log('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--approval-record=<file>] [--user-confirmed=<token> ...] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
@@ -64,7 +66,7 @@ function parseArguments(argv) {
   }
   if (!fileArgument) {
     console.error('Phase checklist path is required.');
-    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--approval-record=<file>] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
+    console.error('Usage: node phase-plan-state.mjs <phase-checklist.md> [--repository <path>] [--approval-record=<file>] [--user-confirmed=<token> ...] [--check] [--archive | --closeout | --print-basis | --print-proof-basis | --print-seal]');
     process.exit(2);
   }
   const repository = repositoryArgument ? path.resolve(repositoryArgument) : undefined;
@@ -73,7 +75,7 @@ function parseArguments(argv) {
     process.exit(2);
   }
   return {
-    closeout, printBasis, printProof, printSeal, approvalRecord,
+    closeout, printBasis, printProof, printSeal, approvalRecord, confirmed,
     file: path.isAbsolute(fileArgument) ? path.resolve(fileArgument) : path.resolve(repository || '.', fileArgument),
     repository,
     check,
@@ -392,7 +394,7 @@ function currentProof(repository, content) {
   }
 }
 
-function prerequisiteIssues(repository, checklist, prerequisites, config, specification, evidence, notices) {
+function prerequisiteIssues(repository, checklist, prerequisites, config, specification, evidence, notices, migration, confirmations) {
   if (!prerequisites) return []; // Invalid field syntax is already a plan issue.
   const issues = [];
   for (const name of prerequisites) {
@@ -414,8 +416,9 @@ function prerequisiteIssues(repository, checklist, prerequisites, config, specif
     const archive = phasePlanState(content);
     if (!archive.archiveConsistent && archive.lifecycle === 'completed' &&
         !/^Archive seal:/im.test(withoutFencedBlocks(h2Section(content, 'completion evidence') || ''))) {
-      const legacy = legacyArchive(repository, file, content, archive, history, evidence?.[name]);
+      const legacy = legacyArchive(repository, file, name, content, archive, history, evidence?.[name], migration?.[name]);
       if (legacy.issue) issues.push(name + ': ' + legacy.issue);
+      else if (legacy.confirmation) confirmations.push(legacy.confirmation);
       else notices.push(name + ': legacy (unsealed), verified 2.4.0-dev.2 closeout');
       continue;
     }
@@ -427,7 +430,7 @@ function prerequisiteIssues(repository, checklist, prerequisites, config, specif
   return issues;
 }
 
-function legacyArchive(repository, file, content, archive, history, evidenceFile) {
+function legacyArchive(repository, file, name, content, archive, history, evidenceFile, decision) {
   const failures = completionIssues(content, archive.matrix, true);
   if (!archive.validationConsistent || failures.length) {
     return { issue: 'Legacy closeout evidence incomplete: ' + (failures[0] || 'invalid plan validation or digest') };
@@ -447,9 +450,22 @@ function legacyArchive(repository, file, content, archive, history, evidenceFile
       validationField(record,'Checklist') === history.name && validationField(record,'Validated plan digest') === archive.digest &&
       validationField(record,'Closeout result') === 'PASS');
   }
-  if (!pinned) return { issue: 'Legacy-compatible, origin unverified: provide the closeout-era version pin or Legacy closeout evidence path in the dependent plan' };
   const problems = evidenceRevisionIssues(repository,content);
-  return { issue: problems[0] };
+  if (pinned || problems.length) return { issue: problems[0] };
+  // Without closeout-era version evidence the remaining uncertainty is a decision for
+  // the user: bind it to the exact first completed revision and to the person accepting it.
+  const revision = typeof decision?.revision === 'string' ? decision.revision.trim().toLowerCase() : '';
+  const acceptedBy = typeof decision?.['accepted by'] === 'string' ? decision['accepted by'].trim() : '';
+  if (!/^[a-f0-9]{7,64}$/.test(revision) || !history.revision.startsWith(revision) || !concrete(acceptedBy)) {
+    return { issue: 'Legacy-compatible, origin unverified: its original closeout checks pass and Git shows it unchanged since first completion at ' +
+      history.revision + '. Provide the closeout-era version pin or Legacy closeout evidence path, or record a Legacy migration decision for that revision in the dependent plan' };
+  }
+  return { confirmation: {
+    token: createHash('sha256').update(JSON.stringify(['legacy', name, history.revision, sha256(content), acceptedBy])).digest('hex').slice(0, 16),
+    reason: 'legacy prerequisite ' + name + ' passes its original closeout checks and is unchanged since ' + history.revision.slice(0, 12) +
+      ', but the plugin version that closed it is unverified; migration accepted by ' + acceptedBy,
+    notice: name + ': legacy (unsealed), origin accepted by a user-confirmed migration decision',
+  } };
 }
 
 function completionIssues(content, matrix, legacy = false) {
@@ -674,6 +690,107 @@ export function compareBasis(block, current) {
   return issues;
 }
 
+const assignmentDeclaration = /^\s*(?:[-*]\s+)?Assigned (?:requirements?|requirement IDs|constraints|headings):[ \t]*(.+)$/gim;
+
+// One declaration lists exact IDs or module/path#heading locators. Commas, semicolons,
+// "and", "&", a final period and parenthetical notes separate or annotate entries.
+export function assignmentTokens(text) {
+  return text.replace(/`/g, '').replace(/\([^)]*\)/g, ' ')
+    .split(/\s*(?:[,;&]|\band\b(?!-))\s*/i).map(token => token.trim().replace(/\.$/, '').trim()).filter(Boolean);
+}
+
+function tableCells(line) {
+  return line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim());
+}
+
+const dividerCell = /^:?-{3,}:?$/;
+const phaseLink = /\[[^\]\n]*\]\(\s*<?([^)\s>#]*)#([^)\s>]+)>?\s*\)/g;
+const plainCell = value => value.replace(/\[([^\]\n]*)\]\([^)\n]*\)/g, '$1').replace(/[*`]/g, '').trim();
+
+// A Kavash Requirement Traceability table is the canonical requirement-to-phase
+// assignment: one row per declared ID. A phase cell that does not resolve completely
+// assigns nothing. `listed` names every ID the table mentions, resolved or not.
+function traceabilityAssignments(specification, repository, numbered) {
+  const assignments = new Map();
+  const listed = new Set();
+  const files = specification.specificationProfile === 'modular'
+    ? specification.modules.filter(module => module.role === 'traceability').map(module => module.relativePath)
+    : [specification.rootRelative];
+  const byNumber = new Map();
+  for (const [phase, number] of numbered) byNumber.set(number, [...(byNumber.get(number) || []), phase]);
+  for (const file of files) {
+    let text;
+    // Specification resolution already reports a declared module that cannot be read.
+    try { text = readFileSync(path.join(repository, file), 'utf8'); } catch { continue; }
+    const page = markdownTargets(text);
+    const lines = withoutFencedBlocks(text).split('\n');
+    const headings = page.sections.filter(item => item.level === 2 && item.title === 'requirement traceability');
+    if (headings.length !== 1) continue;
+    const next = page.sections.find(item => item.start > headings[0].start && item.level <= 2);
+    // Keep reading past a blank line or a repeated header inside the section.
+    const rows = lines.slice(headings[0].start + 1, next ? next.start : lines.length)
+      .filter(line => /^\s*\|/.test(line)).map(tableCells);
+    if (rows.length < 2) continue;
+    const header = rows[0].map(cell => plainCell(cell).toLowerCase());
+    const phaseColumn = header.indexOf('phase');
+    if (!['requirement/outcome', 'requirement'].includes(header[0]) || phaseColumn < 1) continue;
+    if (!rows[1].every(cell => dividerCell.test(cell))) continue;
+    for (const cells of rows.slice(2)) {
+      if (cells.length !== header.length || cells.every(cell => dividerCell.test(cell)) ||
+          cells.map(cell => plainCell(cell).toLowerCase()).join('|') === header.join('|')) continue;
+      const ids = [...new Set(requirementIds(plainCell(cells[0])))];
+      if (ids.length !== 1) continue;
+      listed.add(ids[0]);
+      const cell = cells[phaseColumn];
+      const phases = new Set();
+      let resolved = true;
+      for (const [, name, fragment] of cell.matchAll(phaseLink)) {
+        let target;
+        try {
+          target = (name ? path.posix.normalize(path.posix.join(path.posix.dirname(file), decodeURIComponent(name))) : file) +
+            '#' + decodeURIComponent(fragment);
+        } catch { target = undefined; }
+        if (numbered.has(target)) phases.add(target); else resolved = false;
+      }
+      // Phases may also be named in plain text, beside links or instead of them.
+      const plain = cell.replace(phaseLink, ' ').replace(/[*`]/g, '').trim();
+      const bare = /^\d+(?:\.\d+)?$/.test(plain);
+      const numbers = bare ? [plain] : Array.from(plain.matchAll(/\bphase\s+(\d+(?:\.\d+)?)\b/gi), match => match[1]);
+      if (!bare && plain.replace(/\bphase\s+\d+(?:\.\d+)?\b/gi, '').replace(/[\s,;&]|\band\b/gi, '')) resolved = false;
+      for (const number of numbers) {
+        const matches = byNumber.get(number) || [];
+        if (matches.length === 1) phases.add(matches[0]); else resolved = false;
+      }
+      if (assignments.has(ids[0])) { assignments.get(ids[0]).ambiguous = true; continue; }
+      assignments.set(ids[0], { phases: resolved ? phases : new Set(), file,
+        hash: createHash('sha256').update(JSON.stringify(cells)).digest('hex') });
+    }
+  }
+  for (const [id, entry] of assignments) if (entry.ambiguous || !entry.phases.size) assignments.delete(id);
+  return { assignments, listed };
+}
+
+// Kavash phases place assignments under In scope / Out of scope labels, so the
+// position of a quoted line can carry the affirmation or the exclusion. Walking back
+// from the line, list items and wrapped text belong to the block; the first other
+// line is its label, and only an exact In scope label affirms.
+function scopeLabel(lines, index) {
+  for (let cursor = index - 1; cursor >= 0; cursor--) {
+    const raw = lines[cursor];
+    if (!raw.trim()) continue;
+    const item = raw.match(/^\s*(?:[-*+]|\d+[.)])\s+(.*)$/);
+    const text = (item ? item[1] : raw).replace(/[*_`#>]/g, '').trim();
+    const labelItem = item && (/:$/.test(text) || /^\*\*[^*]+\*\*$/.test(item[1].trim()));
+    if (item && !labelItem) continue;
+    if (!item && /^\s+\S/.test(raw) && !/:$/.test(text)) continue;
+    const label = text.replace(/:$/, '').trim().toLowerCase();
+    if (label === 'in scope') return 'in';
+    if (/^(?:out of scope|not in scope|non-goals?|exclu\w*|deferred)\b/.test(label)) return 'out';
+    return undefined;
+  }
+  return undefined;
+}
+
 // Each semicolon-separated locator has its own owner. Accept exact heading
 // and ID locators as well as module-or-path#fragment and Markdown links.
 export function canonicalRowIssues(matrix, repository, checklist, specification, basis, scopeSource, scopeReview) {
@@ -688,6 +805,7 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
   const targets = new Map();
   const sourceOwners = new Map();
   const assignedIds = new Set();
+  const tracedIds = new Set();
   const proseIds = new Set();
   const assignments = new Set();
   const assignmentSections = new Map();
@@ -698,6 +816,7 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
   const phaseForScope = new Map();
   let scopeLocators = 0;
   let structuredAssignments = 0;
+  let tracedScope = false;
   const rows = matrixRows(matrix);
   if (scopeSource) rows.push(['(phase scope)', scopeSource]);
   for (const [label, source, closure] of rows) {
@@ -764,9 +883,12 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
             const selectedIds = new Set([...(prior?.ids || []), ...ids]);
             const assignment = { scope, ids: selectedIds, whole: !ids.length || prior?.whole, declared: prior?.declared || false };
             assignmentSections.set(key, assignment);
-            for (const line of scope.matchAll(/^\s*(?:[-*]\s+)?Assigned (?:requirements?|requirement IDs|constraints|headings):[ \t]*(.+)$/gim)) {
+            for (const line of scope.matchAll(assignmentDeclaration)) {
               hasDeclarations = assignment.declared = true;
-              for (const token of line[1].split(/[,;]/).map(value => value.trim().replace(/`/g, ''))) {
+              const tokens = assignmentTokens(line[1]);
+              // A declaration that names nothing usable is never an empty assignment.
+              if (!tokens.length) issues.push('Ambiguous assignment declaration in ' + key + ': ' + line[1].trim());
+              for (const token of tokens) {
                 if (requirementIds(token).includes(token)) locatorIds.add(token);
                 else if (/^[^\s#]+#[^\s#]+$/.test(token)) {
                   const [name, slug] = token.split('#');
@@ -806,49 +928,28 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
     scopeReview.owningPhases = phases;
     scopeReview.reviewIssues = [];
     const coveredHeadings = new Set();
-    for (const id of proseIds) {
-      if (![...sourceOwners.keys()].some(owner => owner.endsWith('#' + id)))
-        scopeReview.reviewIssues.push('Affirmative phase assignment has no exact matrix source for ' + id);
-    }
-    for (const {label, owner, sections, ids} of sources) {
-      const keys = sections.map(s => phaseKey(owner, s));
-      const declared = keys.every(key => assignments.has(key));
-      if (declared) keys.forEach(key => coveredHeadings.add(key));
-      if (declared || (ids.length && ids.every(id => assignedIds.has(id)))) continue;
-      if (keys.every(key => {
-        const assignment = assignmentSections.get(key);
-        return assignment && !assignment.declared && (assignment.whole || (ids.length && ids.every(id => assignment.ids.has(id))));
-      })) continue;
-      const review = scopeReview.assignmentReviews?.[label];
-      const origin = assignmentSections.get(review?.source);
-      if ((assignedIds.size || assignments.size) && (!origin || origin.declared)) {
-        issues.push('Matrix source outside declared delivery assignment: ' + label);
-        continue;
-      }
-      const quote = review?.quote;
-      const names = [...ids, ...sections.map(s => s.title)];
-      if (!origin || typeof quote !== 'string' || !quote.trim() || !origin.scope.split('\n').some(line => line.trim() === quote.trim()) ||
-          !names.some(name => quote.toLowerCase().includes(name.toLowerCase())) ||
-          !/\b(?:assigned|includes?|implements?|deliver(?:s|able)?|in scope|must implement|owns)\b/i.test(quote) ||
-          /\b(?:non-goals?|exclude\w*|defer\w*|out of scope|do not|must not|never|not|only for discussion)\b/i.test(quote) ||
-          !keys.every(key => Array.isArray(review.targets) && review.targets.includes(key))) {
-        scopeReview.reviewIssues.push('Missing affirmative reviewed assignment for ' + label);
-      }
-    }
-    for (const key of assignments) if (!coveredHeadings.has(key)) issues.push('Assigned heading has no matrix row: ' + key);
     const numbered = new Map();
-    const deliveryFiles = specification.specificationProfile === 'modular'
+    const idOwners = new Map();
+    const own = (id, phase) => idOwners.set(id, new Set([...(idOwners.get(id) || []), phase]));
+    // Specification resolution already reports a declared module that cannot be read.
+    const deliveryFiles = (specification.specificationProfile === 'modular'
       ? specification.modules.filter(module => module.role === 'delivery').map(module => module.relativePath)
-      : [specification.rootRelative];
+      : [specification.rootRelative]).filter(file => targets.has(file) ||
+        statSync(path.join(repository, file), { throwIfNoEntry: false })?.isFile());
     for (const file of deliveryFiles) {
       if (!targets.has(file)) targets.set(file, canonicalPage(readFileSync(path.join(repository,file),'utf8')));
+      for (const h of targets.get(file).sections.filter(item => item.level === 2 && phasePattern.test(item.title))) {
+        numbered.set(phaseKey(file, h), phasePattern.exec(h.title)[1]);
+      }
+    }
+    for (const file of deliveryFiles) {
       const page = targets.get(file);
       for (const h of page.sections.filter(item => item.level === 2 && phasePattern.test(item.title))) {
         const phase = phaseKey(file, h);
-        numbered.set(phase, phasePattern.exec(h.title)[1]);
         const declarations = withoutFencedBlocks(page.raw.slice(h.start,h.end).join('\n'));
-        for (const line of declarations.matchAll(/^\s*(?:[-*]\s+)?Assigned (?:requirements?|requirement IDs|constraints|headings):[ \t]*(.+)$/gim)) {
-          const tokens = line[1].replace(/`/g,'').split(/[,;]/).map(v => v.trim());
+        for (const line of declarations.matchAll(assignmentDeclaration)) {
+          const tokens = assignmentTokens(line[1]);
+          for (const token of tokens) if (requirementIds(token).includes(token)) own(token, phase);
           for (const [key, scope] of assignmentSections) {
             const identities = scope.ids.size ? [...scope.ids] : [key];
             const qualified = tokens.map(t => {
@@ -863,11 +964,19 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
         }
       }
     }
+    const { assignments: traced, listed } = traceabilityAssignments(specification, repository, numbered);
+    for (const [id, entry] of traced) for (const phase of entry.phases) own(id, phase);
+    for (const [key, scope] of assignmentSections) {
+      if (!scope.ids.size || ![...scope.ids].every(id => traced.has(id))) continue;
+      if (!phaseForScope.has(key)) phaseForScope.set(key, new Set());
+      for (const id of scope.ids) for (const phase of traced.get(id).phases) phaseForScope.get(key).add(phase);
+    }
+    const phaseIssues = [];
     scopeReview.unownedScope = [];
     if (scopeReview.deliveryNumber) {
       for (const [key, number] of numbered) {
         if (number === scopeReview.deliveryNumber && !assignmentSections.has(key))
-          issues.push('Numbered delivery requires its canonical phase assignment: ' + key);
+          phaseIssues.push('Numbered delivery requires its canonical phase assignment: ' + key);
       }
     }
     for (const key of assignmentSections.keys()) {
@@ -876,14 +985,71 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
       else for (const phase of owners) {
         phases.add(phase);
         if (scopeReview.deliveryNumber && numbered.get(phase) !== scopeReview.deliveryNumber)
-          issues.push('Scope source belongs to a different numbered phase: ' + key);
+          phaseIssues.push('Scope source belongs to a different numbered phase: ' + key);
       }
     }
     if (scopeReview.deliveryNumber && [...numbered.values()].includes(scopeReview.deliveryNumber) &&
-        scopeReview.unownedScope.length) issues.push('Unassigned source for numbered delivery: ' + scopeReview.unownedScope.join(', '));
+        scopeReview.unownedScope.length) phaseIssues.push('Unassigned source for numbered delivery: ' + scopeReview.unownedScope.join(', '));
+    // Traceability rows that assign work to this delivery are part of its basis.
+    for (const [id, entry] of traced) {
+      if (![...entry.phases].some(phase => phases.has(phase))) continue;
+      if (basis) basis.set('assignment:' + entry.file + '#' + id, { hash: entry.hash, rows: new Set(['requirement traceability']) });
+      if ([...entry.phases].some(phase => phases.has(phase) && assignmentSections.get(phase)?.whole)) tracedIds.add(id);
+    }
+    for (const id of proseIds) {
+      if (![...sourceOwners.keys()].some(owner => owner.endsWith('#' + id)))
+        scopeReview.reviewIssues.push('Affirmative phase assignment has no exact matrix source for ' + id);
+    }
+    for (const {label, owner, sections, ids} of sources) {
+      const keys = sections.map(s => phaseKey(owner, s));
+      const declared = keys.every(key => assignments.has(key));
+      if (declared) keys.forEach(key => coveredHeadings.add(key));
+      if (declared || (ids.length && ids.every(id => assignedIds.has(id)))) continue;
+      if (keys.every(key => {
+        const assignment = assignmentSections.get(key);
+        return assignment && !assignment.declared && (assignment.whole || (ids.length && ids.every(id => assignment.ids.has(id))));
+      })) continue;
+      // A canonical owner for every ID settles the row: this delivery or another phase.
+      if (ids.length && ids.every(id => idOwners.has(id))) {
+        if (ids.every(id => [...idOwners.get(id)].some(phase => assignmentSections.get(phase)?.whole))) continue;
+        if (!ids.every(id => [...idOwners.get(id)].some(phase => phases.has(phase)))) {
+          issues.push('Matrix source outside declared delivery assignment: ' + label);
+          continue;
+        }
+      }
+      const review = scopeReview.assignmentReviews?.[label];
+      const origin = assignmentSections.get(review?.source);
+      if ((assignedIds.size || assignments.size) && (!origin || origin.declared)) {
+        issues.push('Matrix source outside declared delivery assignment: ' + label);
+        continue;
+      }
+      const quote = typeof review?.quote === 'string' ? review.quote.trim() : '';
+      const scopeLines = origin ? origin.scope.split('\n') : [];
+      // Complete IDs only: REQ-1 is not named by REQ-10, nor by its section title.
+      const quoted = requirementIds(quote);
+      const named = ids.length ? ids.every(id => quoted.includes(id))
+        : sections.every(s => new RegExp('(?<![\\w-])' + s.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])', 'i').test(quote));
+      // Every place the line occurs counts: one occurrence under an exclusion refuses it.
+      const positions = scopeLines.flatMap((line, index) => line.trim() === quote ? [scopeLabel(scopeLines, index) || 'none'] : []);
+      const affirmed = Boolean(quote) && positions.length > 0 && !positions.includes('out') && (positions.includes('in') ||
+        /\b(?:assigned|includes?|implements?|deliver(?:s|able)?|in scope|must implement|owns)\b/i.test(quote));
+      if (!origin || !affirmed || !named ||
+          /\b(?:non-goals?|exclude\w*|defer\w*|out of scope|do not|must not|never|not|only for discussion)\b/i.test(quote) ||
+          !keys.every(key => Array.isArray(review.targets) && review.targets.includes(key))) {
+        scopeReview.reviewIssues.push('Missing affirmative reviewed assignment for ' + label);
+      }
+    }
+    for (const key of assignments) if (!coveredHeadings.has(key)) issues.push('Assigned heading has no matrix row: ' + key);
+    issues.push(...phaseIssues);
+    // A whole phase is as explicit as a declaration only when the table assigns work to it
+    // and lists every requirement ID its own text mentions.
+    tracedScope = assignmentSections.size > 0 && [...assignmentSections].every(([key, scope]) =>
+      scope.declared || (scope.whole && phases.has(key) && [...traced.values()].some(entry => entry.phases.has(key)) &&
+        requirementIds(scope.scope).every(id => listed.has(id))));
   }
-  if (scopeReview) scopeReview.scopeCoverage = scopeLocators && structuredAssignments === scopeLocators
+  if (scopeReview) scopeReview.scopeCoverage = scopeLocators && (structuredAssignments === scopeLocators || tracedScope)
     ? 'declared assignments checked' : 'semantic review required';
+  for (const id of tracedIds) if (!assignedIds.has(id)) assignedIds.add(id);
   for (const id of assignedIds) {
     if (![...sourceOwners.keys()].some(owner => owner.endsWith('#' + id))) {
       issues.push(`Canonical phase assignment has no exact matrix source for ${id}`);
@@ -908,8 +1074,8 @@ export function activeScopeIssues(content, state, repository, specification, che
   state.scopeCoverage = 'semantic review required';
   issues.push(...canonicalRowIssues(state.matrix, repository, checklist, specification, basis, source, state));
   if (specification.exists) issues.push(...deliveryApproval(repository, specification, source,
-    validationField(plan, 'Scope approval'), state.owningPhases || new Set(), basis, state.approvalRecord, state.unownedScope, checklist,
-    jsonField(validationBlock(content), 'Approval review')));
+    validationField(plan, 'Scope approval')?.replace(/`/g, '').trim(), state.owningPhases || new Set(), basis, state.approvalRecord, state.unownedScope, checklist,
+    jsonField(validationBlock(content), 'Approval review'), state.confirmations ||= []));
   return issues;
 }
 
@@ -1011,6 +1177,7 @@ function main() {
   const content = readFileSync(options.file, 'utf8');
   const state = phasePlanState(content);
   state.approvalRecord = options.approvalRecord;
+  state.confirmations = [];
   const basis = new Map();
   const notices = [];
   const history = options.repository ? checklistHistory(options.repository, options.file) : { status: 'not checked (specify --repository)' };
@@ -1038,7 +1205,14 @@ function main() {
     if (!options.printBasis) {
       state.matrixIssues.push(...(state.reviewIssues || []));
       state.matrixIssues.push(...prerequisiteIssues(options.repository, options.file, state.prerequisites, config, spec,
-        jsonField(normalizedPlanContent(content), 'Legacy closeout evidence'), notices));
+        jsonField(normalizedPlanContent(content), 'Legacy closeout evidence'), notices,
+        jsonField(normalizedPlanContent(content), 'Legacy migration decision'), state.confirmations));
+      for (const { token, reason, notice } of state.confirmations) {
+        if (!options.confirmed.has(token)) {
+          state.matrixIssues.push('User confirmation required (' + token + '): ' + reason +
+            '. Ask the user to confirm it in this session, then add --user-confirmed=' + token);
+        } else if (notice) notices.push(notice);
+      }
     }
     if (state.matrixIssues.length) state.implementationReady = false;
   }
@@ -1097,6 +1271,9 @@ function main() {
   console.log(`phase_lifecycle: ${state.lifecycle}`);
   console.log(`checklist_history: ${history.status}`);
   if (state.scopeCoverage) console.log(`canonical_scope_coverage: ${state.scopeCoverage}`);
+  for (const { token, reason } of state.confirmations) {
+    console.log(`${options.confirmed.has(token) ? 'confirmation_supplied' : 'confirmation_required'}: ${token} ${reason}`);
+  }
   for (const issue of state.matrixIssues) console.log(`matrix_issue: ${issue}`);
   if (options.closeout || state.lifecycle === 'completed') {
     for (const issue of state.proofIssues) console.log(`completion_issue: ${issue}`);

@@ -11,19 +11,17 @@ function lifecycle(text) {
   const display = new Set();
   const canonical = new Set();
   let metadata = true;
-  const secondary = new Set();
   for (const raw of withoutFencedBlocks(text).split(/\r?\n/)) {
-    const heading = raw.match(/^#{2,6}\s+(.+)/);
-    if (heading) metadata = /^(?:(?:document|specification)\s+)?(?:metadata|overview|status|lifecycle|document control)\s*$/i.test(clean(heading[1]));
+    // Only a top-level section can hold document metadata; its subsections inherit that,
+    // so a Status subsection of a product section never speaks for the document.
+    const heading = raw.match(/^##\s+(.+)/);
+    if (heading) metadata = /^(?:(?:(?:document|specification|spec)\s+)?(?:metadata|overview|status|lifecycle)|(?:document|specification|spec)\s+(?:control|info(?:rmation)?|approval))\s*$/i
+      .test(clean(heading[1]).replace(/\s+#+$/, '').replace(/^\d+(?:\.\d+)*[.)]?\s+/, ''));
     const line = clean(raw).replace(/^[-*]\s+/, '');
     const match = line.match(/^(?:\|\s*)?(canonical status|(?:(?:spec(?:ification)?|document)\s+)?(?:status|lifecycle(?: state)?))\s*(?::\s*|\|\s*)([^|]+?)(?:\s*\|)?$/i);
-    if (match) {
-      const field = match[1].toLowerCase();
-      const target = field === 'canonical status' ? canonical : metadata || /^(?:spec|document)/.test(field) ? display : secondary;
-      target.add(stateName(match[2]));
-    }
+    // A Status line in the body describes product behavior, not this document.
+    if (match && metadata) (match[1].toLowerCase() === 'canonical status' ? canonical : display).add(stateName(match[2]));
   }
-  if (!display.size) for (const candidate of secondary) display.add(candidate);
   const [label] = display;
   const [mapping] = canonical;
   if (display.size > 1 || canonical.size > 1 || (mapping && (!label || !states.has(mapping) || (states.has(label) && label !== mapping)))) return 'conflict';
@@ -125,7 +123,7 @@ function conditionalReadiness(spec, texts, phases, basis) {
   return issues;
 }
 
-function decisionIssues(repository, locator, scope, basis, external, checklist, review) {
+function decisionIssues(repository, locator, scope, basis, external, checklist, review, confirmations) {
   const match = locator?.match(/^([^#]+)#([^#\s]+)$/);
   if (!match) return ['Scope approval requires an independently verifiable affirmative decision and exact scope locator'];
   const [, name, slug] = match;
@@ -168,11 +166,17 @@ function decisionIssues(repository, locator, scope, basis, external, checklist, 
           })) throw Error('missing reviewed affirmative original decision for the assigned scope');
     }
     pin(basis, 'approval:' + locator, evidence);
+    // The record shows what was decided, never who decided it. The user confirms that part.
+    confirmations.push({
+      token: createHash('sha256').update(JSON.stringify(['approval', scope, locator,
+        createHash('sha256').update(evidence).digest('hex'), review?.quote ?? null])).digest('hex').slice(0, 16),
+      reason: 'scope approval for ' + scope + ' rests on ' + locator + ', whose authority no script can verify',
+    });
     return [];
   } catch (error) { return ['Unverified scope approval: ' + error.message]; }
 }
 
-export function deliveryApproval(repository, spec, scope, approval, phases, basis, external, unowned = [], checklist, review) {
+export function deliveryApproval(repository, spec, scope, approval, phases, basis, external, unowned = [], checklist, review, confirmations = []) {
   const texts = new Map(spec.canonicalFiles.map(file => [file, indexDocument(readFileSync(path.join(repository, file), 'utf8'))]));
   const recognized = new Set([...texts.values()].map(document => lifecycle(document.text)));
   if (recognized.has('conflict') || recognized.has('discovery draft') || (recognized.size > 1 && spec.specificationProfile === 'modular'))
@@ -184,6 +188,6 @@ export function deliveryApproval(repository, spec, scope, approval, phases, basi
     if (unowned.length) return ['Cannot resolve owning phase for ' + unowned.join(', ')];
     return conditionalReadiness(spec, texts, phases, basis);
   }
-  if (!recognized.has('approved')) return decisionIssues(repository, approval, scope, basis, external, checklist, review);
+  if (!recognized.has('approved')) return decisionIssues(repository, approval, scope, basis, external, checklist, review, confirmations);
   return [];
 }

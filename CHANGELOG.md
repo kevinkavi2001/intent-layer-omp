@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 2.4.0-dev.6 corrects the dev.5 delivery gate. A Kavash phase takes its requirements from Requirement Traceability, review quotes and assignment lists match complete requirement IDs, and lifecycle is read only from document metadata. A scope approval record or a legacy prerequisite of unverified origin needs the user's confirmation in the session (`--user-confirmed=<token>`). The deleted-archive audit is one history pass. Open plans on a specification with a Requirement Traceability table need formal revalidation. A specification whose only status line sits outside its header or a top-level metadata section now counts as having no machine-readable approval and needs a decision record.
 - 2.4.0-dev.5 verifies delivery approval, readiness and scope, protects active instructions and archived work, and improves strict auditing, recovery and proof reuse.
 
 - 2.4.0-dev.4 checks Git history before checklist writes, enforces delivery prerequisites, binds closeout proof to the validated plan and tested files, and improves OMP recovery and on-demand templates.
@@ -25,7 +26,7 @@
 
 - Fix verified follow-up review findings: fence-aware spec/status checks shared by both helpers, reference-link validation preserving phase reference scope, conservative handling of unquoted Make/Just prose, all GNU make default boundary filenames, common Unix absolute-root detection, empty project-agent body warnings, and reuse of fresh injected root context. Preserve Kavash's unnumbered registry-heading contract and OMP's source-defined profile validation.
 
-Development package version: `2.4.0-dev.5`. This identifies the current development contents separately from tagged release `2.3.0`.
+Development package version: `2.4.0-dev.6`. This identifies the current development contents separately from tagged release `2.3.0`.
 
 - Complete the twelve OMP compatibility and reliability fixes against OMP 18.1.18: scope-specific sticky identities, explicit routing for hidden provider-managed root guidance, unique nonempty validation fields, direct installed helper execution, a compact conditional skill router, separate planned/current/historical paths, scoped command inspection, nonempty required owners and checkpoint state, baseline-preserving approved transitions, workflow-specific verification, per-child traceability, and a bundled amendment route when no external workflow is selected.
 - Add regression coverage and model-free native OMP probes for effective context, sticky coexistence/collisions, disabled rules, and direct skill URL execution with the complete helper dependency closure. Unsupported commands and unavailable historical revisions remain explicitly unverified for semantic review.

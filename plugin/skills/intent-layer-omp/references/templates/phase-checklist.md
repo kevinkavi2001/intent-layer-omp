@@ -11,7 +11,7 @@ Baseline revision: {immutable Git commit for pre-change evidence, or unavailable
 
 Scope source: {exact canonical phase assignment heading or section locator; separate multiple with semicolons}
 Scope rows: {comma-separated row labels independently enumerated from that assignment}
-Scope approval: {accepted scope and approval locator for conditional or nonstandard lifecycle}
+Scope approval: {path.md#decision-heading of the original decision when the specification has no machine-readable approval; otherwise N/A - specification lifecycle}
 Prerequisite checklists: []
 
 Canonical scope:
@@ -152,6 +152,8 @@ Every in-scope requirement or constraint must have one row. `Required closure` n
 Run `/intent-layer-omp:intent-layer-validate-phase-plan` after author-side checklist review and before `/intent-layer-omp:intent-layer-implement`. A `PASS` or `PASS_WITH_WARNINGS` verdict establishes readiness only; the user must still explicitly invoke implementation. Any material plan-content edit, including a matrix disposition change, requires revalidation. Approved planned changes do not invalidate the pre-change baseline; compare remaining assumptions and expected transitions as defined in `skill://{verified-intent-layer-skill-name}/references/phase-plan-validation.md`. Permitted digest-safe updates are checkbox state, values on existing `- Evidence:` fields, completion-evidence rows, fenced suspension records, and the closeout archive note inside `Completion evidence`.
 
 For closeout record the resolved integrated verdict `NO_AMENDMENT` against current intent. Set Applied amendment to `none` or the amendment ID and canonical revision, matching the formal validation block's `Validated amendment:`, with separate `Amendment approval:` locator and `Revalidated plan digest:` matching the current passing plan. Use the closeout command for the proof basis and seal procedure. During closeout, use the exact matrix label or exit ID in column one. Record observed implementation evidence, automated and smoke proof (or `N/A - specific reason` for an inapplicable method), `PASS` and ISO date. Convert every requirement matrix row and every mandatory exit gate into proof rows. Every unfenced plan checkbox is mandatory; use ordinary numbered prose for administrative steps performed after the gate. Do not infer a pass from a completed package checkbox. A fenced suspended checkpoint may live under `### Suspended execution` here without changing approved plan text; it never counts as completion proof.
+
+Add the conditional review fields only when `skill://{verified-intent-layer-skill-name}/references/phase-plan-validation.md` (Approval and assignment evidence) calls for them: `Reviewed assignments:` and `Approval review:` inside the validation block, and `Legacy closeout evidence:` or `Legacy migration decision:` beside `Prerequisite checklists`.
 
 Matrix rules:
 

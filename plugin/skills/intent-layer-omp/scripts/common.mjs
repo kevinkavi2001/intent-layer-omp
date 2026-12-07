@@ -441,7 +441,14 @@ export function hardcodedAbsolutePaths(content) {
       // Slash-leading web paths and OMP commands have no filesystem identity by themselves.
       const web = /(?:\b(?:route|url|endpoint|navigate to|visit|GET|POST|PUT|PATCH|DELETE)\s*[:=]?\s*[`"']?|\]\()$/i.test(before);
       const filesystem = /\b(?:read|file|directory|filesystem|clone|path|cd|write to|stored in)\s*[:=]?\s*[`"']?$/i.test(before);
-      if (!value.startsWith('/') || (!web && (filesystem || /^\/(?:usr\/(?:bin|lib)|Users\/[^/]+\/|home\/[^/]+\/)/.test(value)))) paths.push(value);
+      // A system root standing alone in prose is a filesystem location. It is not one after a
+      // placeholder, glob or quote, with route parameters, or on a line about web requests.
+      const standalone = /(?:^|[\s`(\[])$/.test(before);
+      const request = /[{}*:]/.test(value) ||
+        /\b(?:routes?|urls?|uri|endpoints?|api|https?|href|fetch|requests?|navigate|visit|GET|POST|PUT|PATCH|DELETE|HEAD)\b/i.test(before);
+      const system = standalone && !request && /^\/(?:etc|var|usr|opt|mnt)\/[^\s/]/.test(value);
+      const home = /^\/(?:Users\/[^/]+\/|home\/[^/]+\/)/.test(value);
+      if (!value.startsWith('/') || (!web && (filesystem || system || home))) paths.push(value);
     }
   }
   return paths;

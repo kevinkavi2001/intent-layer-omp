@@ -109,6 +109,7 @@ export function missingArchiveIssues(target, registered = []) {
   const limits = new Set();
   const origins = new Set([...registered].map(name => path.relative(root, path.resolve(target,name)).split(path.sep).join('/')));
   const redirects = new Map();
+  const renamedFrom = new Map();
   const issues = [];
   for (const result of [changes, pending]) {
     if (result.status !== 0) { limits.add('Checklist deletion history incomplete'); continue; }
@@ -118,14 +119,30 @@ export function missingArchiveIssues(target, registered = []) {
       const name = fields[i++];
       if (!name) break;
       if (/\.md$/i.test(name)) origins.add(name);
-      if (code.startsWith('R')) redirects.set(name, fields[i++]);
-      else redirects.delete(name);
+      if (code.startsWith('R')) {
+        const renamed = fields[i++];
+        redirects.set(name, renamed);
+        renamedFrom.set(renamed, [...(renamedFrom.get(renamed) || []), name]);
+      } else redirects.delete(name);
     }
   }
   if (git(root, ['rev-parse', '--is-shallow-repository']).stdout.trim() === 'true') limits.add('Checklist deletion history incomplete (shallow Git history)');
+  // One history pass names every Markdown path that ever recorded a completed lifecycle,
+  // so unrelated deleted documents cost nothing. If it fails, inspect each path as before.
+  // Search the root commit and attribute-excluded files too, whatever the repository configures.
+  const recorded = git(root, ['log', '--full-history', '-m', '--root', '--text', '--format=', '--name-only', '-z', '-i',
+    '-G', '^Phase lifecycle:.*completed', 'HEAD', '--', ':(glob,icase)**/*.md']);
+  const completedEver = recorded.status === 0
+    ? new Set(recorded.stdout.split('\0').map(name => name.trim()).filter(Boolean)) : undefined;
+  const lineage = name => {
+    const names = new Set([name]);
+    for (const current of names) for (const earlier of renamedFrom.get(current) || []) names.add(earlier);
+    return [...names];
+  };
   for (const name of origins) {
     const original = path.join(root,name);
     if (statSync(original, {throwIfNoEntry: false})?.isFile() || !safePlannedPath(target, original)) continue;
+    if (completedEver && !lineage(name).some(earlier => completedEver.has(earlier))) continue;
     const history = checklistHistory(root, original);
     if (history.status !== 'available') limits.add('Checklist history ' + history.status + ': ' + name);
     if (!history.completed) continue;
@@ -135,7 +152,8 @@ export function missingArchiveIssues(target, registered = []) {
     const file = path.join(root,dest);
     if (dest !== name && existsSync(file) && safePlannedPath(target,file) && statSync(file).isFile() &&
         readFileSync(file,'utf8').replace(/\r\n/g,'\n') === history.completed.replace(/\r\n/g,'\n')) continue;
-    issues.push('Deleted or replaced completed checklist: ' + name);
+    issues.push('Deleted or replaced completed checklist: ' + name +
+      (history.revision ? ' (first completed in Git at ' + history.revision.slice(0, 12) + ':' + history.name + ')' : ''));
   }
   return { issues, limits: [...limits] };
 }

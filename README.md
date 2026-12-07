@@ -1,6 +1,6 @@
-# Intent Layer OMP 2.4.0-dev.5
+# Intent Layer OMP 2.4.0-dev.6
 
-Supported OMP baseline: **18.1.18**. The dev.4 native integration and offline workflow probes were checked on **OMP 19.4.3** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
+Supported OMP baseline: **18.1.18**. The dev.6 native integration and offline workflow probes were checked on **OMP 19.4.4** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
 
 Development version: includes the approval-gated amendment workflow, definition-aware requirement routing, mandatory closeout checks, bounded recovery and task suspension. The latest tagged release remains 2.3.0; this development version has no release tag.
 
