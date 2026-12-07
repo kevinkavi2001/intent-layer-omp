@@ -1,6 +1,6 @@
 {
   "name": "intent-layer-omp",
-  "version": "2.4.0-dev.6",
+  "version": "2.4.0-dev.7",
   "private": true,
   "description": "OMP-native spec routing, brownfield research, validated traceable phase delivery, recovery, and bounded delegation workflows",
   "license": "MIT",
@@ -10,6 +10,12 @@
   "files": [
     "agents/",
     "commands/",
+    "extensions/",
     "skills/"
-  ]
+  ],
+  "omp": {
+    "extensions": [
+      "./extensions/confirmation-gate.mjs"
+    ]
+  }
 }

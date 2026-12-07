@@ -4,21 +4,54 @@ import path from 'node:path';
 import { markdownTargets, normalizeRepositoryRelativePath, withoutFencedBlocks } from './common.mjs';
 
 const clean = value => value.replace(/[*\x60]/g, '').trim();
-const stateName = value => clean(value).replace(/\.$/, '').toLowerCase();
+const stateName = value => clean(value).replace(/\.$/, '').replace(/^["']+|["']+$/g, '').trim().toLowerCase();
 const states = new Set(['approved', 'conditionally ready', 'discovery draft']);
 
-function lifecycle(text) {
+function lifecycle(source) {
+  const text = source.replace(/^﻿/, '');
   const display = new Set();
   const canonical = new Set();
+  const lines = withoutFencedBlocks(text).split(/\r?\n/);
+  // YAML front matter is document metadata, and its lines are never headings. It opens on
+  // the first line and holds only keys, list items and continuations up to its closing line;
+  // a document that merely starts with a horizontal rule has none.
+  let frontMatterEnd = -1;
+  if (/^---\s*$/.test(lines[0] || '') && /^[A-Za-z_][\w.-]*\s*:/.test(lines[1] || '')) {
+    const close = lines.findIndex((line, index) => index > 0 && /^(?:---|\.\.\.)\s*$/.test(line));
+    if (close > 0 && lines.slice(1, close).every(line => /^(?:[A-Za-z_][\w.-]*\s*:|\s+\S|-\s)/.test(line))) frontMatterEnd = close;
+  }
+  const sections = new Map(markdownTargets(text).sections.map(section => [section.start, section]));
+  const field = /^(?:\|\s*)?(canonical status|(?:(?:spec(?:ification)?|document)\s+)?(?:status|lifecycle(?: state)?))\s*(?::\s*|\|\s*)([^|]+?)(?:\s*\|)?$/i;
+  // A section titled Approval (singular) records the document's sign-off; Approvals is left
+  // to product behavior.
+  const metadataTitle = /^(?:(?:(?:document|specification|spec)\s+)?(?:metadata|overview|status|lifecycle|approval|sign-?off)|(?:document|specification|spec)\s+(?:control|info(?:rmation)?))\s*$/i;
+  const metadataSection = section => metadataTitle.test(clean(section.title).replace(/^\d+(?:\.\d+)*[.)]?\s+/, ''));
   let metadata = true;
-  for (const raw of withoutFencedBlocks(text).split(/\r?\n/)) {
-    // Only a top-level section can hold document metadata; its subsections inherit that,
-    // so a Status subsection of a product section never speaks for the document.
-    const heading = raw.match(/^##\s+(.+)/);
-    if (heading) metadata = /^(?:(?:(?:document|specification|spec)\s+)?(?:metadata|overview|status|lifecycle)|(?:document|specification|spec)\s+(?:control|info(?:rmation)?|approval))\s*$/i
-      .test(clean(heading[1]).replace(/\s+#+$/, '').replace(/^\d+(?:\.\d+)*[.)]?\s+/, ''));
+  let titled = false;
+  let titleChapter = true;
+  for (const [index, raw] of lines.entries()) {
     const line = clean(raw).replace(/^[-*]\s+/, '');
-    const match = line.match(/^(?:\|\s*)?(canonical status|(?:(?:spec(?:ification)?|document)\s+)?(?:status|lifecycle(?: state)?))\s*(?::\s*|\|\s*)([^|]+?)(?:\s*\|)?$/i);
+    const match = line.match(field);
+    // ATX and underlined headings count alike. A line above a `---` rule is a heading only
+    // when it reads as a title: not a status field, a list or table line, a sentence, an
+    // empty or commented-out line, a one- or two-dash underline, or a `Key: value` line that
+    // directly follows other header text.
+    let section = index > frontMatterEnd && !match ? sections.get(index) : undefined;
+    if (section && !section.title.trim()) section = undefined;
+    if (section && !/^ {0,3}#/.test(raw)) {
+      const written = clean(raw);
+      if (/^-{1,2}$/.test((lines[index + 1] || '').trim()) || /^(?:[-*+]\s|\d+[.)]\s|\|)/.test(written) || /[.!?;,]$/.test(written) ||
+          (index > 0 && lines[index - 1].trim() && /^[A-Za-z][\w /-]{0,40}:\s*\S/.test(written))) section = undefined;
+    }
+    // Only a top-level section can hold document metadata, and its subsections inherit
+    // that, so a Status subsection of a product section never speaks for the document.
+    // The first H1 is the document title; its H2s are the top-level sections. A later H1
+    // is a chapter, and the H2s below it are its subsections.
+    if (section?.level === 1 && titled) {
+      metadata = metadataSection(section);
+      titleChapter = false;
+    } else if (section?.level === 2 && titleChapter) metadata = metadataSection(section);
+    if (section) titled = true;
     // A Status line in the body describes product behavior, not this document.
     if (match && metadata) (match[1].toLowerCase() === 'canonical status' ? canonical : display).add(stateName(match[2]));
   }

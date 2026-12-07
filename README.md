@@ -1,6 +1,6 @@
-# Intent Layer OMP 2.4.0-dev.6
+# Intent Layer OMP 2.4.0-dev.7
 
-Supported OMP baseline: **18.1.18**. The dev.6 native integration and offline workflow probes were checked on **OMP 19.4.4** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
+Supported OMP baseline: **18.1.18**. The dev.7 native integration and offline workflow probes were checked on **OMP 19.4.4** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
 
 Development version: includes the approval-gated amendment workflow, definition-aware requirement routing, mandatory closeout checks, bounded recovery and task suspension. The latest tagged release remains 2.3.0; this development version has no release tag.
 
@@ -228,7 +228,7 @@ Install from the published repository:
 /marketplace install intent-layer-omp@intent-layer-omp
 ```
 
-Run `/reload-plugins` after installation. Restart OMP only if the namespaced commands still do not appear.
+Run `/reload-plugins` after installation, then restart OMP once: the plugin's confirmation gate is an extension, and OMP loads extensions at startup.
 
 ### Option B: install from a local folder
 
@@ -252,7 +252,7 @@ In OMP:
 
 Use the full path to the folder containing this README, not its parent and not the inner `plugin/` folder.
 
-Run `/reload-plugins` after a forced reinstall. Restart OMP only if an older command remains cached.
+Run `/reload-plugins` after a forced reinstall, then restart OMP so the confirmation gate extension reloads.
 
 All bundled workflow commands use the marketplace prefix `/intent-layer-omp:`. Bare filename-derived aliases are not part of the supported interface.
 
@@ -609,7 +609,19 @@ These commands perform separate steps:
 2. `/marketplace upgrade intent-layer-omp@intent-layer-omp` reinstalls the plugin from the refreshed marketplace source.
 3. `/reload-plugins` loads the updated skills and commands into the current OMP session.
 
-Do not use `/marketplace install intent-layer-omp@intent-layer-omp` by itself as the update procedure. That command is for the initial installation and can reuse an older cached marketplace copy. Restart OMP only if the updated namespaced commands still do not appear after `/reload-plugins`.
+Do not use `/marketplace install intent-layer-omp@intent-layer-omp` by itself as the update procedure. That command is for the initial installation and can reuse an older cached marketplace copy. Restart OMP after an upgrade so the updated confirmation gate extension loads; `/reload-plugins` refreshes skills and commands only.
+
+### Confirmation gate
+
+Two decisions cannot be attributed by a script: a scope approval that rests on a decision record, and a legacy prerequisite of unverified origin. For these the phase helper prints `confirmation_required` and accepts `--user-confirmed=<token>`. The plugin ships one small extension, `plugin/extensions/confirmation-gate.mjs`, so that this confirmation comes from you:
+
+- When a command passes `--user-confirmed=<token>`, OMP shows you an approval dialog with the command and the reason the helper printed for that token.
+- Each token is asked once per conversation; it is asked again after `/new`, `/clear` or a branch. A value the shell computes when the command runs is asked every time.
+- If you decline, or nobody can answer (a subagent, print mode or a headless run), the command is blocked.
+- The extension never edits a tool call. Commands that do not pass the flag, file edits and plain mentions of the flag go straight through.
+- The helper prints `confirmation_gate: active` when it runs under the gate. Otherwise it prints `confirmation_gate: not detected`, and the commands require your explicit confirmation in the conversation instead.
+
+The gate was verified on OMP 19.4.4. It cannot stop an agent that deliberately hides the flag, for example inside a script file it writes first. The commands forbid that, and the gate removes the easy path of passing the token unasked.
 
 Use OMP marketplace management to disable or uninstall the plugin. Removing the plugin does not delete context/docs already created in target projects.
 
@@ -622,12 +634,14 @@ Structural workflow-route checks inspect the committed `.omp/AGENTS.md` text; th
 plugin/package.json
 plugin/commands/
 plugin/agents/intent-layer-builder.md
+plugin/extensions/confirmation-gate.mjs
 plugin/skills/intent-layer-omp/
   SKILL.md
   references/
   scripts/
 tests/intent-layer.test.mjs
 tests/omp-command-e2e.mjs
+tests/omp-confirmation-e2e.mjs
 tests/omp-workflow-e2e.mjs
 tests/omp-behavior-e2e.mjs
 tests/omp-domain-e2e.mjs
@@ -635,7 +649,7 @@ tests/skill-eval-cases.json
 tests/evaluate-skill.mjs
 ```
 
-The plugin package exposes only `agents/`, `commands/`, and `skills/`.
+The plugin package exposes `agents/`, `commands/`, `skills/` and one extension entry, `extensions/confirmation-gate.mjs`, declared in `plugin/package.json` under `omp.extensions`.
 
 ## Development
 
@@ -646,9 +660,12 @@ Commands below develop this plugin repository only; they are not generated as ta
 npm test
 npm run eval:skill -- --model=anthropic/claude-haiku-4-5
 npm run test:e2e:omp
+npm run test:confirmation:omp
 npm run test:workflow:omp
 npm run test:domain:omp
 ```
+
+`npm run test:confirmation:omp` installs the plugin through OMP's own marketplace commands into an isolated home, then checks the confirmation gate with a scripted provider: one dialog per token, approve, decline, an unreadable value and a refused headless run. It uses no model and no network.
 
 `test:domain:omp` exercises the OMP parent, actual builder and a nested launch with isolated skills, role-filtered rules and a scripted offline provider.
 

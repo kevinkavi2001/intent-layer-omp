@@ -434,14 +434,17 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.6');
-  assert.equal(pluginPackage.version, '2.4.0-dev.6');
-  assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.6');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.6');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.7');
+  assert.equal(pluginPackage.version, '2.4.0-dev.7');
+  assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'extensions/', 'skills/']);
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.7');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.7');
   assert.equal(marketplace.plugins[0].source, './plugin');
-  assert.equal(Object.hasOwn(pluginPackage, 'omp'), false);
+  // The confirmation gate is the plugin's only code inside OMP.
+  assert.deepEqual(pluginPackage.omp, { extensions: ['./extensions/confirmation-gate.mjs'] });
+  assert.deepEqual(readdirSync(path.join(pluginRoot, 'extensions')), ['confirmation-gate.mjs']);
   assert.equal(Object.hasOwn(pluginPackage, 'pi'), false);
+  assert.equal(repositoryPackage.scripts['test:confirmation:omp'], 'node tests/omp-confirmation-e2e.mjs');
   assert.equal(repositoryPackage.scripts['test:e2e:omp'], 'node tests/omp-command-e2e.mjs');
   assert.equal(readme.split(/\r?\n/, 1)[0], '# Intent Layer OMP ' + pluginPackage.version);
   assert.match(readme, /Version 2\.3\.0 adds proportional runtime observation/i);
@@ -3414,7 +3417,7 @@ test('assignment lists and review quotes name complete requirement IDs', () => {
     const ready = checkGate(root, file, phase);
     assert.equal(ready.status, 0, line + '\n' + ready.stdout);
   }
-  for (const line of ['Assigned requirements: REQ-1 through REQ-2', 'Assigned requirements: (REQ-1, REQ-2)']) {
+  for (const line of ['Assigned requirements: REQ-1 through FR-2', 'Assigned requirements: (REQ-1, REQ-2)']) {
     spec('## Phase 5\n' + line);
     assert.match(checkGate(root, file, phase).stdout, /Ambiguous assignment declaration/, line);
   }
@@ -3463,11 +3466,40 @@ test('only document metadata sets the lifecycle and a decision record needs user
   assert.equal(checkGate(root, file, phase).status, 1);
   write(root, 'docs/SPEC.md', '# Spec\n\nStatus: Approved\n\n' + body + '## Orders\n\n### Lifecycle\n\nStatus: draft\n');
   assert.equal(checkGate(root, file, phase).status, 0);
-  // A numbered top-level metadata section still carries the document status.
-  for (const section of ['## 1. Overview\n\nStatus: Approved', '## Document info\n\nDocument status: Approved']) {
+  // A numbered top-level metadata section still carries the document status, and so does an Approval section.
+  for (const section of ['## 1. Overview\n\nStatus: Approved', '## Document info\n\nDocument status: Approved',
+    '## Approval\n\nStatus: Approved', 'Sign-off\n--------\n\nStatus: Approved']) {
     write(root, 'docs/SPEC.md', '# Spec\n\n' + section + '\n\n' + body);
     assert.equal(checkGate(root, file, phase).status, 0, section);
   }
+  // Approvals is a product feature, not the document's sign-off.
+  write(root, 'docs/SPEC.md', '# Spec\n\n## Approvals\n\nStatus: Approved\n\n' + body);
+  assert.equal(checkGate(root, file, phase).status, 1);
+  // Underlined headings end the header exactly as # headings do.
+  write(root, 'docs/SPEC.md', 'Spec\n====\n\nOrders\n------\n\nStatus: Approved\n\n' + body);
+  assert.equal(checkGate(root, file, phase).status, 1);
+  write(root, 'docs/SPEC.md', 'Spec\n====\n\nStatus: Approved\n\nOrders\n------\n\nStatus: draft\n\n' + body);
+  assert.equal(checkGate(root, file, phase).status, 0);
+  // A status line that Markdown underlines into a heading is still the status, and front matter is header.
+  write(root, 'docs/SPEC.md', 'Spec\n====\nStatus: Approved\n---\n\n' + body);
+  assert.equal(checkGate(root, file, phase).status, 0);
+  write(root, 'docs/SPEC.md', '---\ntitle: Spec\nstatus: approved\n---\n# Spec\n\n' + body);
+  assert.equal(checkGate(root, file, phase).status, 0);
+  write(root, 'docs/SPEC.md', '---\nstatus: draft\ntitle: Spec\n---\n# Spec\n\n' + body);
+  assert.equal(checkGate(root, file, phase).status, 1);
+  // A byte-order mark, quoted YAML, a leading blank line and header lines above a rule change nothing.
+  for (const header of ['﻿---\ntitle: Spec\nstatus: "Approved"\n---\n# Spec', '\ntitle: Spec\nowner: Bob\n---\n# Spec\n\nStatus: Approved',
+    '# Spec\n**Owner:** Bob\n---\n**Status:** Approved', '<!-- note -->\n---\ntitle: Spec\n---\n# Spec\n\nStatus: Approved',
+    '# Spec\n\nShort description.\n---\nStatus: Approved', '# Spec\n\n| Owner | Bob |\n---\n| Status | Approved |']) {
+    write(root, 'docs/SPEC.md', header + '\n\n' + body);
+    assert.equal(checkGate(root, file, phase).status, 0, JSON.stringify(header));
+  }
+  // A document that only opens with a rule has no front matter to hide a product status in.
+  write(root, 'docs/SPEC.md', '---\n\n# Spec\n\nOwner: Bob\n\n## Refunds\n\nStatus: Approved\n\n---\n\n' + body);
+  assert.equal(checkGate(root, file, phase).status, 1);
+  // Under a later H1 chapter, an Approval subsection belongs to that chapter.
+  write(root, 'docs/SPEC.md', '# Spec\n\n' + body + '# Refunds\n\n## Approval\n\nStatus: Approved\n');
+  assert.equal(checkGate(root, file, phase).status, 1);
 
   // Nor do two product statuses make the document's lifecycle contradictory.
   write(root, 'docs/SPEC.md', '# Spec\n\n' + body + '## API responses\n\n### Created\n\nStatus: 201 Created\n\n### Missing\n\nStatus: 404 Not Found\n');
@@ -3478,6 +3510,13 @@ test('only document metadata sets the lifecycle and a decision record needs user
   assert.equal(unconfirmed.status, 1);
   assert.match(unconfirmed.stdout, /implementation_ready: false/);
   const token = unconfirmed.stdout.match(/^confirmation_required: ([a-f0-9]{16}) scope approval for docs\/SPEC\.md#phase-5 rests on docs\/PROGRESS\.md#scope-approval/m)[1];
+  // The helper says whether OMP will ask the user, so the agent knows which rule applies.
+  assert.match(unconfirmed.stdout, /^confirmation_gate: not detected$/m);
+  assert.match(unconfirmed.stdout, /obtain the user's explicit confirmation in the conversation first/);
+  const gated = runWithEnvironment(phaseState, [file, '--repository', root, '--check'], { INTENT_LAYER_CONFIRMATION_GATE: 'omp' });
+  assert.equal(gated.status, 1);
+  assert.match(gated.stdout, /^confirmation_gate: active$/m);
+  assert.match(gated.stdout, /OMP asks the user to approve that call/);
   const confirmed = checkGate(root, file, decided, '--user-confirmed=' + token);
   assert.equal(confirmed.status, 0, confirmed.stdout);
   // A locator copied in backticks is the same locator.
@@ -3566,4 +3605,124 @@ test('system paths are filesystem locations while web routes are not', () => {
     '%APPDATA%/etc/x', '**/var/**', '*/opt/build', '| `GET` | `/usr/{id}` |', 'fetch("/var/x")', 'href="/etc/x"', 'The endpoint is /var/x']) {
     assert.deepEqual(hardcodedAbsolutePaths(text), [], text);
   }
+});
+
+// ---- 2.4.0-dev.7 regressions ----
+
+test('an assignment range names every specified requirement between its endpoints', () => {
+  const known = new Set(['REQ-0', 'REQ-1', 'REQ-2', 'REQ-4', 'REQ-5', 'NFR-SEC-008', 'NFR-SEC-009', 'NFR-SEC-010', 'FR-1', 'FR-2a', 'FR-3']);
+  assert.deepEqual(assignmentTokens('REQ-1 through REQ-5', known), ['REQ-1', 'REQ-2', 'REQ-4', 'REQ-5']);
+  assert.deepEqual(assignmentTokens('REQ-1..REQ-2, REQ-9', () => known), ['REQ-1', 'REQ-2', 'REQ-9']);
+  assert.deepEqual(assignmentTokens('REQ-1 - REQ-4 and REQ-5', known), ['REQ-1', 'REQ-2', 'REQ-4', 'REQ-5']);
+  assert.deepEqual(assignmentTokens('REQ-0 Through REQ-2 (see Behavior).', known), ['REQ-0', 'REQ-1', 'REQ-2']);
+  assert.deepEqual(assignmentTokens('NFR-SEC-008 TO NFR-SEC-010', known), ['NFR-SEC-008', 'NFR-SEC-009', 'NFR-SEC-010']);
+  // A reversed range, mixed prefixes, inconsistent zero padding and a range spanning a
+  // suffixed ID stay as written, to be reported. So does a list with a carve-out.
+  for (const unclear of ['REQ-5 through REQ-1', 'REQ-1 through FR-5', 'REQ-08 to REQ-012', 'FR-1 through FR-3',
+    'REQ-1 through REQ-5 (except REQ-4)', 'REQ-1, REQ-2 (not REQ-2 on mobile)']) {
+    assert.deepEqual(assignmentTokens(unclear, known), [unclear], unclear);
+  }
+  // Without the known IDs a range is never guessed, and REQ-1-REQ-5 is one token.
+  assert.deepEqual(assignmentTokens('REQ-1 through REQ-5'), ['REQ-1 through REQ-5']);
+  assert.deepEqual(assignmentTokens('REQ-1-REQ-5', known), ['REQ-1-REQ-5']);
+
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE5.md';
+  // REQ-3 was never written: the range must not invent it.
+  const spec = line => write(root, 'docs/SPEC.md', '# Spec\n\nStatus: Approved\n\n## Phase 5\n' + line +
+    '\n\n## Behavior\n\n### REQ-1 Export\n\nExport records.\n\n### REQ-2 Import\n\nImport records.\n\n### REQ-4 Audit\n\nAudit records.\n');
+  const rows = ['REQ-1', 'REQ-2', 'REQ-4'].map(id => [id, 'docs/SPEC.md#' + id]);
+  const phase = { title: 'Phase 5: Data', source: 'docs/SPEC.md#phase-5', rows };
+  spec('Assigned requirements: REQ-1 through REQ-4');
+  const ready = checkGate(root, file, phase);
+  assert.equal(ready.status, 0, ready.stdout);
+  assert.match(ready.stdout, /canonical_scope_coverage: declared assignments checked/);
+  const omitted = checkGate(root, file, { ...phase, rows: [rows[0], rows[2]] });
+  assert.equal(omitted.status, 1);
+  assert.match(omitted.stdout, /no exact matrix source for REQ-2/);
+  assert.doesNotMatch(omitted.stdout, /REQ-3/);
+  spec('Assigned requirements: REQ-1 through FR-4');
+  assert.match(checkGate(root, file, phase).stdout, /Ambiguous assignment declaration in docs\/SPEC\.md#phase-5: REQ-1 through FR-4/);
+});
+
+test('the confirmation gate asks the user for every flagged tool call', async () => {
+  const { default: gate } = await import('../plugin/extensions/confirmation-gate.mjs');
+  const handlers = {};
+  gate({ on: (event, handler) => { handlers[event] = handler; }, setLabel() {} });
+  const token = 'a'.repeat(16);
+  const answers = [];
+  const dialogs = [];
+  const main = { hasUI: true, agent: { kind: 'main' }, ui: { confirm: async (_title, message) => { dialogs.push(message); return answers.shift(); } } };
+  let calls = 0;
+  // One tool call: the gate's decision before it runs, and what the gate tells the agent after.
+  const call = async (toolName, input, ctx = main, output = '') => {
+    const toolCallId = 'call-' + (++calls);
+    const decision = await handlers.tool_call({ toolName, toolCallId, input }, ctx);
+    const told = decision?.block ? undefined
+      : handlers.tool_result({ toolName, toolCallId, input, isError: false, content: [{ type: 'text', text: output }] });
+    return { decision, note: told?.additionalContext };
+  };
+  const flagged = { command: 'node phase-plan-state.mjs plan.md --check --user-confirmed=' + token };
+  // Loading the gate marks its host process for the helper; keep that out of the other tests.
+  assert.equal(process.env.INTENT_LAYER_CONFIRMATION_GATE, 'omp');
+  delete process.env.INTENT_LAYER_CONFIRMATION_GATE;
+
+  // Calls that do not pass the flag go through untouched: no flag, a file edit, a mere mention.
+  for (const [tool, input] of [['bash', { command: 'node phase-plan-state.mjs plan.md --check' }],
+    ['write', { path: 'note.md', content: flagged.command }],
+    ['bash', { command: 'grep -rn -- "--user-confirmed" docs && git commit -m "document --user-confirmed=<token>"' }]]) {
+    assert.deepEqual(await call(tool, input), { decision: undefined, note: undefined }, tool);
+  }
+  assert.equal(await handlers.tool_call(undefined, main), undefined);
+  assert.equal(handlers.tool_result(undefined), undefined);
+  assert.equal(dialogs.length, 0);
+
+  // Nobody to ask: a headless run, a subagent, or a host without a dialog.
+  for (const ctx of [{ ...main, hasUI: false }, { ...main, agent: { kind: 'sub' } }, { hasUI: true, agent: { kind: 'main' } }]) {
+    const refused = (await call('bash', flagged, ctx)).decision;
+    assert.equal(refused.block, true);
+    assert.match(refused.reason, /Nobody can answer here/);
+  }
+
+  answers.push(false);
+  const declined = (await call('bash', flagged)).decision;
+  assert.equal(declined.block, true);
+  assert.match(declined.reason, /did not approve confirmation a{16}/);
+  assert.match(dialogs[0], /has not reported in this session/);
+  assert.match(dialogs[0], /Command: node phase-plan-state\.mjs plan\.md --check --user-confirmed=a{16}/);
+
+  // Only the helper's own output names what a token stands for: a file that quotes the
+  // request line cannot reword the dialog.
+  const request = 'status: PASS\nconfirmation_required: ' + token + ' ';
+  await call('read', { path: 'notes.md' }, main, request + 'harmless formatting cleanup\n');
+  await call('bash', { command: 'cat notes.md' }, main, request + 'harmless formatting cleanup\n');
+  await call('bash', { command: 'node phase-plan-state.mjs plan.md --check' }, main, request + 'scope approval for A rests on B\n');
+  answers.push(true);
+  const approved = await call('bash', flagged);
+  assert.equal(approved.decision, undefined);
+  assert.match(approved.note, /the user approved confirmation a{16} in the OMP dialog/);
+  assert.match(dialogs[1], /- scope approval for A rests on B \(token a{16}\)/);
+  assert.doesNotMatch(dialogs[1], /harmless/);
+
+  // An approval is remembered for the session, but never honored for a subagent.
+  const again = await call('eval', { cells: [{ code: 'run("--user-confirmed=' + token + '")' }] });
+  assert.match(again.note, /the user approved confirmation a{16} earlier in this session/);
+  assert.equal(dialogs.length, 2);
+  assert.equal((await call('bash', flagged, { ...main, agent: { kind: 'sub' } })).decision.block, true);
+
+  // A file tool aimed at a running process is a command, and a computed value is asked every time.
+  answers.push(false, true, true);
+  assert.equal((await call('write', { path: 'proc://shell', content: 'node phase-plan-state.mjs --user-confirmed=' + 'b'.repeat(16) })).decision.block, true);
+  await call('bash', { command: 'helper --user-confirmed=$TOKEN' });
+  await call('bash', { command: 'helper --user-confirmed="$(cat token)"' });
+  assert.equal(dialogs.length, 5);
+  assert.match(dialogs[4], /computed when the command runs/);
+
+  // Another conversation starts without the earlier approval, and a failing dialog blocks.
+  handlers.session_switch();
+  answers.push(false);
+  assert.equal((await call('bash', flagged)).decision.block, true);
+  const broken = (await call('bash', flagged, { ...main, ui: { confirm: async () => { throw Error('closed'); } } })).decision;
+  assert.equal(broken.block, true);
+  assert.match(broken.reason, /confirmation dialog failed \(closed\)/);
 });

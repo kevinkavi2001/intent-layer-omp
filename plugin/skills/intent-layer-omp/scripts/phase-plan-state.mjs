@@ -692,11 +692,43 @@ export function compareBasis(block, current) {
 
 const assignmentDeclaration = /^\s*(?:[-*]\s+)?Assigned (?:requirements?|requirement IDs|constraints|headings):[ \t]*(.+)$/gim;
 
+const idRange = /^((?:[A-Z][A-Z0-9_]*-)+)(\d+)\s*(?:[Tt][Hh][Rr][Oo][Uu][Gg][Hh]|[Tt][Hh][Rr][Uu]|[Tt][Oo]|\.{2,3}|[–—]|\s-\s)\s*\1(\d+)$/;
+
 // One declaration lists exact IDs or module/path#heading locators. Commas, semicolons,
-// "and", "&", a final period and parenthetical notes separate or annotate entries.
-export function assignmentTokens(text) {
-  return text.replace(/`/g, '').replace(/\([^)]*\)/g, ' ')
-    .split(/\s*(?:[,;&]|\band\b(?!-))\s*/i).map(token => token.trim().replace(/\.$/, '').trim()).filter(Boolean);
+// "and", "&", a final period and parenthetical notes separate or annotate entries. A note
+// that carves something out ("except REQ-3") changes the list, so that declaration stays
+// as written and is reported. With `known`, the set of requirement IDs the specification
+// mentions (or a function returning it), a range such as "REQ-1 through REQ-5" names its
+// two endpoints and every known ID between them; numbering gaps are not invented.
+export function assignmentTokens(text, known) {
+  const plain = text.replace(/`/g, '');
+  if (/\((?=[^)]*\b(?:except|excluding|excludes?|without|not|but|minus|other than)\b)[^)]*\)/i.test(plain)) return [plain.trim()];
+  return plain.replace(/\([^)]*\)/g, ' ')
+    .split(/\s*(?:[,;&]|\band\b(?!-))\s*/i).map(token => token.trim().replace(/\.$/, '').trim()).filter(Boolean)
+    .flatMap(token => {
+      const range = known && token.match(idRange);
+      if (!range) return [token];
+      const [, prefix, first, last] = range;
+      const start = Number(first);
+      const end = Number(last);
+      const padded = first.length === last.length;
+      const zeroLed = digits => digits.length > 1 && digits.startsWith('0');
+      // A reversed, oversized or inconsistently zero-padded range stays as written and is reported.
+      if (start >= end || end - start > 999 || (!padded && (zeroLed(first) || zeroLed(last)))) return [token];
+      const ids = typeof known === 'function' ? known() : known;
+      if (!(ids instanceof Set)) return [token];
+      // So does one that spans a suffixed ID such as REQ-2a: whether it belongs is unclear.
+      for (const id of ids) {
+        const suffixed = id.startsWith(prefix) && id.slice(prefix.length).match(/^(\d+)\D/);
+        if (suffixed && Number(suffixed[1]) >= start && Number(suffixed[1]) <= end) return [token];
+      }
+      const named = [];
+      for (let number = start; number <= end; number++) {
+        const id = prefix + (padded ? String(number).padStart(first.length, '0') : String(number));
+        if (number === start || number === end || ids.has(id)) named.push(id);
+      }
+      return named;
+    });
 }
 
 function tableCells(line) {
@@ -814,6 +846,20 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
   const phasePattern = /^phase\s+(\d+(?:\.\d+)?)\b/i;
   const phaseKey = (owner, section) => owner + '#' + section.slug;
   const phaseForScope = new Map();
+  let specifiedIds;
+  // Every requirement ID the canonical specification mentions anywhere.
+  const specified = () => {
+    if (!specifiedIds) {
+      specifiedIds = new Set();
+      for (const file of specification.canonicalFiles) {
+        // Specification resolution already reports a declared file that cannot be read.
+        try {
+          for (const found of requirementIds(withoutFencedBlocks(readFileSync(path.join(repository, file), 'utf8')))) specifiedIds.add(found);
+        } catch { /* reported elsewhere */ }
+      }
+    }
+    return specifiedIds;
+  };
   let scopeLocators = 0;
   let structuredAssignments = 0;
   let tracedScope = false;
@@ -885,7 +931,7 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
             assignmentSections.set(key, assignment);
             for (const line of scope.matchAll(assignmentDeclaration)) {
               hasDeclarations = assignment.declared = true;
-              const tokens = assignmentTokens(line[1]);
+              const tokens = assignmentTokens(line[1], specified);
               // A declaration that names nothing usable is never an empty assignment.
               if (!tokens.length) issues.push('Ambiguous assignment declaration in ' + key + ': ' + line[1].trim());
               for (const token of tokens) {
@@ -948,7 +994,7 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
         const phase = phaseKey(file, h);
         const declarations = withoutFencedBlocks(page.raw.slice(h.start,h.end).join('\n'));
         for (const line of declarations.matchAll(assignmentDeclaration)) {
-          const tokens = assignmentTokens(line[1]);
+          const tokens = assignmentTokens(line[1], specified);
           for (const token of tokens) if (requirementIds(token).includes(token)) own(token, phase);
           for (const [key, scope] of assignmentSections) {
             const identities = scope.ids.size ? [...scope.ids] : [key];
@@ -1178,6 +1224,8 @@ function main() {
   const state = phasePlanState(content);
   state.approvalRecord = options.approvalRecord;
   state.confirmations = [];
+  // The plugin's OMP extension marks the host process it runs in; this helper is its child.
+  const confirmationGate = process.env.INTENT_LAYER_CONFIRMATION_GATE === 'omp';
   const basis = new Map();
   const notices = [];
   const history = options.repository ? checklistHistory(options.repository, options.file) : { status: 'not checked (specify --repository)' };
@@ -1209,8 +1257,9 @@ function main() {
         jsonField(normalizedPlanContent(content), 'Legacy migration decision'), state.confirmations));
       for (const { token, reason, notice } of state.confirmations) {
         if (!options.confirmed.has(token)) {
-          state.matrixIssues.push('User confirmation required (' + token + '): ' + reason +
-            '. Ask the user to confirm it in this session, then add --user-confirmed=' + token);
+          state.matrixIssues.push('User confirmation required (' + token + '): ' + reason + '. ' + (confirmationGate
+            ? 'Tell the user what this confirms, then rerun with --user-confirmed=' + token + '; OMP asks the user to approve that call'
+            : 'No OMP confirmation gate is active here, so obtain the user\'s explicit confirmation in the conversation first, then rerun with --user-confirmed=' + token));
         } else if (notice) notices.push(notice);
       }
     }
@@ -1274,6 +1323,7 @@ function main() {
   for (const { token, reason } of state.confirmations) {
     console.log(`${options.confirmed.has(token) ? 'confirmation_supplied' : 'confirmation_required'}: ${token} ${reason}`);
   }
+  if (state.confirmations.length) console.log(`confirmation_gate: ${confirmationGate ? 'active' : 'not detected'}`);
   for (const issue of state.matrixIssues) console.log(`matrix_issue: ${issue}`);
   if (options.closeout || state.lifecycle === 'completed') {
     for (const issue of state.proofIssues) console.log(`completion_issue: ${issue}`);
