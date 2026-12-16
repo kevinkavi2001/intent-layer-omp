@@ -1,6 +1,6 @@
-# Intent Layer OMP 2.4.0-dev.7
+# Intent Layer OMP 2.4.0-dev.11
 
-Supported OMP baseline: **18.1.18**. The dev.7 native integration and offline workflow probes were checked on **OMP 19.4.4** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
+Supported OMP baseline: **18.1.18**. Runtime target for this development build is **OMP 19.7.0** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
 
 Development version: includes the approval-gated amendment workflow, definition-aware requirement routing, mandatory closeout checks, bounded recovery and task suspension. The latest tagged release remains 2.3.0; this development version has no release tag.
 
@@ -54,7 +54,7 @@ Intent Layer OMP does **not**:
 
 Set external systems up separately if wanted. Intent Layer follows existing repository instructions for systems already configured by the user.
 
-Open plans from earlier releases need formal revalidation with the approved scope source and independently enumerated row labels. New closeouts record the integrated verdict, an amendment approval locator when applicable, and a v2 archive seal. The proof basis binds the approved plan and canonical section pins to the recorded proof and tested-file fingerprint. Existing v1 archive seals keep their original format. Preserve unsealed historical checklists. Custom checklist paths can be registered in the project intent-layer config's `checklists` array, or audited individually with `--checklist=<path>`.
+At first use, pre-v3 open plans need formal revalidation with the approved scope source and independently enumerated row labels. New closeouts record the integrated verdict, an amendment approval locator when applicable, and a v3 archive seal. The proof basis binds the approved plan and canonical section pins to the recorded proof and tested-file fingerprint. Existing v1 and v2 archive seals keep their original formats. Preserve unsealed historical checklists. Custom checklist paths can be registered in the project intent-layer config's `checklists` array, or audited individually with `--checklist=<path>`.
 
 The skill is a compact router: commands own procedures, and references load only for the current step. Resolve installed helper paths with OMP's native `realpath` or trusted skill attribution, then pass the physical paths to Node. Literal `skill://` arguments are not translated for external Node processes on OMP 18.10.4; an attributed file export can supply a byte-preserving copy. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references. Adoption audits distinguish structural checks from actual prompt observation through the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()`; without either, report `effective_prompt: unverified`. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
 
@@ -72,7 +72,7 @@ Do not copy the skill or command bodies into `.omp/AGENTS.md` or `.omp/RULES.md`
 
 ## The specification is immutable
 
-Setup never creates, selects, migrates, splits, combines, cleans up, or rewrites the canonical specification. It supports one approved unified file or one coordinated modular set whose root manifest declares every canonical module.
+Setup never creates, selects, migrates, splits, combines, cleans up, or rewrites the canonical specification. It supports a single approved file, an explicit list of additional Markdown owners or a coordinated modular set whose root manifest declares each module.
 
 After a specification is approved, ordinary setup, phase planning, implementation, tests, closeout, recovery, and documentation updates must not add:
 
@@ -219,6 +219,30 @@ Node.js requirement belongs to plugin tooling only. Target repository may use an
 
 Start OMP at the target repository root when relying on root `.omp/rules/` routers or `.omp/commands/` commands: ordinary project rules, commands, prompts, and extensions are working-directory scoped. Native root/sticky context walks ancestors, and project skills scan ancestors separately. Subtree sessions must explicitly read needed routed files or restart at the root for local commands; do not create nested `.omp/` copies as a workaround.
 
+### Install separately in each project
+
+Start OMP in the target repository. After adding the marketplace, choose `/marketplace install --scope project intent-layer-omp@intent-layer-omp` for project scope. The unscoped examples below use the user installation. Keep the same scope during reinstallation. Restart OMP and run `/intent-layer-omp:intent-layer-setup` in each project where you want adoption. Published installations include only the version available in the chosen marketplace.
+
+Setup uses each repository's existing owners, instructions, validation commands and canonical sources. For multiple independent Markdown sources configure `specificationRoot` and `specificationFiles` (additional repository-relative paths). Exclude indexes and ordinary links. Use a registered modular root on its own. Preserve repositories with no approved spec until the user selects one.
+
+### Version compatibility
+
+Use the same plugin version in the working copy, OMP sessions and CI. Upgrade all validators to dev.11 together. A malformed or duplicate baseline now blocks open plans. Previously sealed checklists remain frozen. Dev.9 can reject valid descriptions of error paths and lacks reference-only input handling. Dev.7 cannot verify v3 archives. Dev.8 cannot verify v3 proofs with the new exclusions and may reject multiline plans. Existing v1, v2 and v3 seals keep their original hashes. Verification checks structured outcomes, date order and integrity for sealed v3 records. Only new closeouts and pending seals are checked for contradictory wording. Never rewrite a frozen checklist to make an older validator accept it.
+
+For an interrupted dev.7 closeout, retain the original completed checklist with its pending seal and proof basis. Verify authorization and the original handoff before resuming closeout. The helper can finish a matching v2 seal. If the evidence is missing or invalid, report the gap and leave the record unchanged.
+
+For an explicit specification set, listing a file does not approve it. For an additional file without recognized approval, use an independent decision naming the affected canonical sections and the scope, with the usual user confirmation. An explicit draft, rejection or conflict blocks delivery.
+
+### Upgrading open work
+
+Leave completed checklists untouched. At first use of a pre-v3 open plan add `Delivery format: v3` and `Affected closed deliveries: []` outside validation and evidence. Fill affected paths or evidence-backed pre-adoption origins separately from prerequisites. Apply the follow-up impact table when required, complete work-package fields, use dash or star checkboxes and formally revalidate. Strict audits list pending migrations for review.
+
+Existing progress documents can use a nonempty `Current phase`, `Current focus` or `Current status` field (plain or bold), a populated table row or a Markdown heading with content, including nested sections. A generic `Status` heading is insufficient. The check applies equally to default and remapped files.
+
+Keep a single `Baseline revision: <commit>` in the plan body when pre-change work is committed. If unavailable, omit the field or write `Baseline revision: unavailable - <specific reason>`. With no Git baseline, the helper names excluded and reference-only files in a `manual_review` note. Check these against pre-work evidence. The note adds no approval step. Only copy the proof and seal fields from standard output.
+
+New closeouts use v3 seals. Use `utc_today` from the owner preflight or active plan check for today's UTC date. Future validation dates block implementation. Indent work-package lists under their field labels. Use `N/A - specific reason` for an inapplicable impact cell while retaining evidence for affected origins. A file mentioned solely as a non-goal can be listed under `Tested inputs.excluded` with an explanation. Use a separate ``- Reference only: `src/legacy.rs` `` line for an unchanged example. Any required use still demands coverage. See the [phase checklist](plugin/skills/intent-layer-omp/references/templates/phase-checklist.md) for the exact JSON. Record actual tested inputs and deletions. Use `PASS: observed result` or `N/A - specific reason` per method with at least one passing method and a current overall PASS. The helper checks dates, file coverage and consistency. It does not run project commands or certify that reported observations are true.
+
 ### Option A: install from GitHub
 
 Install from the published repository:
@@ -327,7 +351,7 @@ For an established project, setup preserves valid equivalent filenames and syste
 
 Declare a non-default specification root, established equivalents, a genuinely small document profile, or a justified per-owner `ownerAbsenceWaivers` entry in `.omp/intent-layer.json`. The default `full` document profile keeps the complete serious spec-first baseline. The `small` document profile requires current progress, volatile checkpoint, and detailed engineering-rules roles; other owners remain conditional until their responsibilities exist. A full-document-profile waiver must name one known non-core owner and a 10-240 character reason. It cannot waive the three core roles, conflict with an equivalent, or remain after the owner appears.
 
-`documentProfile: full|small` controls Intent Layer's delivery owners. `specificationRoot` identifies the unified file or modular root manifest. The old `profile` field remains accepted during v2.x, but must match `documentProfile` when both are present. Do not put `unified` or `modular` in either document-profile field.
+`documentProfile: full|small` controls Intent Layer's delivery owners. `specificationRoot` identifies the primary file or modular root manifest. Use `specificationFiles` for additional confirmed owners in a project without a modular registry. The old `profile` field remains accepted during v2.x, but must match `documentProfile` when both are present. Do not put `unified` or `modular` in either document-profile field.
 
 `DESIGN.md` is conditional, not a universal UI-project requirement. Preserve an established design system, mockups, or equivalent owner. Create it only when the approved specification, repository, or user calls for a separate mutable visual-design artifact. It owns cosmetic expression; the configured unified specification or owning modular module keeps flows, interaction states, data shown, accessibility, responsive/device constraints, permissions, and acceptance criteria.
 
@@ -468,7 +492,7 @@ The validator checks structural and freshness risks including:
 - unknown `intent-layer.json` keys;
 - `alwaysApply: true` on an on-demand rule router;
 - malformed recognized provider-managed markers while preserving valid managed blocks;
-- execution-status sections inside the unified file or any declared modular file;
+- execution-status sections inside any canonical file;
 - large unified spec without targeted index, while never requiring a second index for a modular manifest;
 - oversized checkpoint, progress chronology, roadmap status duplication;
 - recognized phase files (`docs/PHASE*IMPLEMENTATION.md`, `docs/PHASE*IMPLEMENTATION_CHECKLIST.md`, and `docs/phases/PHASE*.md`) without profile-aware traceability, acceptance, or evidence structure, plus recognized modern phase files with malformed requirement-matrix closure, planned-versus-current columns, work-package mappings, verification, or formal-validation fields; established phase files outside those paths require direct `phase-plan-state.mjs` and semantic review;
@@ -504,7 +528,7 @@ A directory receives a local node because it has hidden contracts, not because i
 Use:
 
 ```text
-/intent-layer-omp:intent-layer-setup Audit and reconcile the current repository. Preserve the configured unified file or modular set, valid owners, and filenames. Do not rewrite approved specifications or configure external systems.
+/intent-layer-omp:intent-layer-setup Audit and reconcile the current repository. Preserve the configured specification set, valid owners, and filenames. Do not rewrite approved specifications or configure external systems.
 ```
 
 Expected process:
@@ -550,7 +574,7 @@ The command updates only the owner of each changed fact. Examples:
 - cosmetic visual preference -> `DESIGN.md` or established design owner; normative UX change -> separate spec amendment;
 - spec headings or module routing after separate amendment -> optional `SPEC_INDEX.md`.
 
-It never edits an approved unified file or modular set, decides that a code change should become approved intent, or rewrites all docs after ordinary code changes. Possible normative drift is classified through the specification-impact gate and routed to `/intent-layer-omp:intent-layer-amend`.
+It never edits an approved specification set, decides that a code change should become approved intent, or rewrites all docs after ordinary code changes. Possible normative drift is classified through the specification-impact gate and routed to `/intent-layer-omp:intent-layer-amend`.
 
 ## Troubleshooting
 
@@ -565,7 +589,7 @@ It never edits an approved unified file or modular set, decides that a code chan
 ```
 
 4. Run `/reload-plugins`.
-5. Restart OMP only if the commands still do not appear.
+5. Restart OMP to load the extension.
 
 ### Local marketplace path fails
 
@@ -583,7 +607,7 @@ Strict mode intentionally fails on warnings. Read every finding:
 
 ### Setup reports spec integrity conflict
 
-Do not ask setup to clean a unified file or modular set automatically. Use the specification workflow's explicit amendment/cleanup protocol. Move execution state to progress/phase/history owners only after authorization.
+Do not ask setup to clean a specification set automatically. Use the specification workflow's explicit amendment/cleanup protocol. Move execution state to progress/phase/history owners only after authorization.
 
 ### Phase will not close
 
@@ -607,21 +631,21 @@ These commands perform separate steps:
 
 1. `/marketplace update intent-layer-omp` refreshes the marketplace from GitHub.
 2. `/marketplace upgrade intent-layer-omp@intent-layer-omp` reinstalls the plugin from the refreshed marketplace source.
-3. `/reload-plugins` loads the updated skills and commands into the current OMP session.
+3. On OMP 19.7.0, `/reload-plugins` rediscovers plugin resources. Apply pending session changes with `/refresh` when prompted or restart OMP.
 
-Do not use `/marketplace install intent-layer-omp@intent-layer-omp` by itself as the update procedure. That command is for the initial installation and can reuse an older cached marketplace copy. Restart OMP after an upgrade so the updated confirmation gate extension loads; `/reload-plugins` refreshes skills and commands only.
+Do not use `/marketplace install intent-layer-omp@intent-layer-omp` by itself as the update procedure. That command is for the initial installation and can reuse an older cached marketplace copy. Restart OMP after an upgrade so the updated confirmation gate extension loads.
 
 ### Confirmation gate
 
 Two decisions cannot be attributed by a script: a scope approval that rests on a decision record, and a legacy prerequisite of unverified origin. For these the phase helper prints `confirmation_required` and accepts `--user-confirmed=<token>`. The plugin ships one small extension, `plugin/extensions/confirmation-gate.mjs`, so that this confirmation comes from you:
 
-- When a command passes `--user-confirmed=<token>`, OMP shows you an approval dialog with the command and the reason the helper printed for that token.
+- A literal token unreported by the helper in this session is blocked. Run the original check without the flag first. When a command passes a reported `--user-confirmed=<token>`, OMP shows you an approval dialog with the command and the reason the helper printed for that token.
 - Each token is asked once per conversation; it is asked again after `/new`, `/clear` or a branch. A value the shell computes when the command runs is asked every time.
 - If you decline, or nobody can answer (a subagent, print mode or a headless run), the command is blocked.
 - The extension never edits a tool call. Commands that do not pass the flag, file edits and plain mentions of the flag go straight through.
 - The helper prints `confirmation_gate: active` when it runs under the gate. Otherwise it prints `confirmation_gate: not detected`, and the commands require your explicit confirmation in the conversation instead.
 
-The gate was verified on OMP 19.4.4. It cannot stop an agent that deliberately hides the flag, for example inside a script file it writes first. The commands forbid that, and the gate removes the easy path of passing the token unasked.
+The extension is an interactive safeguard. It cannot stop an agent that deliberately hides the flag, for example inside a script file it writes first. The commands forbid that, and the gate removes the easy path of passing the token unasked.
 
 Use OMP marketplace management to disable or uninstall the plugin. Removing the plugin does not delete context/docs already created in target projects.
 
@@ -654,7 +678,7 @@ The plugin package exposes `agents/`, `commands/`, `skills/` and one extension e
 ## Development
 
 Commands below develop this plugin repository only; they are not generated as target-project validation commands.
-`npm run eval:skill` and `npm run test:e2e:omp` require a working `omp` executable on `PATH`; both fail with an explicit preflight error when it is unavailable. The evaluation harness is synthetic model-routing/behavior coverage. The model-free end-to-end test verifies real OMP command/agent discovery, native context/sticky boundaries, targeted retrieval of provider guidance, all six CLI helpers through resolved installed paths, same-name skill and agent collisions, four batch/steps schema combinations, quoted paths and timeout cleanup.
+`npm run eval:skill` and `npm run test:e2e:omp` require a working `omp` executable on `PATH`; both fail with an explicit preflight error when it is unavailable. The evaluation harness is synthetic model-routing/behavior coverage. The model-free end-to-end test verifies real OMP command/agent discovery, native context/sticky boundaries, targeted retrieval of provider guidance, all six CLI helpers through resolved installed paths, same-name skill and agent collisions, four batch/steps schema combinations, quoted paths and timeout cleanup. The offline tests retry temporary directory removal after child shutdown and report any remaining locked path.
 
 ```bash
 npm test

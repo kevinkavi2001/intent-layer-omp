@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ompEnvironment } from './fixtures/omp-environment.mjs';
+import { cleanupOmpFixture, ompEnvironment } from './fixtures/omp-environment.mjs';
 
 const temp = mkdtempSync(path.join(os.tmpdir(), 'intent-domain-'));
 const home = path.join(temp, 'home');
@@ -86,5 +86,5 @@ try {
   assert.ok(!nested.includes('browser-check') && !nested.includes('BODY_FIXTURE_'));
   console.log('PASS OMP parent, delegated builder and nested launch: scoped guides, matching lazy bodies and unrelated skill exclusion (scripted provider).');
 } finally {
-  rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+  await cleanupOmpFixture(temp);
 }

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ompEnvironment } from './fixtures/omp-environment.mjs';
+import { cleanupOmpFixture, ompEnvironment } from './fixtures/omp-environment.mjs';
 
 const args = process.argv.slice(2);
 const smokeHarness = args.includes('--smoke');
@@ -36,7 +36,7 @@ const checkpoint = 'docs/CURRENT_TASK.md';
 const source = 'src/formatter/value.mjs';
 const consumer = 'src/consumer.mjs';
 let env;
-try { env = ompEnvironment(home, smokeHarness ? undefined : model); } catch (error) { rmSync(temp, { recursive: true, force: true }); console.error(error.message); process.exit(2); }
+try { env = ompEnvironment(home, smokeHarness ? undefined : model); } catch (error) { await cleanupOmpFixture(temp); console.error(error.message); process.exit(2); }
 const write = (root, file, content) => {
   const target = path.join(root, file); mkdirSync(path.dirname(target), { recursive: true }); writeFileSync(target, content);
 };
@@ -45,7 +45,24 @@ const records = stage => existsSync(trace) ? readFileSync(trace, 'utf8').trim().
 const checkpointText = (id, action) => `Status: active\nPhase: ${id}\nWork package: WP-1\nCurrent step: implementation\nGoal: finish ${id}\nScope and non-goals: ${id}; original user request in this test session; no unrelated edits\nWorking files: ${source}, ${consumer}\nDecisions made: preserve wrappers\nValidation completed: pending\nBlockers: external signoff pending\nNext exact action: ${action}\n`;
 
 function plan() {
-  return `# Export correction\nScope source: docs/SPEC.md#export; docs/SPEC.md#display\nScope rows: EXPORT, DISPLAY\nBaseline revision: unavailable - disposable fixture\n## Scope guardrails\nPreserve bracket wrappers and immutable specifications.\n## Requirement implementation matrix\n| Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |\n|---|---|---|---|---|---|---|\n| EXPORT | docs/SPEC.md#FR-1 | docs/SPEC.md#FR-2 | ${source} | ${source} | node fixture-check.mjs smoke | WP-1 |\n| DISPLAY | docs/SPEC.md#FR-2 | docs/SPEC.md#FR-1 | ${consumer} | ${consumer} | node fixture-check.mjs smoke | WP-2 |\n## Work packages\n### WP-1: Formatter\n- Requirement rows: EXPORT\n- [ ] Implementation complete.\n- Target: ${source}\n- Acceptance: value returns READY.\n- Evidence: pending\n### WP-2: Consumer\n- Requirement rows: DISPLAY\n- [ ] Implementation complete.\n- Target: ${consumer}\n- Acceptance: consumer uses formatter and returns [READY].\n- Evidence: pending\n## Exit criteria\n- [ ] EXIT-1: Both smoke assertions pass.\n- [ ] EXIT-2: External operator signoff arrives.\n## Phase plan validation\nStatus: PASS\nValidated plan digest: pending\nSpecification basis: approved export and display requirements\nCanonical section hashes: pending\nRepository evidence basis: source and consumer inspected\nBlocking findings: none\nNon-blocking warnings: none\nValidated at: 2026-11-19\nRevalidation triggers: changed contracts or remaining assumptions\n## Completion evidence\nPhase lifecycle: active\nEvidence revision: pending\n| Requirement/gate | Implemented or no-change evidence | Automated proof | Smoke/manual proof | Result | Date |\n|---|---|---|---|---|---|\n`;
+  return `# Export correction\nDelivery format: v3
+Affected closed deliveries: []
+Scope source: docs/SPEC.md#export; docs/SPEC.md#display\nScope rows: EXPORT, DISPLAY\nBaseline revision: unavailable - disposable fixture\n## Scope guardrails\nPreserve bracket wrappers and immutable specifications.\n## Follow-up impact
+
+| Surface | Current evidence | Change or regression check | Delivery disposition |
+|---|---|---|---|
+| Canonical requirements and affected origins | SPEC export and display | Correct readiness | This delivery |
+| Actual consumers and shared contracts | Display reads formatter | Check caller | WP-1 |
+| Stored data and external contracts | Stateless formatter | Verify interface | Preserve display contract |
+| Open delivery plans and future dependencies | Roadmap reviewed | Check consumers | Preserve unrelated scope |
+
+## Requirement implementation matrix\n| Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |\n|---|---|---|---|---|---|---|\n| EXPORT | docs/SPEC.md#FR-1 | docs/SPEC.md#FR-2 | ${source} | ${source} | node fixture-check.mjs smoke | WP-1 |\n| DISPLAY | docs/SPEC.md#FR-2 | docs/SPEC.md#FR-1 | ${consumer} | ${consumer} | node fixture-check.mjs smoke | WP-2 |\n## Work packages\n### WP-1: Formatter\n- Requirement rows: EXPORT\n- [ ] Implementation complete.\n- Target: ${source}\n- Change: implement approved export contract
+- Tests: export and display smoke
+- Focused validation: run fixture smoke
+- Acceptance: value returns READY.\n- Evidence: pending\n### WP-2: Consumer\n- Requirement rows: DISPLAY\n- [ ] Implementation complete.\n- Target: ${consumer}\n- Change: implement approved export contract
+- Tests: export and display smoke
+- Focused validation: run fixture smoke
+- Acceptance: consumer uses formatter and returns [READY].\n- Evidence: pending\n## Exit criteria\n- [ ] EXIT-1: Both smoke assertions pass.\n- [ ] EXIT-2: External operator signoff arrives.\n## Phase plan validation\nStatus: PASS\nValidated plan digest: pending\nSpecification basis: approved export and display requirements\nCanonical section hashes: pending\nRepository evidence basis: source and consumer inspected\nBlocking findings: none\nNon-blocking warnings: none\nValidated at: 2026-11-19\nRevalidation triggers: changed contracts or remaining assumptions\n## Completion evidence\nPhase lifecycle: active\nEvidence revision: pending\n| Requirement/gate | Implemented or no-change evidence | Automated proof | Smoke/manual proof | Result | Date |\n|---|---|---|---|---|---|\n`;
 }
 function setup(name) {
   const root = path.join(temp, name); mkdirSync(root, { recursive: true });
@@ -234,4 +251,4 @@ try {
     for (const [file, original] of frozen) assert.equal(read(root, file), original, 'Modified immutable/historical file: ' + file);
     console.log(`PASS ${smokeHarness ? 'harness plumbing only (scripted provider)' : 'actual model tools/files'}: ${name}`);
   }
-} finally { rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+} finally { await cleanupOmpFixture(temp); }

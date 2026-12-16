@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { linkSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { symlinkSync, linkSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { archiveSeal, assignmentTokens, canonicalRowIssues, phasePlanState, planDigest, VALIDATION_FIELDS } from '../plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs';
@@ -24,6 +24,7 @@ const pluginRoot = path.join(repositoryRoot, 'plugin');
 const skillRoot = path.join(pluginRoot, 'skills', 'intent-layer-omp');
 const validator = path.join(skillRoot, 'scripts', 'validate-context.mjs');
 const templateDirectory = path.join(skillRoot, 'references', 'templates');
+const readProcedure = name => readFileSync(path.join(skillRoot, 'references', name + '-procedure.md'), 'utf8');
 const readTemplate = name => readFileSync(path.join(templateDirectory, name + '.md'), 'utf8');
 const templateCatalog = () => [
   readFileSync(path.join(skillRoot, 'references', 'templates.md'), 'utf8'),
@@ -343,6 +344,16 @@ function runWithEnvironment(script, args, environment) {
   });
 }
 
+const impactFixture = `## Follow-up impact
+
+| Surface | Current evidence | Change or regression check | Delivery disposition |
+|---|---|---|---|
+| Canonical requirements and affected origins | SPEC heading Product behavior | Correct readiness | This delivery |
+| Actual consumers and shared contracts | Caller reads READY | Check caller | Verify WP-1 |
+| Stored data and external contracts | Stateless constant | Verify interface | Preserve constant type |
+| Open delivery plans and future dependencies | Roadmap reviewed | Check consumers | Preserve unrelated scope |
+`;
+
 function phasePlanFixture(status = 'NOT_VALIDATED', digest = 'pending') {
   return [
     '# Phase 1: Readiness - Implementation Checklist',
@@ -352,6 +363,7 @@ function phasePlanFixture(status = 'NOT_VALIDATED', digest = 'pending') {
     'Scope approval: readiness accepted in fixture approval A-1',
     'Canonical scope: specification `docs/SPEC.md`, heading `Product behavior`, requirement `REQ-1`.',
     '',
+    'Delivery format: v3', 'Affected closed deliveries: []', impactFixture,
     '## 3. Requirement implementation matrix',
     '',
     '| Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |',
@@ -365,6 +377,7 @@ function phasePlanFixture(status = 'NOT_VALIDATED', digest = 'pending') {
     '- [ ] Implementation complete.',
     '- Requirement rows: REQ-1',
     '- Target: `src/lib.rs` symbol `READY`',
+    '- Change: implement readiness.', '- Focused validation: cargo test',
     '- Acceptance: readiness remains observable.',
     '- Tests: `cargo test`',
     '- Evidence: pending',
@@ -434,11 +447,11 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.7');
-  assert.equal(pluginPackage.version, '2.4.0-dev.7');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.11');
+  assert.equal(pluginPackage.version, '2.4.0-dev.11');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'extensions/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.7');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.7');
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.11');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.11');
   assert.equal(marketplace.plugins[0].source, './plugin');
   // The confirmation gate is the plugin's only code inside OMP.
   assert.deepEqual(pluginPackage.omp, { extensions: ['./extensions/confirmation-gate.mjs'] });
@@ -677,8 +690,8 @@ test('requires closure, current-reality validation, exact re-reading, bounded de
   const phase = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-phase.md'), 'utf8');
   const validate = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-validate-phase-plan.md'), 'utf8');
   const implement = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-implement.md'), 'utf8');
-  const delegate = readFileSync(path.join(pluginRoot, 'commands', 'delegate-task.md'), 'utf8');
-  const closeout = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-closeout.md'), 'utf8');
+  const delegate = readProcedure('delegation');
+  const closeout = readProcedure('closeout');
   const templates = templateCatalog();
 
   assert.match(phase, /Retrieve required closure for every in-scope canonical item/i);
@@ -702,7 +715,7 @@ test('makes spec-impact classification agent-owned and Kavash handoff approval-g
   const templates = templateCatalog();
   const implement = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-implement.md'), 'utf8');
   const amend = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-amend.md'), 'utf8');
-  const closeout = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-closeout.md'), 'utf8');
+  const closeout = readProcedure('closeout');
   const builder = readFileSync(path.join(pluginRoot, 'agents', 'intent-layer-builder.md'), 'utf8');
 
   for (const verdict of ['NO_AMENDMENT', 'AMENDMENT_REQUIRED', 'NEEDS_PRODUCT_DECISION']) {
@@ -731,7 +744,7 @@ test('uses proportional runtime observation, progressive debugging, and a repeat
   const phasedDelivery = readFileSync(path.join(skillRoot, 'references', 'phased-delivery.md'), 'utf8');
   const debugging = readFileSync(path.join(skillRoot, 'references', 'progressive-debugging.md'), 'utf8');
   const implement = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-implement.md'), 'utf8');
-  const closeout = readFileSync(path.join(pluginRoot, 'commands', 'intent-layer-closeout.md'), 'utf8');
+  const closeout = readProcedure('closeout');
   const builder = readFileSync(path.join(pluginRoot, 'agents', 'intent-layer-builder.md'), 'utf8');
 
   assert.match(phasedDelivery, /natural execution environment/i);
@@ -1036,7 +1049,7 @@ test('defines the complete progressively loaded document system and immutable sp
   ]) {
     assert.match(templates, new RegExp(owner.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
-  assert.match(templates, /never creates, selects, migrates, or rewrites the configured unified specification or modular set/i);
+  assert.match(templates, /never creates, selects, migrates, or rewrites the configured specification root, explicit files or modular set/i);
   assert.match(templates, /Phase: \{phase identifier or none\}/);
   assert.match(templates, /Work package: \{package identifier or none\}/);
   assert.match(templates, /Current step: \{short step name\}/);
@@ -2270,7 +2283,8 @@ test('approved source transitions preserve baseline evidence and completed phase
   write(root, 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md', plan);
   result = run(validator, root, '--strict');
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(phasePlanState(sealCompleted(plan)).archiveConsistent, true);
+  const old = plan.replace('Delivery format: v3\nAffected closed deliveries: []\n', '');
+  assert.equal(phasePlanState(sealCompleted(old.replace(planDigest(plan), planDigest(old)))).archiveConsistent, true);
   assert.equal(phasePlanState(plan).implementationReady, false);
   // Existence today must not pass as proof of existence in the recorded revision.
   write(root, 'src/not-in-history.rs', '// created later\n');
@@ -2376,7 +2390,7 @@ test('workflow context is bounded, research has no adoption gate, and amendment 
   assert.match(amend, /If none is selected, use the bundled/);
   assert.match(amend, /authorize <selected workflow>/);
   assert.match(amend, /do not install tools or silently substitute a workflow after approval/);
-  const delegate = readFileSync(path.join(pluginRoot, 'commands', 'delegate-task.md'), 'utf8');
+  const delegate = readProcedure('delegation');
   const shared = fencedBlockContaining(delegate, '# Goal');
   assert.doesNotMatch(shared, /# Traceability|requirement rows/);
   const individual = fencedBlockContaining(delegate, '# Target');
@@ -2506,7 +2520,8 @@ test('review C1: entry workflows reuse injected roots and keep stale-context fal
     assert.match(child, /READY_FOR_VERIFICATION/);
   }
   const files = [
-    ...['delegate-task', 'intent-layer-implement', 'intent-layer-closeout', 'intent-layer-recover'].map(name => path.join(pluginRoot, 'commands', `${name}.md`))];
+    path.join(skillRoot, 'references/delegation-procedure.md'), path.join(skillRoot, 'references/closeout-procedure.md'),
+    ...['intent-layer-implement', 'intent-layer-recover'].map(name => path.join(pluginRoot, 'commands', `${name}.md`))];
   for (const file of files) {
     const content = readFileSync(file, 'utf8');
     assert.match(content, /injected/, file);
@@ -2534,7 +2549,7 @@ function withProof(plan) {
     .replace('- [ ] EXIT-1:', '- [x] EXIT-1:')
     .replace('- Evidence: pending', '- Evidence: readiness observed')
     .replace('| initially empty | | | | | |', ['REQ-1', 'EXIT-1'].map(id =>
-      `| ${id} | READY observed | cargo test passed | readiness displayed | PASS | 2026-11-18 |`).join('\n'));
+      `| ${id} | READY observed | PASS: cargo test passed | PASS: readiness displayed | PASS | 2026-11-18 |`).join('\n'));
 }
 
 function withProofBasis(root, file, plan, { paths = ['src/lib.rs'], deleted = [] } = {}) {
@@ -2557,7 +2572,7 @@ test('closed delivery IDs reject implementation while an independently validated
     const history = new Map();
     for (const id of origins) {
       const file = `docs/phases/PHASE${id}.md`;
-      const draft = phasePlanFixture().replace('Phase 1:', `Phase ${id}:`);
+      const draft = phasePlanFixture().replace('Delivery format: v3\nAffected closed deliveries: []\n', '').replace('Phase 1:', `Phase ${id}:`);
       const closed = sealCompleted(withProof(passingPlan(draft)).replace('Phase lifecycle: active', 'Phase lifecycle: completed'));
       write(root, file, closed);
       history.set(file, closed);
@@ -2690,8 +2705,8 @@ test('a phase can close only with proof for each work package, matrix row and ma
     proved.replace('- Evidence: readiness observed', '- Evidence: pending'),
     proved.replace('- Evidence: readiness observed', '- Evidence: different unverified observation'),
     proved.replace('| EXIT-1 | READY', '| OTHER | READY'),
-    proved.replace('| cargo test passed |', '| N/A |'), proved.replace('| PASS |', '| FAIL |'),
-    proved.replace('cargo test passed | readiness displayed', 'N/A - manual only | N/A - automated only'),
+    proved.replace('| PASS: cargo test passed |', '| N/A |'), proved.replace('| PASS |', '| FAIL |'),
+    proved.replace('PASS: cargo test passed | PASS: readiness displayed', 'N/A - manual only | N/A - automated only'),
     proved.replace('| PASS | 2026-11-18', '| PASS | 2026-02-31'),
     proved + '\n## Exit criteria\n- [ ] EXIT-2: Export observed.\n',
     proved + '\n## Completion evidence\nAdditional unverified claims.\n']) {
@@ -2884,7 +2899,9 @@ test('verify sealed proof independent of later spec changes and reject reopening
     assert.equal(spawnSync('git', ['-C', root, ...argv]).status, 0);
   }
   const preflight = name => run(validator, root, '--owners-only', '--plan-write', '--checklist=' + name);
-  assert.equal(preflight(file).status, 1);
+  const refused = preflight(file);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /owner_destinations_safe: false/);
   write(root, file, active);
   assert.match(gate('--check').stdout, /changed or been reopened/);
   const git = (...args) => assert.equal(spawnSync('git', ['-C', root, '-c', 'user.name=Fixture',
@@ -3183,7 +3200,7 @@ test('a dev.2 prerequisite needs original version evidence and unchanged proven 
     assert.equal(r.status,0,r.stderr);
   };
   git('init','-q');
-  const older = phasePlanFixture().replace(/^Scope (?:source|rows|approval):.*\n/gm,'')
+  const older = phasePlanFixture().replace('Delivery format: v3\nAffected closed deliveries: []\n', '').replace(/^Scope (?:source|rows|approval):.*\n/gm,'')
     .replace(/^(?:Archive seal|Integrated spec impact|Applied amendment):.*\n/gm,'');
   const archive = withProof(passingPlan(older)).replace('Phase lifecycle: active','Phase lifecycle: completed');
   write(root,closed,archive);
@@ -3223,7 +3240,7 @@ test('generated root and recovery documents pass strict validation without optio
 test('two delivery records can repeat template instructions and describe future files', () => {
   const root = createValidProject();
   const boilerplate = 'Follow the original phase plan and require fresh evidence of every observable outcome before closing the active delivery.';
-  const content = phasePlanFixture().replace('## Exit criteria',boilerplate+'\n- Change: create \x60src/future.rs\x60\n- Acceptance: \x60src/future.rs\x60 will provide the new implementation.\n## Exit criteria');
+  const content = phasePlanFixture().replace(/^- (?:Change|Acceptance):.*\n/gm, '').replace('## Exit criteria',boilerplate+'\n- Change: create \x60src/future.rs\x60\n- Acceptance: \x60src/future.rs\x60 will provide the new implementation.\n## Exit criteria');
   for (const phase of ['1','2']) write(root,'docs/phases/PHASE'+phase+'.md',content);
   const audit = () => run(validator,root,'--strict');
   const pass = audit();
@@ -3241,11 +3258,13 @@ function gatePlan({ title, source, rows, approval, header = [], extra = [] }) {
   return [
     '# ' + title + ' - Implementation Checklist', '', 'Scope source: ' + source, 'Scope rows: ' + labels,
     ...(approval ? ['Scope approval: ' + approval] : []), ...header, '',
+    'Delivery format: v3', 'Affected closed deliveries: []', impactFixture,
     '## 3. Requirement implementation matrix', '',
     '| Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |',
     '|---|---|---|---|---|---|---|',
     ...rows.map(([label, locator]) => '| ' + label + ' | ' + locator + ' | N/A - self-contained | `src/lib.rs` symbol `READY` | `src/lib.rs` symbol `READY` | `cargo test` | WP-1 |'), '',
     '## 5. Work packages', '', '### WP-1: Behavior', '', '- [ ] Implementation complete.', '- Requirement rows: ' + labels,
+    '- Target/non-goals: readiness', '- Change: implement readiness.', '- Tests: cargo test', '- Focused validation: cargo test',
     '- Acceptance: behavior remains observable.', '- Evidence: pending', '',
     '## Exit criteria', '- [ ] EXIT-1: read the result.', '',
     '## 10. Phase plan validation', '', 'Status: NOT_VALIDATED', 'Validated plan digest: pending',
@@ -3537,7 +3556,7 @@ test('a legacy prerequisite of unverified origin needs a recorded migration deci
     return r.stdout.trim();
   };
   git('init', '-q');
-  const older = phasePlanFixture().replace(/^Scope (?:source|rows|approval):.*\n/gm, '')
+  const older = phasePlanFixture().replace('Delivery format: v3\nAffected closed deliveries: []\n', '').replace(/^Scope (?:source|rows|approval):.*\n/gm, '')
     .replace(/^(?:Archive seal|Integrated spec impact|Applied amendment):.*\n/gm, '');
   write(root, closed, withProof(passingPlan(older)).replace('Phase lifecycle: active', 'Phase lifecycle: completed'));
   git('add', '.'); git('commit', '-qm', 'original closeout');
@@ -3684,12 +3703,10 @@ test('the confirmation gate asks the user for every flagged tool call', async ()
     assert.match(refused.reason, /Nobody can answer here/);
   }
 
-  answers.push(false);
-  const declined = (await call('bash', flagged)).decision;
-  assert.equal(declined.block, true);
-  assert.match(declined.reason, /did not approve confirmation a{16}/);
-  assert.match(dialogs[0], /has not reported in this session/);
-  assert.match(dialogs[0], /Command: node phase-plan-state\.mjs plan\.md --check --user-confirmed=a{16}/);
+  const unknown = (await call('bash', flagged)).decision;
+  assert.equal(unknown.block, true);
+  assert.match(unknown.reason, /has not reported in this session/);
+  assert.equal(dialogs.length, 0);
 
   // Only the helper's own output names what a token stands for: a file that quotes the
   // request line cannot reword the dialog.
@@ -3697,7 +3714,11 @@ test('the confirmation gate asks the user for every flagged tool call', async ()
   await call('read', { path: 'notes.md' }, main, request + 'harmless formatting cleanup\n');
   await call('bash', { command: 'cat notes.md' }, main, request + 'harmless formatting cleanup\n');
   await call('bash', { command: 'node phase-plan-state.mjs plan.md --check' }, main, request + 'scope approval for A rests on B\n');
-  answers.push(true);
+  answers.push(false, true);
+  const declined = (await call('bash', flagged)).decision;
+  assert.equal(declined.block, true);
+  assert.match(declined.reason, /did not approve confirmation a{16}/);
+  assert.match(dialogs[0], /Command: node phase-plan-state\.mjs plan\.md --check --user-confirmed=a{16}/);
   const approved = await call('bash', flagged);
   assert.equal(approved.decision, undefined);
   assert.match(approved.note, /the user approved confirmation a{16} in the OMP dialog/);
@@ -3711,18 +3732,871 @@ test('the confirmation gate asks the user for every flagged tool call', async ()
   assert.equal((await call('bash', flagged, { ...main, agent: { kind: 'sub' } })).decision.block, true);
 
   // A file tool aimed at a running process is a command, and a computed value is asked every time.
-  answers.push(false, true, true);
+  answers.push(true, true);
   assert.equal((await call('write', { path: 'proc://shell', content: 'node phase-plan-state.mjs --user-confirmed=' + 'b'.repeat(16) })).decision.block, true);
   await call('bash', { command: 'helper --user-confirmed=$TOKEN' });
   await call('bash', { command: 'helper --user-confirmed="$(cat token)"' });
-  assert.equal(dialogs.length, 5);
-  assert.match(dialogs[4], /computed when the command runs/);
+  assert.equal(dialogs.length, 4);
+  assert.match(dialogs[3], /computed when the command runs/);
 
   // Another conversation starts without the earlier approval, and a failing dialog blocks.
   handlers.session_switch();
   answers.push(false);
   assert.equal((await call('bash', flagged)).decision.block, true);
+  await call('bash', { command: 'node phase-plan-state.mjs plan.md --check' }, main, request + 'scope approval for A rests on B\n');
   const broken = (await call('bash', flagged, { ...main, ui: { confirm: async () => { throw Error('closed'); } } })).decision;
   assert.equal(broken.block, true);
   assert.match(broken.reason, /confirmation dialog failed \(closed\)/);
+});
+
+function previousPlan(name) {
+  return readFileSync(path.join(repositoryRoot, 'tests/fixtures/archive-compat', name + '.md'), 'utf8').replace(/\r\n/g, '\n');
+}
+
+test('upgrade preserves frozen v1/v2 archives and only migrates open deliveries when used', () => {
+  const root = createValidProject();
+  const origin = 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md';
+  const dependent = 'docs/PHASE2_IMPLEMENTATION_CHECKLIST.md';
+  const gate = (file, ...args) => run(phaseState, file, '--repository', root, ...args);
+  for (const version of ['v1', 'v2']) {
+    const frozen = previousPlan(version);
+    write(root, origin, frozen);
+    assert.equal(gate(origin, '--archive', '--check').status, 0);
+    write(root, dependent, previousPlan('dependent'));
+    const audit = run(validator, root, '--strict');
+    assert.equal(audit.status, 0, audit.stdout);
+    assert.match(audit.stdout, /REVIEW.*migrat/i);
+    assert.equal(gate(dependent, '--check').status, 1);
+    const draft = phasePlanFixture().replace('Phase 1:', 'Phase 2:').replace('Scope rows:',
+      'Prerequisite checklists: ["' + origin + '"]\nScope rows:');
+    write(root, dependent, pinnedPlan(root, dependent, passingPlan(draft)));
+    assert.equal(gate(dependent, '--check').status, 0);
+    assert.equal(readFileSync(path.join(root, origin), 'utf8'), frozen);
+    write(root, origin, frozen.replace('READY observed', 'tampered'));
+    assert.equal(gate(dependent, '--check').status, 1);
+  }
+  write(root, origin, previousPlan('open'));
+  assert.equal(gate(origin, '--check').status, 1);
+});
+
+// ---- 2.4.0-dev.8 regressions ----
+
+test('v3 requires positive dated observations and full tested target coverage before freezing proof', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const gate = (content, ...args) => {
+    write(root, file, content);
+    return run(phaseState, file, '--repository', root, ...args);
+  };
+  const draft = phasePlanFixture().replace('- Tests: ', '- Tests: \`checks/smoke.rs\` and ');
+  write(root, 'checks/smoke.rs', 'test');
+  const active = withProof(pinnedPlan(root, file, passingPlan(draft)));
+  const prepared = active.replace('Archive seal:', 'Tested inputs: {"paths":["src/lib.rs","checks/smoke.rs"],"deleted":[]}\nArchive seal:');
+  for (const [from, to] of [
+    ['PASS: cargo test passed', 'FAIL - 3 tests failed'],
+    ['PASS: cargo test passed', 'PASS: 3 tests failed'],
+    ['PASS: cargo test passed', 'BLOCKED: no runner'],
+    ['PASS: cargo test passed', 'cargo test passed'],
+    ['2026-11-18', '2099-12-01'], ['2026-11-18', '2026-02-01'],
+    ['Validated at: 2026-08-30', 'Validated at: 2026-02-30'],
+    ['"src/lib.rs","checks/smoke.rs"', '"Cargo.toml"'],
+    ['"src/lib.rs","checks/smoke.rs"', '"src/lib.rs"'],
+  ]) {
+    const bad = prepared.replace(from, to);
+    assert.notEqual(bad, prepared);
+    assert.equal(gate(bad, '--print-proof-basis').status, 1, to);
+  }
+  const verified = withProofBasis(root, file, active.replace('PASS: readiness displayed','N/A - headless check'), { paths: ['src/lib.rs', 'checks/smoke.rs'] });
+  assert.equal(gate(verified, '--closeout').status, 0);
+  assert.equal(gate(verified.replace('Validated at: 2026-08-30', 'Validated at: 2026-08-31'), '--closeout').status, 1);
+  const completed = verified.replace('lifecycle: active', 'lifecycle: completed');
+  const seal = gate(completed, '--print-seal');
+  assert.match(seal.stdout, /^Archive seal: v3:sha256:/);
+  const sealed = completed.replace('Archive seal: pending', seal.stdout.trim());
+  write(root, 'src/lib.rs', 'new implementation');
+  assert.equal(gate(sealed, '--archive', '--check').status, 0);
+  for (const broken of [sealed.replace('v3:sha256:', 'v2:sha256:'), sealed.replace('READY observed', 'changed')]) {
+    assert.equal(gate(broken, '--archive', '--check').status, 1);
+    assert.match(run(validator, root, '--strict').stdout, /Invalid sealed archive/);
+  }
+});
+
+test('v3 plan fields and checkbox syntax fail closed while fenced examples remain inert', () => {
+  const plan = phasePlanFixture().replace(impactFixture, '');
+  const ready = draft => phasePlanState(passingPlan(draft)).implementationReady;
+  assert.equal(ready(plan), true);
+  assert.equal(ready(plan.replace('## Exit criteria', '~~~-\n1. [ ] example\n~~~\n## Exit criteria')), true);
+  for (const item of ['1. [ ]', '2) [x]', '+ [ ]', '+ [X]']) {
+    assert.equal(ready(plan.replace('## Exit criteria', item + ' mandatory\n## Exit criteria')), false);
+  }
+  for (const name of ['Affected closed deliveries','Target','Change','Acceptance','Tests','Focused validation']) {
+    const bad = plan.split('\n').filter(line => !line.startsWith(name + ':') && !line.startsWith('- ' + name + ':')).join('\n');
+    assert.notEqual(bad, plan);
+    assert.equal(ready(bad), false, name);
+  }
+  assert.equal(ready(plan.replace('- Target:', '- Target/non-goals:').replace('- Tests: \x60cargo test\x60', '- Tests: N/A - review the generated docs manually')), true);
+});
+
+test('follow-ups and absorbed corrections require impact, distinguish missing records and pre-adoption work', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE8.md';
+  const plan = phasePlanFixture().replace('Phase 1:', 'Phase 8:');
+  const noImpact = plan.replace(impactFixture, '');
+  const declare = (content, entry) => content.replace('Affected closed deliveries: []', 'Affected closed deliveries: ' + JSON.stringify([entry]));
+  const check = draft => {
+    write(root, file, pinnedPlan(root, file, passingPlan(draft)));
+    return run(phaseState, file, '--repository', root, '--check');
+  };
+  assert.equal(phasePlanState(passingPlan(noImpact), 'docs/phases/CHANGE-readiness.md').implementationReady, false);
+  assert.equal(phasePlanState(passingPlan(noImpact.replace('Phase 8:', 'CHANGE-readiness'))).implementationReady, false);
+  const old = 'pre-adoption: export module';
+  assert.equal(phasePlanState(passingPlan(declare(noImpact, old))).implementationReady, false);
+  assert.equal(phasePlanState(passingPlan(declare(plan, old))).implementationReady, false);
+  const origin = 'docs/phases/PHASE5.md';
+  const evidence = entry => declare(plan, entry).replace('SPEC heading Product behavior', entry + ' from src/lib.rs READY');
+  assert.equal(check(evidence(old)).status, 0);
+  assert.equal(check(evidence(origin)).status, 1);
+  write(root, origin, previousPlan('v2'));
+  assert.equal(check(evidence(origin)).status, 0);
+  write(root, origin, previousPlan('v2').replace('READY observed', 'altered'));
+  assert.equal(check(evidence(origin)).status, 1);
+});
+
+test('explicit canonical owners are project-local, validated, protected and pinned by section', () => {
+  const root = createValidProject();
+  const cfg = '.omp/intent-layer.json';
+  const extra = 'contracts/feature.md';
+  const file = 'docs/phases/PHASE1.md';
+  const spec = '# Contract\nStatus: approved\n\n## Product behavior\nReady.\n';
+  const owners = () => run(validator, root, '--owners-only');
+  const configure = (entries, other = {}) => write(root, cfg, JSON.stringify({ specificationFiles: entries, ...other }));
+  write(root, extra, spec);
+  for (const entries of [[extra, extra], ['docs/SPEC.md'], ['missing.md'], ['../other.md'], ['src/lib.rs'], extra]) {
+    configure(entries);
+    assert.equal(owners().status, 1);
+  }
+  configure([extra], { documentEquivalents: { 'docs/CURRENT_TASK.md': extra } });
+  assert.equal(owners().status, 1);
+  configure([extra]);
+  assert.deepEqual(resolveSpecification(root).canonicalFiles, ['docs/SPEC.md', extra]);
+  assert.deepEqual(resolveSpecification(createValidProject()).canonicalFiles, ['docs/SPEC.md']);
+  const draft = phasePlanFixture().replace('Scope source: heading \x60Product behavior\x60', 'Scope source: docs/SPEC.md#product-behavior')
+    .replace('| docs/SPEC.md#product-behavior |', '| ' + extra + '#product-behavior |');
+  const check = () => run(phaseState, file, '--repository', root, '--check');
+  write(root, file, pinnedPlan(root, file, passingPlan(draft)));
+  assert.equal(check().status, 0);
+  write(root, extra, spec.replace('Ready.', 'New behavior.'));
+  assert.equal(check().status, 1);
+  for (const status of ['> Status: Draft\nStatus: approved', 'Status: Draft', '']) {
+    write(root, extra, spec.replace('Status: approved', status));
+    assert.equal(check().status, 1, status);
+  }
+  const modular = createValidModularProject();
+  write(modular, cfg, JSON.stringify({ ...JSON.parse(readFileSync(path.join(modular, cfg))), specificationFiles: [extra] }));
+  assert.match(run(validator, modular, '--owners-only').stderr, /modular registry/);
+});
+
+test('displaced guides require separate routes and unrelated documents cannot be checkpoints', () => {
+  const root = createValidProject();
+  const guide = '.omp/AGENTS.md';
+  let text = readFileSync(path.join(root, guide), 'utf8');
+  const audit = () => run(validator, root, '--strict');
+  for (const dir of ['.agent', '.agents']) {
+    const name = dir + '/AGENTS.md';
+    write(root, name, '# Project guidance\nUse the graph and memory provider.\n');
+    assert.ok(audit().stdout.includes('shadows ' + name));
+    write(root, guide, text + '\nRead ' + name + ' for graph guidance.\n');
+    assert.match(audit().stdout, /explicit memory route/);
+    text += '\nRead ' + name + ' for applicable guidance.\n';
+    write(root, guide, text);
+    assert.equal(audit().status, 0);
+  }
+  for (const dest of ['CHANGELOG.md', 'LICENSE.md', 'commands/run.md', 'src/lib.md']) {
+    write(root, dest, '# Other work\nStatus: idle\n');
+    write(root, '.omp/intent-layer.json', JSON.stringify({ documentEquivalents: { 'docs/CURRENT_TASK.md': dest } }));
+    const preflight = run(validator, root, '--owners-only');
+    assert.equal(preflight.status, 1);
+    assert.match(preflight.stdout, /owner_destinations_safe: false/);
+  }
+  write(root, 'src/lib.md', '# Task checkpoint\nStatus: idle\n');
+  assert.equal(run(validator, root, '--owners-only').status, 0);
+});
+
+test('planned and historical commands are separate from required current checks', () => {
+  const root = createValidProject('javascript');
+  write(root, 'src/lib.rs', 'fixture');
+  const plan = phasePlanFixture().replace('- Tests: \x60cargo test\x60', '- Tests: \x60npm run future\x60')
+    .replace('Repository evidence basis:', 'Repository evidence basis: \x60npm run retired\x60');
+  write(root, 'docs/phases/PHASE1.md', plan);
+  const audit = () => run(validator, root, '--strict');
+  const clean = audit();
+  assert.equal(clean.status, 0, clean.stdout);
+  write(root, 'docs/PROGRESS.md', 'Current focus: contract\nRun \x60npm run missing\x60\n');
+  assert.equal(audit().status, 1);
+  const commands = ['pytest', 'dotnet test', 'go test ./...', './gradlew test', 'mvn test'];
+  const review = inspectCommands(root, commands.map(command => ({ command, file: 'checks.md' })));
+  assert.equal(review.unverified.length, commands.length);
+  assert.deepEqual(review.errors, []);
+});
+
+test('commands route to shared procedures and preserve read-only and inline boundaries', () => {
+  const command = name => readFileSync(path.join(pluginRoot, 'commands', name + '.md'), 'utf8');
+  for (const [name, ref] of [['delegate-task','delegation'], ['intent-layer-closeout','closeout']]) {
+    for (const key of [name, 'intent-layer-implement']) assert.ok(command(key).includes('/references/' + ref + '-procedure.md'));
+  }
+  assert.match(readProcedure('closeout'), /--print-proof-basis[\s\S]*--print-seal[\s\S]*--archive --check/);
+  assert.match(readProcedure('delegation'), /disjoint files/);
+  assert.match(command('intent-layer-implement'), /work inline within authorization/);
+  assert.match(command('intent-layer-recover'), /read-only request.*without any writes/);
+  assert.match(readTemplate('session-recovery'), /partial write/);
+  assert.match(readTemplate('sticky-rules'), /NEEDS_PRODUCT_DECISION.*one product question/);
+  assert.match(readTemplate('rule-router'), /only for current status or recovery/);
+});
+
+test('both standalone helpers execute via a directory link', (t) => {
+  const root = createValidProject();
+  const link = path.join(root, 'node_modules');
+  try { symlinkSync(skillRoot, link, process.platform === 'win32' ? 'junction' : 'dir'); }
+  catch (error) {
+    if (['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) return t.skip('Filesystem forbids directory links: ' + error.code);
+    throw error;
+  }
+  for (const name of ['phase-plan-state', 'context-freshness']) {
+    const help = run(path.join(link, 'scripts', name + '.mjs'), '--help');
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, /Usage:/i);
+  }
+});
+
+test('Windows entry points recognize a differently cased launch path', { skip: process.platform !== 'win32' }, () => {
+  for (const name of ['phase-plan-state', 'context-freshness']) {
+    const file = path.join(skillRoot, 'scripts', name + '.mjs');
+    const code = 'process.argv = [process.execPath, ' + JSON.stringify(file.toUpperCase()) +
+      ', "--help"]; await import(' + JSON.stringify(pathToFileURL(file).href) + ');';
+    const help = run('--input-type=module', '-e', code);
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, /Usage:/i);
+  }
+});
+
+// ---- 2.4.0-dev.9 regressions ----
+
+test('dev.9 distinguishes quoted notes from real approval and refusal metadata', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const gate = header => {
+    write(root, 'docs/SPEC.md', '# Specification\n\n' + header + '\n\n## Product behavior\n\nThe project reports readiness.\n');
+    write(root, file, passingPlan(phasePlanFixture()));
+    return run(phaseState, file, '--repository', root, '--print-basis');
+  };
+  for (const header of ['> **Status:** Approved\nStatus: Approved', 'Status: approved.\n> Status: shipped in v1',
+    'Status: Approved\n\n## Deployment notes\n> Status: Draft']) {
+    const result = gate(header);
+    assert.equal(result.status, 0, result.stderr);
+  }
+  for (const header of ['> Status: Approved', 'Status: Draft\n> Status: Approved',
+    '> **Status:** Rejected\nStatus: Approved', 'Status: Approved\n> Status: Draft',
+    'Status: Approved\nStatus: Blocked']) {
+    assert.equal(gate(header).status, 1, header);
+  }
+});
+
+test('dev.9 exact-scope approval includes each cited supplementary owner and never approves a draft', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const extra = 'docs/export.md';
+  const unused = 'docs/other.md';
+  const scope = 'docs/SPEC.md#product-behavior';
+  const supplement = extra + '#contract';
+  write(root, '.omp/intent-layer.json', JSON.stringify({ specificationFiles: [extra, unused] }));
+  write(root, unused, '# Unrelated\nStatus: Draft\n');
+  const spec = header => write(root, extra, '# Export\n' + header + '\n## Contract\nReturn readiness.\n');
+  spec('');
+  const plan = passingPlan(phasePlanFixture().replace('Scope source: heading \x60Product behavior\x60', 'Scope source: ' + scope)
+    .replace('| ' + scope + ' |', '| ' + supplement + ' |')
+    .replace('readiness accepted in fixture approval A-1', 'docs/DECISIONS.md#release'));
+  const decision = approved => write(root, 'docs/DECISIONS.md', '# Decisions\n## Release\nDecision: Approved\nApproved scope: ' + approved + '\n');
+  const check = (...args) => run(phaseState, file, '--repository', root, ...args);
+  write(root, file, plan);
+  decision(scope);
+  const insufficient = check('--print-basis');
+  assert.equal(insufficient.status, 1);
+  assert.match(insufficient.stderr, /docs\/export.md#contract/);
+  decision(scope + '; ' + supplement);
+  write(root, file, pinnedPlan(root, file, plan));
+  const unconfirmed = check('--check');
+  assert.equal(unconfirmed.status, 1);
+  const token = unconfirmed.stdout.match(/^confirmation_required: ([a-f\d]{16}) .*docs\/export\.md#contract/m)?.[1];
+  assert.ok(token, unconfirmed.stdout);
+  const approved = () => check('--check', '--user-confirmed=' + token);
+  assert.equal(approved().status, 0);
+  const pinned = readFileSync(path.join(root, file), 'utf8');
+  const ready = withProof(pinned).replace('Archive seal:', 'Tested inputs: {"paths":["src/lib.rs"]}\nArchive seal:');
+  write(root, file, ready);
+  const first = check('--print-proof-basis');
+  assert.equal(first.status, 1);
+  assert.ok(first.stderr.includes('confirmation_required: ' + token));
+  const result = check('--print-proof-basis', '--user-confirmed=' + token);
+  assert.equal(result.status, 0, result.stderr);
+  const proof = ready.replace('Archive seal:', result.stdout.trim() + '\nArchive seal:');
+  write(root, file, proof.replace('lifecycle: active', 'lifecycle: completed'));
+  const interrupted = check('--print-seal');
+  assert.equal(interrupted.status, 1);
+  assert.ok(interrupted.stderr.includes('confirmation_required: ' + token));
+  const resumed = check('--print-seal', '--user-confirmed=' + token);
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.match(resumed.stdout.trim(), /^Archive seal: v3:sha256:[a-f0-9]{64}$/);
+  write(root, file, pinned);
+  spec('Status: Custom signoff');
+  assert.equal(approved().status, 0);
+  for (const header of ['Status: Draft', 'Status: Rejected', 'Status: Approved\nStatus: Draft', 'Status: Conditionally ready']) {
+    spec(header);
+    const blocked = approved();
+    assert.equal(blocked.status, 1, header);
+    assert.match(blocked.stdout, /docs\/export.md/);
+  }
+  spec('');
+  decision(scope);
+  assert.equal(approved().status, 1);
+
+  for (const include of [false, true]) {
+    const quote = 'I approve readiness' + (include ? ' and the export contract in docs/export.md' : '') + '.';
+    const review = { source: 'docs/DECISIONS.md#release', quote,
+      subjects: { [scope]: 'readiness', [supplement]: include ? 'export contract' : 'readiness' } };
+    write(root, 'docs/DECISIONS.md', '# Decisions\n## Release\n\n' + quote + '\n');
+    write(root, file, plan.replace('Revalidation triggers:', 'Approval review: ' + JSON.stringify(review) + '\nRevalidation triggers:'));
+    const pin = check('--print-basis');
+    assert.equal(pin.status, include ? 0 : 1, pin.stderr);
+    if (!include) assert.match(pin.stderr, /original decision does not name docs\/export.md/);
+  }
+});
+
+test('dev.9 recovery prints only the original pending v2 seal and checks actual legacy proof', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const frozen = previousPlan('v2');
+  const pending = frozen.replace(/^Archive seal: .+$/m, 'Archive seal: pending');
+  const gate = (text, ...args) => {
+    write(root, file, text);
+    return run(phaseState, file, '--repository', root, ...args);
+  };
+  const recover = text => gate(text, '--print-seal');
+  const good = recover(pending);
+  assert.equal(good.status, 0, good.stderr);
+  assert.equal(pending.replace('Archive seal: pending', good.stdout.trim()), frozen);
+  assert.equal(gate(frozen, '--archive', '--check').status, 0);
+  for (const invalid of [frozen, previousPlan('open'), previousPlan('v1').replace(/^Archive seal: .+$/m, 'Archive seal: pending'),
+    pending.replace('lifecycle: completed', 'lifecycle: active'), pending.replace('READY observed', 'different result'),
+    pending.replace('Validated at: 2026-08-30','Validated at: 2026-11-30'), pending.replace('Validated at: 2026-08-30','Validated at: 2026-02-30')]) {
+    assert.equal(recover(invalid).status, 1);
+  }
+  // Actual matching proof hashes emitted by dev.7 before the interruption.
+  for (const [from, to, hash, message] of [
+    ['cargo test passed','FAIL - 3 tests failed','c11e378beeb19c4155d74729b2284cb31b30921ec3ca451ba297a65ce175952c',/contradicts PASS/],
+    ['readiness displayed','BLOCKED: waiting','2dbabbeca5cf6c930e690916d6d1b6b8e3418c99c2295ca21655f19fdaa0a0b6',/contradicts PASS/],
+    ['2026-11-18','2099-12-01','5e507cf0a8ec464b0b98520fe1b69f7995858bb6349a9644d43a4608896efdcc',/future/],
+  ]) {
+    const bad = pending.replace(from, to).replace(/^Proof basis: sha256:.+$/m, 'Proof basis: sha256:' + hash);
+    const result = recover(bad);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+    assert.doesNotMatch(result.stderr, /original matching v2 proof basis/);
+  }
+  write(root, 'src/lib.rs', 'changed after checking');
+  assert.equal(recover(pending).status, 1);
+});
+
+test('dev.9 UTC creation dates and historical v3 verification are independent of local time', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const frozen = previousPlan('v3');
+  const pending = frozen.replace(/^Archive seal: .+$/m, 'Archive seal: pending');
+  const helper = pathToFileURL(phaseState).href;
+  const gate = (content, utc, tz, ...args) => {
+    write(root, file, content);
+    const code = 'const now = Date.parse(' + JSON.stringify(utc) + ');' +
+      'globalThis.Date = class extends Date { constructor(...args) { super(...(args.length ? args : [now])); }};' +
+      'await import(' + JSON.stringify(helper) + ');';
+    return runWithEnvironment('--input-type=module', ['-e', code, phaseState, file, '--repository', root, ...args], { TZ: tz });
+  };
+  for (const zone of ['Pacific/Kiritimati', 'Pacific/Honolulu']) {
+    const yes = gate(pending, '2026-11-18T00:10:00Z', zone, '--print-seal');
+    assert.equal(yes.status, 0, yes.stderr);
+    assert.equal(pending.replace('Archive seal: pending', yes.stdout.trim()), frozen);
+    const no = gate(pending, '2026-11-17T23:59:00Z', zone, '--print-seal');
+    assert.equal(no.status, 1);
+    assert.match(no.stderr, /future/);
+    const historical = gate(frozen, '2025-01-01T10:00:00Z', zone, '--archive', '--check');
+    assert.equal(historical.status, 0, historical.stdout + historical.stderr);
+  }
+});
+
+test('dev.9 rejects contradictory outcome prefixes before issuing a proof basis', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const active = withProof(pinnedPlan(root, file, passingPlan(phasePlanFixture())))
+    .replace('Archive seal:', 'Tested inputs: {"paths":["src/lib.rs"]}\nArchive seal:');
+  const gate = observation => {
+    write(root, file, active.replace('cargo test passed', observation));
+    return run(phaseState, file, '--repository', root, '--print-proof-basis');
+  };
+  for (const value of ['FAILED 3 of 10', 'FAIL - regression', 'BLOCKED waiting for device', '3 tests failed']) {
+    assert.equal(gate(value).status, 1, value);
+  }
+  assert.equal(gate('failure recovery verified, 0 tests failed').status, 0);
+});
+
+test('dev.9 impact exclusions require a reason and cannot replace origin evidence', () => {
+  const state = content => phasePlanState(passingPlan(content), 'docs/phases/CHANGE-example.md');
+  const plan = phasePlanFixture().replace('Preserve constant type', 'N/A - stateless constant, no migration');
+  assert.equal(state(plan).implementationReady, true);
+  for (const text of ['N/A', 'N/A - pending', 'N/A -', '']) {
+    const invalid = state(plan.replace('N/A - stateless constant, no migration', text));
+    assert.equal(invalid.implementationReady, false);
+    assert.match(invalid.matrixIssues.join(' '), /Stored data and external contracts, Delivery disposition/);
+  }
+  assert.equal(state(plan.replace('SPEC heading Product behavior', 'N/A - no history')).implementationReady, false);
+});
+
+test('dev.9 handles nested work-package values and verifies files on every continuation line', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const draft = phasePlanFixture()
+    .replace('- Change: implement readiness.', '- Change:\n  1. Expose readiness.\n  2. Document the flag.')
+    .replace('- Target: \x60src/lib.rs\x60 symbol \x60READY\x60','- Target/non-goals:\n  - \x60src/lib.rs\x60\n  - \x60src/new.rs\x60')
+    .replace('- Tests: \x60cargo test\x60','- Tests: verify regressions\n  - \x60checks/smoke.rs\x60')
+    .replace('- Focused validation: cargo test','- Focused validation:\n  - \x60npm run future\x60');
+  const open = passingPlan(draft);
+  assert.equal(phasePlanState(open).implementationReady, true);
+  const empty = draft.replace('  1. Expose readiness.\n  2. Document the flag.', '  1. pending');
+  assert.equal(phasePlanState(passingPlan(empty)).implementationReady, false);
+  assert.equal(phasePlanState(passingPlan(draft.replace('  1. Expose readiness.\n  2. Document the flag.', ''))).implementationReady, false);
+  assert.notEqual(planDigest(open), planDigest(open.replace('Document the flag.', 'Remove the flag.')));
+  write(root, file, pinnedPlan(root, file, open));
+  const audit = run(validator, root, '--strict');
+  assert.equal(audit.status, 0, audit.stdout);
+  write(root, 'src/new.rs', 'new');
+  write(root, 'checks/smoke.rs', 'test');
+  const proof = withProof(readFileSync(path.join(root,file),'utf8'));
+  const gate = (...paths) => {
+    write(root,file,proof.replace('Archive seal:', 'Tested inputs: ' + JSON.stringify({paths}) + '\nArchive seal:'));
+    return run(phaseState, file, '--repository', root, '--print-proof-basis');
+  };
+  const incomplete = gate('src/lib.rs');
+  assert.equal(incomplete.status, 1);
+  assert.match(incomplete.stderr, /omit planned file: src\/new.rs/);
+  assert.match(incomplete.stderr, /omit planned file: checks\/smoke.rs/);
+  const valid = gate('src/lib.rs', 'src/new.rs', 'checks/smoke.rs');
+  assert.equal(valid.status, 0, valid.stderr);
+});
+
+test('dev.9 exclusions are limited to explicit non-goals and bind both reasons and file drift', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const other = 'src/unused.rs';
+  write(root,other,'existing unrelated feature');
+  const draft = phasePlanFixture().replace('- Target: \x60src/lib.rs\x60 symbol \x60READY\x60',
+    '- Target/non-goals: \x60src/lib.rs\x60\n  - Non-goal: \x60src/unused.rs\x60');
+  const prepare = plan => withProof(pinnedPlan(root, file, passingPlan(plan)));
+  const plan = prepare(draft);
+  const record = (text, excluded) => text.replace('Archive seal:', 'Tested inputs: ' +
+    JSON.stringify({paths: ['src/lib.rs'],deleted: [],excluded}) + '\nArchive seal:');
+  const gate = (content, flag='--print-proof-basis') => {
+    write(root, file, content);
+    return run(phaseState, file, '--repository', root, flag);
+  };
+  const valid = { [other]: 'Separate untouched API outside the requested delivery' };
+  for (const invalid of [undefined, [], {}, {[other]: ''}, {[other]: 'pending'}, {[other]: null},
+    {...valid, '../outside.md': 'external'}, {...valid, 'src/lib.rs': 'also required'}, {...valid, 'Cargo.toml':'unrelated'}]) {
+    assert.equal(gate(record(plan, invalid)).status, 1);
+  }
+  const alsoNeeded = prepare(draft.replace('- Tests: ', '- Tests: \x60src/unused.rs\x60 and '));
+  assert.equal(gate(record(alsoNeeded,valid)).status, 1);
+  const prepared = record(plan, valid);
+  const basis = gate(prepared);
+  assert.equal(basis.status, 0, basis.stderr);
+  const proven = prepared.replace('Archive seal:', basis.stdout.trim() + '\nArchive seal:');
+  assert.equal(gate(proven,'--closeout').status, 0);
+  assert.equal(gate(proven.replace('Separate untouched','Different'),'--closeout').status, 1);
+  const archived = sealCompleted(proven.replace('lifecycle: active','lifecycle: completed'));
+  assert.equal(phasePlanState(archived).archiveConsistent, true);
+  write(root,other,'changed after verification');
+  assert.equal(gate(proven,'--closeout').status, 1);
+  assert.equal(phasePlanState(archived).archiveConsistent, true);
+});
+
+test('dev.9 progress preflight and full audit share the existing progress marker rule', () => {
+  const root = createValidProject();
+  const custom = 'notes/status.md';
+  write(root, '.omp/intent-layer.json', JSON.stringify({documentEquivalents: { 'docs/PROGRESS.md': custom }}));
+  const check = () => run(validator, root, '--owners-only');
+  write(root, custom, '# Meeting notes\nOther information.\n');
+  const bad = check();
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /owner_destinations_safe: false/);
+  assert.match(bad.stderr, /Progress owner needs/);
+  assert.match(run(validator, root, '--strict').stdout, /Progress owner needs/);
+  for (const marker of ['Current focus', 'Current status', 'Current phase']) {
+    write(root, custom, '# Existing project\n- ' + marker + ': export\n');
+    assert.equal(check().status, 0);
+  }
+});
+
+test('dev.9 cleanup retries Windows handle errors and preserves unrelated failures', async () => {
+  const { cleanupOmpFixture } = await import('./fixtures/omp-environment.mjs');
+  const fixture = path.join(tmpdir(), 'intent-domain-abc123');
+  const warnings = [];
+  const warn = console.warn;
+  try {
+    console.warn = message => warnings.push(message);
+    await cleanupOmpFixture(fixture, (file,options) => {
+      assert.equal(file, path.resolve(fixture));
+      assert.ok(options.maxRetries > 5 && options.retryDelay > 0);
+      throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    }, async () => {});
+    assert.equal(warnings.length, 1);
+    assert.ok(warnings[0].includes('EBUSY') && warnings[0].includes(fixture));
+    await assert.rejects(() => cleanupOmpFixture(fixture, () => { throw Error('unexpected'); }), /unexpected/);
+    await assert.rejects(() => cleanupOmpFixture(path.join(tmpdir(),'other'), () => assert.fail()), /Unexpected OMP fixture/);
+  } finally { console.warn = warn; }
+});
+
+// ---- 2.4.0-dev.10 regressions ----
+
+test('dev.10 negative-path observations survive closeout while explicit failures still block', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const plan = withProof(pinnedPlan(root, file, passingPlan(phasePlanFixture())));
+  const observe = text => plan.replace('cargo test passed', text);
+  const observed = observe('failed login shows the error banner')
+    .replace('readiness displayed', 'blocked users cannot sign in')
+    .replace('cargo test passed', 'fail-fast path returns 503')
+    .replace('readiness displayed', 'locks account after 3 failed logins');
+  const proven = withProofBasis(root, file, observed);
+  write(root, file, proven);
+  const closed = run(phaseState, file, '--repository', root, '--closeout');
+  assert.equal(closed.status, 0, closed.stdout + closed.stderr);
+  for (const text of ['failed: 3', 'FAIL', 'FAILED 3 of 10', 'BLOCKED waiting for device',
+    'blocked by missing permissions', '3 failures', '5 failed tests', 'tests: 3 tests failed']) {
+    assert.match(phasePlanState(observe(text), file, { closing: true }).proofIssues.join('\n'), /contradicts PASS/, text);
+  }
+});
+
+test('dev.10 verifies earlier v3 observations as sealed history and as prerequisites', () => {
+  const root = createValidProject();
+  const origin = 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md';
+  const dependent = 'docs/PHASE2_IMPLEMENTATION_CHECKLIST.md';
+  // Static v3 example with the same hash format as dev.8 and legitimate error-path observations.
+  const frozen = previousPlan('v3-negative');
+  const gate = () => run(phaseState, origin, '--repository', root, '--archive', '--check');
+  write(root, origin, frozen);
+  assert.equal(gate().status, 0);
+  const draft = phasePlanFixture().replace('Phase 1:', 'Phase 2:').replace('Scope rows:',
+    'Prerequisite checklists: ["' + origin + '"]\nScope rows:');
+  write(root, dependent, pinnedPlan(root, dependent, passingPlan(draft)));
+  assert.equal(run(phaseState, dependent, '--repository', root, '--check').status, 0);
+  const altered = frozen.replace('failed login', 'successful login');
+  for (const text of [altered, altered.replace(/^Archive seal: .+$/m, 'Archive seal: ' + archiveSeal(altered)),
+    frozen.replace('PASS: failed login', 'FAIL: failed login')]) {
+    write(root, origin, text);
+    assert.equal(gate().status, 1);
+    assert.equal(run(phaseState, dependent, '--repository', root, '--check').status, 1);
+  }
+});
+
+test('dev.10 active gates supply UTC today and reject future validation before implementation', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const open = pinnedPlan(root, file, passingPlan(phasePlanFixture()));
+  const gate = (helper, ...args) => {
+    const code = "const t = Date.parse('2026-11-18T23:50:00Z');" +
+      'globalThis.Date = class extends Date { constructor(...args) { super(...(args.length ? args : [t])); }};' +
+      'await import(' + JSON.stringify(pathToFileURL(helper).href) + ');';
+    return runWithEnvironment('--input-type=module', ['-e', code, helper, ...args], { TZ: 'Asia/Kolkata' });
+  };
+  const start = gate(validator, root, '--owners-only', '--plan-write', '--checklist=' + file);
+  assert.equal(start.status, 0, start.stderr);
+  assert.match(start.stdout, /^utc_today: 2026-11-18$/m);
+  const check = flag => gate(phaseState, file, '--repository', root, flag);
+  const sameDay = open.replace('Validated at: 2026-08-30','Validated at: 2026-11-18');
+  write(root, file, sameDay);
+  const yes = check('--check');
+  assert.equal(yes.status, 0, yes.stdout);
+  assert.match(yes.stdout, /^utc_today: 2026-11-18$/m);
+  assert.equal(check('--print-basis').stdout.trim().split('\n').length, 1);
+  write(root, file, sameDay.replace('2026-11-18', '2026-11-19'));
+  const no = check('--check');
+  assert.equal(no.status, 1);
+  assert.match(no.stdout, /matrix_issue: Validated at.*2026-11-18/);
+  assert.match(no.stdout, /implementation_ready: false/);
+  write(root, file, withProof(sameDay).replace('Archive seal:', 'Tested inputs: {"paths":["src/lib.rs"]}\nArchive seal:')
+    .replace('| PASS | 2026-11-18', '| PASS | 2026-11-19'));
+  const futureProof = check('--print-proof-basis');
+  assert.equal(futureProof.status, 1);
+  assert.match(futureProof.stderr, /future.*2026-11-18/);
+  assert.match(check('--closeout').stdout, /utc_today: 2026-11-18/);
+});
+
+test('dev.10 setup, preflight and strict audit agree on meaningful Markdown progress', () => {
+  const root = createValidProject();
+  const inspect = (owner, content, valid) => {
+    write(root, owner, content);
+    const detected = run(detector, root);
+    const preflight = run(validator, root, '--owners-only');
+    const audit = run(validator, root, '--strict');
+    assert.equal(/Progress owner needs/.test(detected.stdout), !valid, detected.stdout);
+    assert.equal(preflight.status, valid ? 0 : 1, content + preflight.stderr);
+    assert.equal(audit.status, valid ? 0 : 1, content + audit.stdout);
+    assert.equal(/Progress owner needs/.test(audit.stdout), !valid, audit.stdout);
+  };
+  inspect('docs/PROGRESS.md', '# Project\n## Current focus\n\nImplement checkout.', true);
+  inspect('docs/PROGRESS.md', '# Notes\n## Current focus\n<!-- example -->\n## History\nOld work', false);
+  inspect('docs/PROGRESS.md', '- **Current phase:** Implement checkout.', true);
+  const custom = 'notes/status.md';
+  write(root, '.omp/intent-layer.json', JSON.stringify({documentEquivalents: {'docs/PROGRESS.md': custom}}));
+  rmSync(path.join(root, 'docs/PROGRESS.md'));
+  for (const router of ['.omp/AGENTS.md', 'docs/AGENTS.md']) {
+    write(root, router, readFileSync(path.join(root, router), 'utf8').replace(/(?:docs\/)?PROGRESS\.md/g, custom));
+  }
+  inspect(custom, '- **Current status**: Active', true);
+  inspect(custom, '### Current phase\n\n- Work on export', true);
+  inspect(custom, '### Current phase\n\n~~~\nCurrent status: example\n~~~\n# Notes\nUnrelated', false);
+  inspect(custom, '- **Current status:**   \n- Notes: review', false);
+});
+
+test('dev.10 reference-only examples stay distinct from targets and test inputs on every line', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const ref = 'src/legacy.rs';
+  const marker = '  - Reference only: \x60src/legacy.rs\x60';
+  write(root, ref, 'old pattern');
+  const prepare = draft => withProof(pinnedPlan(root, file, passingPlan(draft)))
+    .replace('Archive seal:', 'Tested inputs: {"paths":["src/lib.rs"]}\nArchive seal:');
+  const gate = (content, flag = '--print-proof-basis') => {
+    write(root, file, content);
+    return run(phaseState, file, '--repository', root, flag);
+  };
+  const plan = phasePlanFixture().replace('- Change: implement readiness.',
+    '- Change:\n  - Implement readiness using the existing pattern.\n' + marker + '\n  - Follow local style.');
+  const prepared = prepare(plan);
+  const basis = gate(prepared);
+  assert.equal(basis.status, 0, basis.stderr);
+  const proven = prepared.replace('Archive seal:', basis.stdout.trim() + '\nArchive seal:');
+  assert.equal(gate(proven, '--closeout').status, 0);
+  assert.equal(run(validator, root, '--strict').status, 0);
+  write(root, ref, 'different pattern');
+  assert.equal(gate(proven,'--closeout').status, 1);
+  write(root, ref, 'old pattern');
+  const standalone = plan.replace(marker, '').replace('- Tests:', marker.trim() + '\n- Tests:');
+  assert.equal(gate(prepare(standalone)).status, 0);
+  for (const draft of [
+    plan.replace('Follow local style.', 'Edit \x60src/legacy.rs\x60.'),
+    plan.replace('- Target:', '- Target: \x60src/legacy.rs\x60 and'),
+    plan.replace('- Acceptance:', '- Acceptance: verify \x60src/legacy.rs\x60 and'),
+    plan.replace('- Tests:', '- Tests: \x60src/legacy.rs\x60 and'),
+    plan.replace('- Focused validation:', '- Focused validation:\n  - \x60src/legacy.rs\x60 and'),
+    plan.replace('| \x60cargo test\x60 |', '| \x60src/legacy.rs\x60 |'),
+    plan.replace(marker, '  - Use \x60src/legacy.rs\x60 as an example.'),
+    plan.replace(marker, marker + ' and \x60src/lib.rs\x60'),
+    plan.replace(marker, '  - Reference only: \x60../outside.md\x60'),
+    plan.replace(marker, '  - Reference only: \x60src/missing.rs\x60'),
+  ]) {
+    assert.notEqual(draft, plan);
+    const blocked = gate(prepare(draft));
+    assert.equal(blocked.status, 1, draft);
+    assert.match(blocked.stderr, /Reference only|reference-only|omit planned file/);
+  }
+  const alsoTested = prepare(plan.replace('- Tests:', '- Tests: \x60src/legacy.rs\x60 and'))
+    .replace('"paths":["src/lib.rs"]', '"paths":["src/lib.rs","src/legacy.rs"]');
+  assert.equal(gate(alsoTested).status, 0);
+});
+
+test('dev.10 a reference-only file must match a declared Git baseline', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C',root,...args], {encoding:'utf8',windowsHide:true});
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  write(root,'src/sample.rs','sample');
+  git('init','-q');
+  git('add','src/sample.rs');
+  git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Sample baseline');
+  const draft = phasePlanFixture().replace('Canonical scope:', 'Baseline revision: ' + git('rev-parse','HEAD') + '\nCanonical scope:')
+    .replace('- Tests:', '- Reference only: \x60src/sample.rs\x60\n- Tests:');
+  const active = withProof(pinnedPlan(root, file, passingPlan(draft)));
+  withProofBasis(root, file, active);
+  write(root,'src/sample.rs','changed');
+  const blocked = run(phaseState,file,'--repository',root,'--print-proof-basis');
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /reference-only files must match the recorded baseline/);
+});
+
+test('dev.10 cleanup retries a released lock and reports persistent locks exactly once', async () => {
+  const { cleanupOmpFixture, ompEnvironment } = await import('./fixtures/omp-environment.mjs');
+  const fixture = path.join(tmpdir(), 'intent-behavior-abc123');
+  const env = ompEnvironment(path.join(fixture, 'home'));
+  for (const key of ['TEMP', 'TMP', 'TMPDIR']) assert.equal(env[key], fixture);
+  const waits = [], warnings = [];
+  const wait = async ms => waits.push(ms);
+  const warn = console.warn;
+  let calls = 0;
+  const locked = () => { throw Object.assign(Error('file busy'), { code: 'EPERM', path: path.join(fixture, 'locked.db') }); };
+  try {
+    console.warn = message => warnings.push(message);
+    await cleanupOmpFixture(fixture, () => { if (++calls === 1) locked(); }, wait);
+    assert.equal(calls, 2);
+    assert.equal(warnings.length, 0);
+    assert.ok(waits[0] > 0);
+    await cleanupOmpFixture(fixture, locked, wait);
+    assert.equal(warnings.length, 1);
+    assert.ok(warnings[0].includes(fixture) && warnings[0].includes('locked.db'));
+    assert.equal(waits.length, 3);
+  } finally { console.warn = warn; }
+});
+
+// ---- 2.4.0-dev.11 regressions ----
+
+test('dev.11 distinguishes numerical failure summaries from observations about product behavior', () => {
+  const plan = withProof(passingPlan(phasePlanFixture()));
+  const check = value => phasePlanState(plan.replace('cargo test passed', value), 'PHASE1.md', { closing: true }).proofIssues;
+  for (const value of ['error 404 page renders for unknown routes', 'failed 3 times then locked the account',
+    'locks after 3 failed attempts', '0/10 failed', '0 / 10 failed', '0 tests failed', 'HTTP 404 is shown']) {
+    assert.deepEqual(check(value), [], value);
+  }
+  for (const value of ['3 failed of 10', '3 failed out of 10', '3 failed and 9 passed',
+    '3 failed / 10 total', '3/10 failed', '3 / 10 tests failed', 'FAILED 3 of 10', 'failed 3',
+    'failed 3, passed 9', 'suite: 3 failed and 7 passed', 'BLOCKED waiting for device', 'blocked by missing permissions']) {
+    assert.match(check(value).join('\n'), /contradicts PASS/, value);
+  }
+});
+
+test('dev.11 malformed, duplicate and misplaced baselines stop open plans and strict audits', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const base = pinnedPlan(root, file, phasePlanFixture());
+  const plan = lines => passingPlan(base.replace('Canonical scope:', lines + '\nCanonical scope:'));
+  const gate = flag => run(phaseState, file, '--repository', root, flag);
+  for (const lines of ['Baseline revision: typo', 'Baseline revision:', 'Baseline revision: unavailable',
+    'Baseline revision: unavailable - pending', 'Baseline revision: unavailable ()',
+    'Baseline revision: unavailable - <specific reason>', 'Baseline revision : 1ffeeaa', 'Baseline revision: 1ffeeaa\nBaseline revision: 1ffeeaa',
+    'Baseline revision: 1ffeeaa\nbaseline revision: typo', 'Baseline revision: typo\nBaseline revision: 1ffeeaa']) {
+    const state = phasePlanState(plan(lines), file);
+    assert.equal(state.digestMatches, true);
+    assert.equal(state.implementationReady, false, lines);
+    assert.match(state.matrixIssues.join('\n'), /Baseline revision/);
+  }
+  for (const lines of ['Baseline revision: typo', 'Baseline revision: 1ffeeaa\nBaseline revision: 1ffeeaa',
+    'Baseline revision: 1ffeeaa\nBaseline revision: typo', 'Baseline revision: ' + '1'.repeat(40)]) {
+    write(root, file, plan(lines));
+    const no = gate('--check');
+    assert.equal(no.status, 1, no.stdout);
+    assert.match(no.stdout, /matrix_issue: .*Baseline revision/);
+    assert.match(no.stdout, /implementation_ready: false/);
+    assert.equal(gate('--print-basis').status, 1);
+    const audit = run(validator, root, '--strict');
+    assert.equal(audit.status, 1, audit.stdout);
+    assert.match(audit.stdout, /WARN: .*Baseline revision/);
+  }
+  for (const marker of ['Status: PASS', 'Phase lifecycle: active']) {
+    const misplaced = passingPlan(base).replace(marker, marker + '\nBaseline revision: unavailable - local project');
+    assert.equal(phasePlanState(misplaced, file).implementationReady, false);
+  }
+  for (const lines of ['', 'Baseline revision: unavailable - this project has no Git history',
+    'Baseline revision: unavailable (fixture)', 'Baseline revision: unavailable: uncommitted project',
+    '~~~\nBaseline revision: example\nBaseline revision: example\n~~~']) {
+    write(root, file, plan(lines));
+    const yes = gate('--check');
+    assert.equal(yes.status, 0, yes.stdout);
+  }
+});
+
+test('dev.11 preserves an actual dev.10 seal even with an earlier malformed baseline', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  const frozen = previousPlan('v3-dev10-baseline');
+  const gate = (text, ...args) => {
+    write(root, file, text);
+    return run(phaseState, file, '--repository', root, ...args);
+  };
+  const verify = gate(frozen, '--archive', '--check');
+  assert.equal(verify.status, 0, verify.stdout);
+  assert.doesNotMatch(verify.stdout, /manual_review:|matrix_issue: .*Baseline revision/);
+  assert.equal(run(validator, root, '--strict').status, 0);
+  assert.equal(gate(frozen.replace('typo', 'different'), '--archive', '--check').status, 1);
+  const pending = frozen.replace(/^Archive seal: .+$/m, 'Archive seal: pending');
+  const refuse = gate(pending, '--print-seal');
+  assert.equal(refuse.status, 1);
+  assert.match(refuse.stderr, /Baseline revision/);
+});
+
+test('dev.11 reports manual review for unverified exceptions without changing the proof or seal output', () => {
+  const root = createValidProject();
+  const file = 'docs/phases/PHASE1.md';
+  write(root, 'src/example.rs', 'read only');
+  write(root, 'src/other.rs', 'untouched');
+  const gate = (text, flag) => {
+    write(root, file, text);
+    return run(phaseState, file, '--repository', root, flag);
+  };
+  for (const [baseline, reference, excluded] of [
+    ['', true, false], ['Baseline revision: unavailable - no version control\n', false, true], ['', true, true], ['', false, false],
+  ]) {
+    let draft = phasePlanFixture().replace('Canonical scope:', baseline + 'Canonical scope:');
+    const inputs = { paths: ['src/lib.rs'] };
+    if (reference) draft = draft.replace('- Tests:', '- Reference only: \x60src/example.rs\x60\n- Tests:');
+    if (excluded) {
+      draft = draft.replace('- Tests:', '- Non-goal: \x60src/other.rs\x60\n- Tests:');
+      inputs.excluded = { 'src/other.rs': 'Unchanged unrelated feature' };
+    }
+    const active = withProof(pinnedPlan(root, file, passingPlan(draft)))
+      .replace('Archive seal:', 'Tested inputs: ' + JSON.stringify(inputs) + '\nArchive seal:');
+    const basis = gate(active, '--print-proof-basis');
+    assert.equal(basis.status, 0, basis.stderr);
+    assert.match(basis.stdout.trim(), /^Tested input digest: sha256:[a-f0-9]{64}\nProof basis: sha256:[a-f0-9]{64}$/);
+    const recorded = active.replace('Archive seal:', basis.stdout.trim() + '\nArchive seal:');
+    const close = gate(recorded, '--closeout');
+    assert.equal(close.status, 0, close.stdout);
+    const seal = gate(recorded.replace('lifecycle: active','lifecycle: completed'), '--print-seal');
+    assert.equal(seal.status, 0, seal.stderr);
+    assert.match(seal.stdout.trim(), /^Archive seal: v3:sha256:[a-f0-9]{64}$/);
+    for (const output of [basis.stderr, close.stdout, seal.stderr]) {
+      const notes = output.split('\n').filter(line => line.startsWith('manual_review:'));
+      assert.equal(notes.length, reference || excluded ? 1 : 0);
+      assert.equal(notes.join('').includes('src/example.rs'), reference);
+      assert.equal(notes.join('').includes('src/other.rs'), excluded);
+      assert.doesNotMatch(output, /confirmation_required:/);
+    }
+    if (!reference && !excluded) continue;
+    for (const bad of ['Baseline revision: typo', 'Baseline revision: abcdef0\nBaseline revision: abcdef0']) {
+      const draft = active.replace(/^Baseline revision:.*\n/m, '').replace('Canonical scope:', bad + '\nCanonical scope:');
+      const invalid = draft.replace(/^Validated plan digest:.*$/m, 'Validated plan digest: ' + planDigest(draft));
+      const refused = gate(invalid, '--print-proof-basis');
+      assert.equal(refused.status, 1);
+      assert.match(refused.stderr, /Baseline revision/);
+      assert.doesNotMatch(refused.stderr, /manual_review:/);
+    }
+  }
+});
+
+test('dev.11 progress tables and nested sections require actual current content', () => {
+  const root = createValidProject();
+  for (const [text, accepted] of [
+    ['| Current phase | Phase 2 |', true],
+    ['| Field | Value |\n|---|---|\n| **Current status** | In progress |', true],
+    ['## Current focus\n### This week\n#### Implementation\n- Validate exports', true],
+    ['### Current phase\n#### Scope\n\n#### Work\nFinish export', true],
+    ['## Current focus\n### This week\n## History\nEarlier work', false],
+    ['## Current phase\n### Details\n~~~\nExample\n~~~\n# Older work\nDone', false],
+    ['| Current phase |   |', false], ['| Current phase | {phase} |', false],
+    ['## Status\nReady', false], ['| Status | Ready |', false],
+  ]) {
+    write(root, 'docs/PROGRESS.md', text);
+    const preflight = run(validator, root, '--owners-only');
+    assert.equal(preflight.status, accepted ? 0 : 1, text + preflight.stderr);
+    assert.equal(/Progress owner needs/.test(run(detector, root).stdout), !accepted, text);
+    const audit = run(validator, root, '--strict');
+    assert.equal(audit.status, accepted ? 0 : 1, text + audit.stdout);
+  }
 });

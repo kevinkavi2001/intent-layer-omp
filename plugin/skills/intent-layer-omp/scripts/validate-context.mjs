@@ -31,6 +31,7 @@ import {
   readGitignore,
   requiredDocumentOwners,
   requiredSurfaceIssues,
+  progressOwnerIssues,
   resolveSpecification,
   resolvedDocumentOwner,
   ROOT_CONTEXT_CANDIDATES,
@@ -99,8 +100,9 @@ const specification = resolveSpecification(target, intentConfig);
 
 const ownershipIssues = ownerPathIssues(target, intentConfig, specification, parsedArguments.checklist, parsedArguments);
 if (parsedArguments.ownersOnly) {
+  console.log('utc_today: ' + new Date().toISOString().slice(0, 10));
   const issues = [...intentConfig.warnings, ...specification.warnings, ...ownershipIssues];
-  console.log(`owner_destinations_safe: ${issues.length === 0}`);
+  if (!issues.length) issues.push(...progressOwnerIssues(target, intentConfig));
   if (!issues.length && parsedArguments.checklist) {
     const file = path.resolve(target, parsedArguments.checklist);
     const content = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
@@ -111,6 +113,7 @@ if (parsedArguments.ownersOnly) {
     issues.push(...historyIssues(content, history.completed));
     if (parsedArguments.planWrite && lifecycle === 'completed') issues.push('Completed checklists are immutable; use a follow-up');
   }
+  console.log('owner_destinations_safe: ' + (issues.length === 0));
   for (const issue of issues) console.error(issue);
   process.exit(issues.length ? 1 : 0);
 }
@@ -514,7 +517,9 @@ const commandEntries = active.flatMap((file) => {
   const content = readSurface(file);
   // Frozen evidence is verified against its revision, not today's task runners.
   if (phaseFiles.includes(file) && phaseReferenceState(content).completed) return [];
-  return mechanicallyExplicitCommandTexts(content, file).map((command) => ({ file, command }));
+  const current = phaseFiles.includes(file) ? phaseReferenceLines(content, { commands: true })
+    .map(part => part.planned || part.baseline ? '' : part.text).join('\n') : content;
+  return mechanicallyExplicitCommandTexts(current, file).map((command) => ({ file, command }));
 });
 const commandAudit = inspectCommands(target, commandEntries, allFiles);
 errors.push(...commandAudit.errors);
@@ -582,18 +587,24 @@ warnings.push(...ruleShadowing.findings);
 warnings.push(...ruleShadowing.warnings);
 const hasSpecFirstSystem = specification.exists;
 errors.push(...requiredSurfaceIssues(target, intentConfig, hasSpecFirstSystem));
-const rootRoutes = withoutFencedBlocks(rootContent).split(/\r?\n/).filter(line =>
-  /\b(?:read|consult|see|follow|load|use)\b/i.test(line) &&
-  /\b(?:standalone(?: root)?|repository[- ]root|root(?:-level)?)\s+`?(?:\.\/)?AGENTS\.md\b|\]\(\.\.\/AGENTS\.md(?:#[^)]*)?\)/i.test(line));
-if (compatibilityRoot.trim() && compatibilityRoot.trim() !== rootContent.trim() && !/^\s*(?:#.*\n+)?(?:See|Read) [`]?\.omp\/AGENTS\.md[`]?.?\s*$/i.test(compatibilityRoot) && rootContent.trim()) {
-  if (!rootRoutes.length) warnings.push('OMP root shadows standalone AGENTS.md; route its needed human or provider-managed guidance explicitly and verify effective loading.');
-  else {
-    const graph = /\b(?:gortex|code[- ]graph|graph)\b/i;
-    const memory = /\b(?:hindsight|durable memory|memory provider|memory tools?)\b/i;
-    const generalRoute = rootRoutes.some(line => !graph.test(line) && !memory.test(line) && !/managed (?:block|region)/i.test(line));
-    if (!generalRoute) for (const [name, pattern] of [['graph', graph], ['memory', memory]]) {
-      if (pattern.test(stripRecognizedManagedBlocks(compatibilityRoot)) && !rootRoutes.some(line => pattern.test(line))) {
-        warnings.push(`Check the explicit ${name} route to human-authored guidance in shadowed standalone AGENTS.md.`);
+const guidanceLines = withoutFencedBlocks(rootContent).split(/\r?\n/).filter(line =>
+  /\b(?:read|consult|see|follow|load|use)\b/i.test(line));
+for (const name of ['AGENTS.md', '.agents/AGENTS.md', '.agent/AGENTS.md']) {
+  const guide = name === 'AGENTS.md' ? compatibilityRoot : read(path.join(target, name));
+  const label = name === 'AGENTS.md' ? 'standalone AGENTS.md' : name;
+  const rootRoutes = guidanceLines.filter(line => name === 'AGENTS.md'
+    ? /\b(?:standalone(?: root)?|repository[- ]root|root(?:-level)?)\s+\x60?(?:\.\/)?AGENTS\.md\b|\]\(\.\.\/AGENTS\.md(?:#[^)]*)?\)/i.test(line)
+    : line.includes(name));
+  if (guide.trim() && guide.trim() !== rootContent.trim() && !/^\s*(?:#.*\n+)?(?:See|Read) [`]?\.omp\/AGENTS\.md[`]?.?\s*$/i.test(guide) && rootContent.trim()) {
+    if (!rootRoutes.length) warnings.push('OMP root shadows ' + label + '; route its needed human or provider-managed guidance explicitly and verify effective loading.');
+    else {
+      const graph = /\b(?:gortex|code[- ]graph|graph)\b/i;
+      const memory = /\b(?:hindsight|durable memory|memory provider|memory tools?)\b/i;
+      const generalRoute = rootRoutes.some(line => !graph.test(line) && !memory.test(line) && !/managed (?:block|region)/i.test(line));
+      if (!generalRoute) for (const [name, pattern] of [['graph', graph], ['memory', memory]]) {
+        if (pattern.test(stripRecognizedManagedBlocks(guide)) && !rootRoutes.some(line => pattern.test(line))) {
+          warnings.push(`Check the explicit ${name} route to human-authored guidance in shadowed ${label}.`);
+        }
       }
     }
   }
@@ -687,7 +698,11 @@ if (
 
 for (const phaseFile of phaseFiles) {
   const content = read(path.join(target, phaseFile));
-  const planState = phasePlanState(content);
+  const planState = phasePlanState(content, phaseFile, { repository: target });
+  if (planState.baselineProblem && (!planState.matrix || !planState.blocks.length)) {
+    warnings.push(planState.baselineProblem + ': ' + phaseFile);
+  }
+  if (planState.migrationNeeded) unverifiedEvidence.add('Migrate and revalidate before next use: ' + phaseFile);
   const history = checklistHistory(target, path.join(target, phaseFile));
   errors.push(...historyIssues(content, history.completed).map(issue => `${phaseFile}: ${issue}`));
   if (history.status !== 'available') unverifiedEvidence.add(`Checklist history ${history.status}: ${phaseFile}`);
@@ -737,7 +752,10 @@ for (const phaseFile of phaseFiles) {
   }
   if (planState.lifecycle === 'completed') {
     if (!planState.archiveConsistent) {
-      if (/^Archive seal:[ \t]*v[12]:/mi.test(withoutFencedBlocks(content))) errors.push(`Invalid sealed archive: ${phaseFile}`);
+      if (/^Archive seal:[ \t]*(?!pending[ \t]*$)\S+/mi.test(withoutFencedBlocks(content))) errors.push(`Invalid sealed archive: ${phaseFile}`);
+      else if (/^Archive seal:[ \t]*pending[ \t]*$/mi.test(withoutFencedBlocks(content))) {
+        unverifiedEvidence.add('Pending ' + (planState.modern ? 'v3' : 'legacy') + ' seal, verify the interrupted closeout before finishing: ' + phaseFile);
+      } else if (planState.modern) errors.push('Missing v3 archive seal: ' + phaseFile);
       else unverifiedEvidence.add(`Legacy/unsealed archive: ${phaseFile}; retain its original bytes`);
     }
     for (const issue of planState.proofIssues) unverifiedEvidence.add(`Historical closeout gap in ${phaseFile}: ${issue}`);

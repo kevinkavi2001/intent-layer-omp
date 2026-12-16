@@ -1,5 +1,7 @@
 # Execution Continuity
 
+For a read-only request, report drift and the next action without any writes, including progress, checkpoints, checklists and generated files. After a partial write, compare the actual diff and each affected owner with the authorized change before retrying. Resume only missing authorized steps.
+
 Read only the applicable section when resuming, switching delivery tasks, or recovering a large plan. A checkpoint describes execution state; it is never implementation authorization.
 
 ## Match the requested task
@@ -44,13 +46,19 @@ Parents supply the effective root path, relevant ancestor-node paths, applicable
 
 ## Follow-up impact record
 
-Inside the chosen open delivery checklist's canonical scope (existing phase or named follow-up), record a compact impact table:
+In the plan body declare `Affected closed deliveries: []` separately from prerequisite checklists. List each affected origin as a repository-relative checklist path. Validate sealed history, follow the existing migration rules for genuine unsealed history and stop for missing or damaged known records. Only where work predates adoption and never had a checklist, use a specific entry such as `"pre-adoption: export module"`. Check its origin against source, tests or history. Never substitute this for an unavailable checklist.
+
+For a non-empty list or any `CHANGE-*` delivery, including changes absorbed into a numbered phase, add this exact H2 and table outside validation and completion. Cite every listed entry verbatim alongside supporting locators in the first evidence cell. Cover all four surfaces. Use `N/A - specific reason` in inapplicable cells. The affected origins and supporting evidence are always required.
+
+```markdown
+## Follow-up impact
 
 | Surface | Current evidence | Change or regression check | Delivery disposition |
 |---|---|---|---|
-| Canonical requirements and affected origins | Exact locators and originating delivery IDs | Approved amendment or defect correction | This delivery / justified exclusion |
+| Canonical requirements and affected origins | {verbatim origins and supporting locators} | {approved amendment or defect correction} | {delivery or justified exclusion} |
 | Actual consumers and shared contracts | Source, references, config, runtime-loaded callers | Named consumer changes and regression proof | Package or evidence-backed no-change |
 | Stored data and external contracts | Format/schema/migration/provider evidence | Compatibility, transition and recovery | Applicable work or specific reason |
 | Open delivery plans and future dependencies | Exact plans/roadmap entries and changed assumptions | Revalidate materially affected open plans; inspect future dependencies | Invalidate / preserve with reason |
+```
 
-On reuse of an open plan, reconcile this record before assigning work; invalidate only changed assumptions and revalidate the owner before implementation. Include only affected surfaces, use already-configured graph/LSP/search capabilities, and verify consequential results against source. Record freshness/coverage limits and explicitly resolve plausible missing-consumer risks. The table routes work; it is not a copied code graph or a second requirements specification. Changes to its planned scope require revalidation; observed transitions belong in execution evidence. Preserve completed checklists and existing phase numbers.
+On reuse of an open plan, reconcile this record before assigning work; invalidate only changed assumptions and revalidate the owner before implementation. Focus on affected dependencies, use already-configured graph/LSP/search capabilities, and verify consequential results against source. Record freshness/coverage limits and explicitly resolve plausible missing-consumer risks. The table routes work; it is not a copied code graph or a second requirements specification. Changes to its planned scope require revalidation; observed transitions belong in execution evidence. Preserve completed checklists and existing phase numbers.

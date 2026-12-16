@@ -7,6 +7,7 @@ Intent Layer supports one logical approved specification stored in either of the
 | Specification profile | Canonical files | Routing entry |
 |---|---|---|
 | Unified | One Markdown file | Configured `specificationRoot`, normally `docs/SPEC.md` |
+| Explicit | Root and each additional Markdown owner | `specificationRoot` plus `specificationFiles` |
 | Modular | Root manifest plus every module declared in its registry | Configured `specificationRoot`, commonly `docs/spec/SPEC.md` |
 
 This specification profile is independent of Intent Layer's `full` or `small` document profile. Kavash or another authorized specification workflow chooses, creates, migrates, and validates the specification profile. Intent Layer records the root, routes task reads, protects approved files, and keeps delivery state elsewhere.
@@ -25,6 +26,10 @@ Use `.omp/intent-layer.json` when the canonical root is not `docs/SPEC.md` or wh
 `documentProfile` accepts `full` or `small`. The legacy `profile` field remains accepted during v2.x. If both fields exist, they must match. `specificationRoot` must be a repository-relative Markdown path and cannot traverse outside the repository.
 
 Do not store `unified` or `modular` in this configuration. Intent Layer infers the specification profile from the configured root. An exact `<!-- kavash-spec-profile: modular -->` marker identifies a Kavash-compatible modular root. Without that marker, the root is treated as unified.
+
+## Explicit sets
+
+Resolve the repository-relative paths declared by this project, without inferring authority from links or filenames. Protect every member, including the root. Load only applicable ranges with exact file and heading or ID locators. Check the root and relevant owners for approval, follow dependencies across files, and pin the sections used. A root sign-off alone cannot approve a separate file. For an owner without recognized approval, use the independent decision and user confirmation in `references/phase-plan-validation.md`, including its applicable file and section locators. If membership or approval is unclear, establish it before delivery. Never mix this list with a modular registry. For authorized amendments inspect all impacted owners, reconcile references, validate each changed source and revalidate materially affected open plans.
 
 ## Unified loading
 

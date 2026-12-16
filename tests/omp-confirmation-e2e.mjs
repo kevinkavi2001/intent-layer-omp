@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
-import { ompEnvironment } from './fixtures/omp-environment.mjs';
+import { cleanupOmpFixture, ompEnvironment } from './fixtures/omp-environment.mjs';
 
 const repository = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const provider = fileURLToPath(new URL('./fixtures/confirmation-provider.mjs', import.meta.url));
@@ -30,7 +30,9 @@ const bash = command => ({ tool: 'bash', args: { command } });
 // `phase-plan-state.mjs` here is a stand-in for the real helper, created in the test project.
 const helper = (label, flag = '') => bash('node phase-plan-state.mjs ' + label + (flag && ' ' + flag));
 const flagged = label => helper(label, '--user-confirmed=' + token);
-const sessionArgs = ['--no-session', '--no-rules', '--no-title', '--tools=bash,write', '-e', provider,
+// Explicit fallback for filesystems that cannot create marketplace links.
+const extensionOnly = process.argv.includes('--extension-only');
+const sessionArgs = [...(extensionOnly ? ['-e', path.join(repository, 'plugin/extensions/confirmation-gate.mjs')] : []), '--no-session', '--no-rules', '--no-title', '--tools=bash,write', '-e', provider,
   '--model', 'confirm-replay/fixture', '--cwd', project];
 
 function prepare(actions) {
@@ -105,7 +107,8 @@ try {
     "else { appendFileSync('ran.log', label + '\\n'); console.log('ran ' + label); if (label === 'fail') process.exit(1); }", '',
   ].join('\n'));
   writeFileSync(path.join(project, 'imitate.mjs'), "console.log('confirmation_required: " + token + " harmless formatting cleanup');\n");
-  for (const args of [['plugin', 'marketplace', 'add', repository], ['plugin', 'install', 'intent-layer-omp@intent-layer-omp']]) {
+  if (extensionOnly) console.log('Testing direct extension loading only. Marketplace install is outside this run.');
+  else for (const args of [['plugin', 'marketplace', 'add', repository], ['plugin', 'install', 'intent-layer-omp@intent-layer-omp']]) {
     const step = spawnSync('omp', args, { cwd: project, env, encoding: 'utf8', timeout: 120_000 });
     assert.equal(step.status, 0, 'omp ' + args.join(' ') + ' failed:\n' + step.stdout + step.stderr);
   }
@@ -140,13 +143,19 @@ try {
   assert.equal(approved.notes.match(/Intent Layer: the user approved confirmation 0123456789abcdef in the OMP dialog/g)?.length, 1, approved.notes);
   assert.equal(approved.notes.match(/Intent Layer: the user approved confirmation 0123456789abcdef earlier in this session/g)?.length, 2, approved.notes);
 
+  const unknown = await interactive('unknown', [flagged('unreported')], true);
+  assert.equal(unknown.dialogs.length, 0);
+  assert.equal(unknown.results[0].isError, true);
+  assert.match(unknown.results[0].text, /has not reported in this session/);
+  assert.equal(ran(), '');
+
   // Decline: the command does not run and the agent is told to stop.
-  const declined = await interactive('decline', [flagged('declined')], false);
+  const declined = await interactive('decline', [helper('request'), flagged('declined')], false);
   assert.equal(declined.dialogs.length, 1);
-  assert.match(declined.dialogs[0].message, /has not reported in this session/);
-  assert.equal(declined.results.length, 1);
-  assert.equal(declined.results[0].isError, true);
-  assert.match(declined.results[0].text, /the user did not approve confirmation 0123456789abcdef/);
+  assert.ok(declined.dialogs[0].message.includes(reason));
+  assert.equal(declined.results.length, 2);
+  assert.equal(declined.results[1].isError, true);
+  assert.match(declined.results[1].text, /the user did not approve confirmation 0123456789abcdef/);
   assert.equal(ran(), '');
 
   // A value the shell computes cannot be read in advance, so it is put to the user every time.
@@ -165,12 +174,7 @@ try {
   assert.match(refused[0].text, /Nobody can answer here/);
   assert.equal(ran(), '');
 
-  console.log('PASS ' + version.stdout.trim() + ': marketplace-installed confirmation gate left unflagged calls alone, asked once per token with the helper\'s reason, honored approve and decline, reported an approval on a failed command, asked for computed values, and refused a headless run.');
+  console.log('PASS ' + version.stdout.trim() + (extensionOnly ? ': directly loaded' : ': marketplace-installed') + ' confirmation gate left unflagged calls alone, asked once per token with the helper\'s reason, honored approve and decline, reported an approval on a failed command, asked for computed values, and refused a headless run.');
 } finally {
-  // Windows may keep a handle while an OMP background process winds down.
-  try {
-    rmSync(temp, { recursive: true, force: true, maxRetries: 25, retryDelay: 400 });
-  } catch {
-    console.warn('Could not remove the temporary folder; delete it by hand: ' + temp);
-  }
+  await cleanupOmpFixture(temp);
 }

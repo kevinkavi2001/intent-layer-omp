@@ -3,6 +3,8 @@
 ````markdown
 # Session Recovery
 
+For a read-only request, report drift and the next action without any writes, including progress, checkpoints, checklists and generated files. After a partial write, compare the actual diff and each affected owner with the authorized change before retrying. Resume only missing authorized steps.
+
 Use after interruption, compaction, handoff, or unclear repository state. Routine tasks follow `.omp/AGENTS.md`.
 
 ## Recovery sequence
@@ -13,7 +15,7 @@ Use after interruption, compaction, handoff, or unclear repository state. Routin
 4. Inspect current working-tree/repository state with available tools.
 5. Read the applicable ancestor `AGENTS.md` lineage, including the nearest node.
 6. Load one targeted owner:
-   - Approved behavior: resolve `{specification-root}`; use optional `SPEC_INDEX.md` and an exact heading range in unified mode, or the root registry and exact declared module heading/requirement IDs in modular mode.
+   - Approved behavior: resolve `{specification-root}`; use optional `SPEC_INDEX.md` and an exact heading range in unified mode, the exact relevant `specificationFiles` owners and sections in explicit mode, or the root registry and exact declared module heading/requirement IDs in modular mode.
    - Phase sequence: relevant `ROADMAP.md` phase.
    - Durable rationale: search `DECISIONS.md`.
    - Verification flow: affected `SCENARIOS.md` scenario.

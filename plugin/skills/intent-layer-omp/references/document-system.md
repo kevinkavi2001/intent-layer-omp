@@ -48,7 +48,7 @@ The default `full` document profile remains appropriate for serious spec-first p
 
 Use the canonical `.omp/intent-layer.json` template in [configuration template](templates/configuration.md). The configuration may declare a small document profile, non-default `specificationRoot`, established equivalent filenames, or controlled per-owner absence waivers. Keep the template canonical instead of copying another example here.
 
-Allowed `documentProfile` values are `full` and `small`. The legacy `profile` field remains accepted during v2.x and must match `documentProfile` when both exist. The separate specification profile is unified or modular and is inferred from the configured root; Intent Layer never selects or stores that choice as duplicate truth. Read [specification-routing.md](specification-routing.md) for the exact boundary.
+Allowed `documentProfile` values are `full` and `small`. The legacy `profile` field remains accepted during v2.x and must match `documentProfile` when both exist. The specification profile follows the root and any explicit `specificationFiles` list. Intent Layer never selects or stores that choice as duplicate truth. Read [specification-routing.md](specification-routing.md) for the exact boundary.
 
 Equivalence keys may name a required/default owner or an optional owner such as `docs/DESIGN.md`, `docs/GLOSSARY.md`, `docs/SCENARIOS.md`, or `docs/SPEC_INDEX.md`; values are repository-relative replacement files. Every declared replacement must exist and be routed from `.omp/AGENTS.md` or the docs ownership map. Do not declare an equivalent merely to silence validation, and do not keep both files as competing owners.
 
@@ -109,7 +109,7 @@ Recovery never trusts an old absolute path or stale checkpoint blindly.
 
 ## Specification immutability
 
-The configured unified specification or the root and every declared module in a modular set are immutable during ordinary setup, phase planning, implementation, testing, closeout, documentation sync, and recovery. Intent Layer may read and index them but must not rewrite them.
+The configured root and every declared specification file or module are immutable during ordinary setup, phase planning, implementation, testing, closeout, documentation sync, and recovery. Intent Layer may read and index them but must not rewrite them.
 
 A specification change is allowed only through the authorized amendment protocol in `references/spec-integrity.md`. Modular amendments also update affected modules, dependencies, cross-links, traceability, and shared version/lifecycle state as one revision. Progress, implementation discoveries, checkboxes, test results, and recent architecture work never qualify as amendments.
 

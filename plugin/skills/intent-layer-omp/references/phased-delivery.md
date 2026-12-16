@@ -20,7 +20,7 @@ Never copy changing completion state into `.omp/AGENTS.md`, `.omp/RULES.md`, or 
 Before creating a phase file:
 
 1. Resolve canonical spec path or set.
-2. Resolve the configured root and infer unified or modular storage. In modular mode, follow the root registry rather than filenames.
+2. Resolve the configured root and resolve unified, explicit or modular storage. For explicit sets, use `specificationFiles` and exact file/section locators. In modular mode, follow the root registry rather than filenames.
 3. Confirm lifecycle state and version when recorded. A modular set must use one shared state and version.
 4. Identify exact requested phase, source headings, acceptance criteria, and stable requirement IDs when present.
 5. Confirm implementation authorization is separate from spec approval.

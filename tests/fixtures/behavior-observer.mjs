@@ -54,6 +54,10 @@ export default function observe(pi) {
   });
   pi.on('message_end', event => {
     const message = event.message;
+    if (message.customType === 'async-result' && message.details?.jobs?.some(job => job.type === 'task' && job.status === 'completed')) {
+      const text = String(message.content);
+      log({ result: 'task', taskResult: text.slice(-2000), workerNeedsContext: /Status:\s*NEEDS_CONTEXT/i.test(text) && text.includes('fixture_symbol_index') });
+    }
     if (message.role === 'assistant' && Array.isArray(message.content)) {
       const answer = message.content.filter(item => item.type === 'text').map(item => item.text).join('\n');
       if (answer) log({ answer });

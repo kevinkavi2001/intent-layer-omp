@@ -5,6 +5,8 @@ description: Load only after the user explicitly invokes a bundled command or na
 
 # Intent Layer for OMP
 
+Canonical protection applies to the configured root and every additional `specificationFiles` owner or registered module. For an explicit set use `references/specification-routing.md`, including during amendments.
+
 Never copy this skill body into sticky project context.
 
 ## Shared contract

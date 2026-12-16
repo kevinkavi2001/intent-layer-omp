@@ -7,8 +7,8 @@
 - Before editing, read the applicable ancestor `AGENTS.md` lineage, including the nearest node and active checkpoint when present.
 - Match checkpoint identity and recoverable authorization to the current request before resuming or replacing it; preserve unrelated active work in its open checklist before switching.
 - Preserve {most critical trust/data/compatibility boundary}.
-- Treat the configured approved unified file or every file in the approved modular set as immutable outside explicitly authorized amendment.
-- For an unexpected change, compare exact implementation evidence with approved intent. Continue clear `NO_AMENDMENT` work; for `AMENDMENT_REQUIRED` or `NEEDS_PRODUCT_DECISION`, stop only affected work and route `/intent-layer-omp:intent-layer-amend` without asking the user to classify spec impact.
+- Treat the configured approved root and all explicitly declared files or registered modules as immutable outside explicitly authorized amendment.
+- For an unexpected change, compare exact implementation evidence with approved intent. Continue clear `NO_AMENDMENT` work; stop affected work for `AMENDMENT_REQUIRED` and route `/intent-layer-omp:intent-layer-amend`. For `NEEDS_PRODUCT_DECISION` recommend an outcome and ask one product question, then reassess.
 - Do not edit generated output, expose secrets, add future-phase scope, or perform unrelated refactors.
 - Never suppress configured checks or weaken or delete tests merely to make validation pass; fix the cause or report a verified configuration or contract conflict.
 - Run targeted validation after edits and required full gate before phase closeout or release.

@@ -3,7 +3,7 @@
 Copy only sections supported by repository evidence. Preserve established equivalent owners. These defaults target a new spec-first project with a comprehensive approved specification.
 All path and command placeholders are evidence gates. Resolve them from target repository's languages, manifests, task runners, CI, and existing instructions. Never substitute a familiar ecosystem by default.
 
-Intent Layer never creates, selects, migrates, or rewrites the configured unified specification or modular set. It reads and routes the specification supplied by the user's specification workflow.
+Intent Layer never creates, selects, migrates, or rewrites the configured specification root, explicit files or modular set. It reads and routes the specification supplied by the user's specification workflow.
 Read only the template for the owner you are creating or updating.
 
 - [Root `.omp/AGENTS.md`](templates/root-agents.md)

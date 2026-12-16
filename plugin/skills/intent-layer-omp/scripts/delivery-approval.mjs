@@ -7,7 +7,10 @@ const clean = value => value.replace(/[*\x60]/g, '').trim();
 const stateName = value => clean(value).replace(/\.$/, '').replace(/^["']+|["']+$/g, '').trim().toLowerCase();
 const states = new Set(['approved', 'conditionally ready', 'discovery draft']);
 
+const refusedState = /^(?:draft|discovery draft|rejected|blocked|unapproved|unaccepted|not approved)\b/i;
+
 function lifecycle(source) {
+  let quotedRefusal = false;
   const text = source.replace(/^﻿/, '');
   const display = new Set();
   const canonical = new Set();
@@ -53,12 +56,17 @@ function lifecycle(source) {
     } else if (section?.level === 2 && titleChapter) metadata = metadataSection(section);
     if (section) titled = true;
     // A Status line in the body describes product behavior, not this document.
+    if (metadata && line.startsWith('>')) {
+      const quote = line.replace(/^(?:>\s*)+/, '').replace(/^[-*]\s+/, '').match(field);
+      if (quote && refusedState.test(stateName(quote[2]))) quotedRefusal = true;
+    }
     if (match && metadata) (match[1].toLowerCase() === 'canonical status' ? canonical : display).add(stateName(match[2]));
   }
   const [label] = display;
   const [mapping] = canonical;
   if (display.size > 1 || canonical.size > 1 || (mapping && (!label || !states.has(mapping) || (states.has(label) && label !== mapping)))) return 'conflict';
-  const refused = /^(?:draft|discovery draft|rejected|blocked|unapproved|unaccepted|not approved)\b/i.test(label || '');
+  const refused = refusedState.test(label || '');
+  if (quotedRefusal && (mapping || label) && !refused) return 'conflict';
   if (refused) return mapping && mapping !== 'discovery draft' ? 'conflict' : 'discovery draft';
   if (mapping) return mapping;
   if (['approved for implementation', 'ready for implementation', 'implementation-ready'].includes(label)) return 'approved';
@@ -156,7 +164,7 @@ function conditionalReadiness(spec, texts, phases, basis) {
   return issues;
 }
 
-function decisionIssues(repository, locator, scope, basis, external, checklist, review, confirmations) {
+function decisionIssues(repository, locator, scope, basis, external, checklist, review, confirmations, supplements) {
   const match = locator?.match(/^([^#]+)#([^#\s]+)$/);
   if (!match) return ['Scope approval requires an independently verifiable affirmative decision and exact scope locator'];
   const [, name, slug] = match;
@@ -197,6 +205,11 @@ function decisionIssues(repository, locator, scope, basis, external, checklist, 
             const subject = review?.subjects?.[name];
             return typeof subject === 'string' && subject.trim().length > 1 && paragraph.includes(subject);
           })) throw Error('missing reviewed affirmative original decision for the assigned scope');
+      // A subject mapping provided by the checklist cannot extend a root-only
+      // statement to another owner. The decision itself must identify that file.
+      for (const file of supplements) {
+        if (!paragraph.includes(file)) throw Error('original decision does not name ' + file);
+      }
     }
     pin(basis, 'approval:' + locator, evidence);
     // The record shows what was decided, never who decided it. The user confirms that part.
@@ -210,17 +223,49 @@ function decisionIssues(repository, locator, scope, basis, external, checklist, 
 }
 
 export function deliveryApproval(repository, spec, scope, approval, phases, basis, external, unowned = [], checklist, review, confirmations = []) {
-  const texts = new Map(spec.canonicalFiles.map(file => [file, indexDocument(readFileSync(path.join(repository, file), 'utf8'))]));
-  const recognized = new Set([...texts.values()].map(document => lifecycle(document.text)));
-  if (recognized.has('conflict') || recognized.has('discovery draft') || (recognized.size > 1 && spec.specificationProfile === 'modular'))
-    return ['Unapproved or conflicting specification lifecycle'];
+  const files = spec.specificationProfile === 'explicit' && basis
+    ? spec.canonicalFiles.filter(file => file === spec.rootRelative ||
+      [...basis.keys()].some(key => key.startsWith(file + '#') || key.startsWith('assignment:' + file + '#')))
+    : spec.canonicalFiles;
+  const texts = new Map(files.map(file => [file, indexDocument(readFileSync(path.join(repository, file), 'utf8'))]));
+  const statuses = new Map([...texts].map(([file, document]) => [file, lifecycle(document.text)]));
+  const explicit = spec.specificationProfile === 'explicit';
+  const blocked = files.filter(file => ['conflict', 'discovery draft'].includes(statuses.get(file)));
+  if (blocked.length) return ['Unapproved or conflicting specification lifecycle: ' + blocked.join(', ')];
+  if (spec.specificationProfile === 'modular' && new Set(statuses.values()).size > 1) {
+    return ['Unapproved or conflicting specification lifecycle: ' + files.join(', ')];
+  }
   if (approval && !/^[^\s#]+#[^#\s]+$/.test(approval) &&
       /\b(?:not approved|not accepted|unapproved|unaccepted|rejected|pending|blocked|awaiting (?:approval|sign-off))\b/i.test(approval))
     return ['Scope approval records a refusal or pending approval'];
-  if (recognized.has('conditionally ready')) {
+
+  const conditional = files.filter(file => statuses.get(file) === 'conditionally ready');
+  if (conditional.length) {
+    if (statuses.get(spec.rootRelative) !== 'conditionally ready') {
+      return ['Conditional readiness requires the matching root readiness record: ' + conditional.join(', ')];
+    }
     if (unowned.length) return ['Cannot resolve owning phase for ' + unowned.join(', ')];
-    return conditionalReadiness(spec, texts, phases, basis);
+    const issues = conditionalReadiness(spec, texts, phases, basis);
+    if (issues.length) return issues;
   }
-  if (!recognized.has('approved')) return decisionIssues(repository, approval, scope, basis, external, checklist, review, confirmations);
-  return [];
+
+  const needsDecision = files.filter(file => !states.has(statuses.get(file)));
+  if (!needsDecision.length) return [];
+  const supplements = explicit ? needsDecision.filter(file => file !== spec.rootRelative) : [];
+  let required = scope;
+  if (explicit) {
+    // Bind sections reached through the matrix, even when the assignment names only the root.
+    const subjects = new Set((scope || '').split(';').map(s => s.trim()).filter(Boolean));
+    for (const file of supplements) {
+      const cited = [...(basis || [])].filter(([key]) =>
+        key.startsWith(file + '#') || key.startsWith('assignment:' + file + '#'));
+      if (!cited.length) return ['Missing exact canonical scope for ' + file];
+      for (const [key, entry] of cited) {
+        if (!entry.rows.has('(phase scope)')) subjects.add(key.replace(/^assignment:/, ''));
+      }
+    }
+    required = [...subjects].join('; ');
+  }
+  const issues = decisionIssues(repository, approval, required, basis, external, checklist, review, confirmations, supplements);
+  return explicit ? issues.map(issue => issue + ' (' + needsDecision.join(', ') + ', required scope: ' + required + ')') : issues;
 }

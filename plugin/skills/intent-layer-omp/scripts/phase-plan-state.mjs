@@ -2,7 +2,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import {
   fencedLineMask,
   markdownTargets,
@@ -16,7 +15,7 @@ import {
 } from './common.mjs';
 
 import { deliveryApproval } from './delivery-approval.mjs';
-import { checklistHistory, unchangedSinceCompletion, revisionText, matchesTestedSnapshot, phaseReferenceState, revisionAvailable, safePlannedPath } from './context-freshness.mjs';
+import { checklistHistory, unchangedSinceCompletion, revisionText, matchesTestedSnapshot, planFieldLines, phaseReferenceState, revisionAvailable, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let fileArgument;
@@ -331,10 +330,34 @@ function testedInputs(proof) {
   const paths = normalizedPaths(scope?.paths);
   const deleted = normalizedPaths(scope?.deleted ?? []);
   if (!paths || !deleted || (!paths.length && !deleted.length) || !normalizedPaths([...paths, ...deleted])) return undefined;
-  return { paths, deleted };
+  if (scope.excluded === undefined) return { paths, deleted };
+  if (!scope.excluded || typeof scope.excluded !== 'object' || Array.isArray(scope.excluded)) return undefined;
+  const names = Object.keys(scope.excluded).sort();
+  if (!normalizedPaths([...paths, ...deleted, ...names]) ||
+      names.some(name => typeof scope.excluded[name] !== 'string' || !concrete(scope.excluded[name]))) return undefined;
+  return { paths, deleted, excluded: Object.fromEntries(names.map(name => [name, scope.excluded[name]])) };
 }
 
 const evidenceCommitPattern = /^(?:[a-f\d]{7,40}|[a-f\d]{64})$/i;
+
+function baselineIssue({ baselineRevision, baselineDeclarations }, plan, repository) {
+  if (!baselineDeclarations) return;
+  if (baselineDeclarations > 1) return 'Duplicate Baseline revision declarations. Keep only one in the plan body';
+  if (baselineRevision === undefined || !/^Baseline revision:/im.test(plan)) {
+    return 'Record Baseline revision: once in the plan body, outside validation and proof';
+  }
+  if (evidenceCommitPattern.test(baselineRevision)) {
+    if (repository && !revisionAvailable(repository, baselineRevision)) {
+      return 'Baseline revision is not an available Git commit: ' + baselineRevision;
+    }
+    return;
+  }
+  const unavailable = baselineRevision.match(/^unavailable(?:\s*[-:]\s*(.+)|\s+\((.+)\))$/i);
+  const reason = (unavailable?.[1] ?? unavailable?.[2])?.trim();
+  if (!concrete(reason) || /^<.*>$/.test(reason) || !/[\p{L}\p{N}]/u.test(reason)) {
+    return 'Baseline revision requires a Git commit or unavailable - <specific reason>';
+  }
+}
 
 function evidenceRevisionIssues(repository, content) {
   const { revision } = phaseReferenceState(content);
@@ -352,6 +375,8 @@ function proofBasis(content, inputs, inputDigest) {
   const { revision, baselineRevision } = phaseReferenceState(content);
   return sha256(JSON.stringify({
     plan: planDigest(content),
+    ...(validationField(normalizedPlanContent(content), 'Delivery format') === 'v3'
+      ? { validatedAt: validationField(validationBlock(content), 'Validated at') } : {}),
     sections: Object.keys(hashes).sort().map(name => [name, hashes[name]]),
     revision, baselineRevision, inputs, inputDigest,
     verificationContext: validationField(proof, 'Verification context'),
@@ -362,11 +387,231 @@ function proofBasis(content, inputs, inputDigest) {
   }));
 }
 
-function currentProof(repository, content) {
+const impactSurfaces = [
+  'Canonical requirements and affected origins',
+  'Actual consumers and shared contracts',
+  'Stored data and external contracts',
+  'Open delivery plans and future dependencies',
+];
+
+function affectedDeliveries(plan) {
+  const entries = jsonField(plan, 'Affected closed deliveries');
+  if (!Array.isArray(entries) || entries.some(item => typeof item !== 'string') ||
+      new Set(entries).size !== entries.length) return undefined;
+  const paths = [];
+  for (const entry of entries) {
+    const historical = entry.match(/^pre-adoption: (.+)$/);
+    if (historical) {
+      if (!concrete(historical[1]) || /[\r\n|]/.test(entry)) return undefined;
+    } else {
+      if (!/\.md$/i.test(entry)) return undefined;
+      paths.push(entry);
+    }
+  }
+  return normalizedPaths(paths) && { entries, paths };
+}
+
+function impactIssues(plan, affected, file) {
+  const followUp = /^CHANGE-/i.test(path.basename(file || '')) || /^#\s+CHANGE-/im.test(plan);
+  const table = h2Section(plan, 'follow-up impact');
+  if (!followUp && !affected?.entries.length && table === undefined) return [];
+  if (plan.split('\n').filter(line => normalizedMarkdownH2Title(line) === 'follow-up impact').length !== 1) {
+    return ['Require one Follow-up impact section for this delivery'];
+  }
+  const [header, ...rows] = matrixRows(table);
+  const columns = ['Surface', 'Current evidence', 'Change or regression check', 'Delivery disposition'];
+  if (header?.join('|') !== columns.join('|') || rows.length !== impactSurfaces.length ||
+      impactSurfaces.some(surface => !rows.some(row => row[0] === surface && row.length === 4))) {
+    return ['Follow-up impact requires all four surfaces, current evidence, regression checks and dispositions'];
+  }
+  const issues = [];
+  for (const row of rows) {
+    for (let i = 1; i < columns.length; i++) {
+      const required = row[0] === impactSurfaces[0] && i === 1;
+      if (required ? !concrete(row[i]) : !proofMethod(row[i])) {
+        issues.push('Follow-up impact, ' + row[0] + ', ' + columns[i] +
+          (required ? ': cite the affected origins and their supporting evidence' : ': give evidence or N/A - specific reason'));
+      }
+    }
+  }
+  if (issues.length) return issues;
+  const origins = rows.find(row => row[0] === impactSurfaces[0])[1];
+  const entries = affected?.entries || [];
+  const missing = entries.filter(entry => !origins.includes(entry));
+  if (missing.length) return missing.map(entry => 'Missing origin in Follow-up impact: ' + entry);
+  const evidence = [...entries].sort((a, b) => b.length - a.length)
+    .reduce((text, entry) => text.replaceAll(entry, ''), origins);
+  return concrete(evidence.replace(/[\x60,;:\s]+/g, ' ').trim()) ? [] : ['Missing supporting evidence for affected origins'];
+}
+
+function deliveryPlanIssues(plan, affected, file) {
+  const issues = impactIssues(plan, affected, file);
+  if (validationField(plan, 'Delivery format') !== 'v3') issues.push('Require one Delivery format: v3 in the plan');
+  if (!affected) issues.push('Affected closed deliveries must be one JSON array of distinct checklist paths or pre-adoption descriptions');
+  if (/^[ \t]*(?:\+|\d+[.)])[ \t]+\[[ xX]\](?:\s|$)/m.test(plan)) {
+    issues.push('Unsupported checkbox marker: use - [ ] or * [ ] throughout the plan');
+  }
+  for (const [, id, body] of plan.matchAll(/^ {0,3}###\s+(WP-[\w.-]+)[^\n]*\n([\s\S]*?)(?=^ {0,3}#{1,3}\s|(?![\s\S]))/gim)) {
+    const fields = new Map();
+    for (const part of planFieldLines(body.split('\n'))) {
+      if (!part) continue;
+      const name = part.name === 'target/non-goals' ? 'target' : part.name;
+      if (!fields.has(name)) fields.set(name, []);
+      const values = fields.get(name);
+      if (part.first) values.push([]);
+      if (part.value) values.at(-1).push(part.value);
+    }
+    for (const name of ['Target', 'Change', 'Acceptance', 'Tests', 'Focused validation']) {
+      const values = fields.get(name.toLowerCase()) || [];
+      const valid = name === 'Tests' ? proofMethod : concrete;
+      if (values.length !== 1 || !valid(values[0].join(' ').replace(/\x60/g, ''))) {
+        issues.push(id + ' requires one concrete ' + (name === 'Target' ? 'Target/non-goals' : name) + ' field');
+      }
+    }
+  }
+  return issues;
+}
+
+function validDay(value) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(value || '')) return false;
+  const day = Date.parse(value);
+  return Number.isFinite(day) && new Date(day).toISOString().slice(0, 10) === value;
+}
+
+// Older validation records allowed a timestamp as well as a calendar day.
+function validationDay(value, legacy) {
+  if (validDay(value)) return value;
+  if (legacy && validDay(value?.slice(0, 10)) &&
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/i.test(value) &&
+      Number.isFinite(Date.parse(value))) return new Date(value).toISOString().slice(0, 10);
+}
+
+function contradictsPass(value) {
+  const text = (value || '').replace(/^PASS:\s*/i, '').trim();
+  // Normalize ratios first so the denominator of "0 / 10 failed" is not a failure count.
+  const summary = text.replace(/\b(\d+)\s*\/\s*\d+\s+(?:tests?\s+)?failed\b/gi, '$1 tests failed');
+  if (/^(?:fail(?:ed)?|blocked|error|failure)(?:$|\s*[:;,.!]|\s+-)/i.test(text) ||
+      /^blocked\s+(?:waiting|by|on|pending)\b/i.test(text)) return true;
+  if (/(?:^|\s)[1-9]\d*\s+(?:tests?\s+(?:failed|failures?)\b|failed\s+tests?\b)/i.test(summary)) return true;
+  // "failed 3 times then locked" and "3 failed logins" describe product behavior.
+  return /(?:^fail(?:ed)?\s+[1-9]\d*|(?:^|\s)[1-9]\d*\s+(?:failed|failures?))(?=\s*(?:$|[,;:.!?/)]|\b(?:of|out\s+of|and)\b))/i.test(summary);
+}
+
+function outcomeIssues(content, validatedAt, { legacy = false, frozen = false, today } = {}) {
+  const issues = [];
+  const start = validationDay(validatedAt, legacy);
+  const calendar = today ? ' (UTC today: ' + today + ')' : '';
+  if (!start || (today && start > today)) issues.push('Invalid or future Validated at date' + calendar);
+  const provenIds = new Set();
+  const rows = matrixRows(h2Section(content, 'completion evidence'));
+  for (const [id, observed, auto, manual, , date] of rows.slice(1)) {
+    if (!legacy && provenIds.has(id)) issues.push('Duplicate proof row: ' + id);
+    provenIds.add(id);
+    const outcomes = [auto, manual].map(value => value?.match(/^(PASS:|N\/A -)\s+(.+)$/));
+    // v3 seals predate the prose checks. Verify their outcome format, dates,
+    // proof basis and seal without reinterpreting historic observations.
+    if (!frozen && ([auto, manual].some(contradictsPass) || (legacy && contradictsPass(observed)))) {
+      issues.push('Failure or blocked evidence contradicts PASS: ' + id);
+    } else if (!legacy && (!outcomes.some(match => match?.[1] === 'PASS:') ||
+        outcomes.some(match => !match || !concrete(match[2])))) {
+      issues.push('Invalid proof outcome for ' + id + ': require PASS: observation or N/A - reason and at least one passing method');
+    }
+    if (!validDay(date) || date < start) issues.push('Proof needs a valid date on or after Validated at' + calendar + ': ' + id);
+    else if (today && date > today) issues.push('Proof date is in the future' + calendar + ': ' + id);
+  }
+  return issues;
+}
+
+function coverageIssues(repository, content, inputs, referenceOnly) {
+  const plan = withoutFencedBlocks(normalizedPlanContent(content));
+  const identity = name => process.platform === 'win32' ? name.toLowerCase() : name;
+  const covered = new Set([...inputs.paths, ...inputs.deleted].map(identity));
+  const candidates = new Map();
+  const required = new Set();
+  const nonGoals = new Set();
+  const references = new Map();
+  const issues = [];
+  function collect(field, optional = false) {
+    // Recognize literal paths without evaluating commands in the plan.
+    const refs = [...field.matchAll(/\x60([^\x60]+)\x60|\]\(([^)]+)\)/g)].map(m => m[1] || m[2]);
+    for (const token of field.split(/[\s,;\x60"'()[\]]+/)) {
+      if (/[\\/]|\.[\w-]+(?:$|[:#])/.test(token)) refs.push(token);
+    }
+    for (const ref of refs) {
+      const name = normalizeRepositoryRelativePath(ref.replace(/(?:#.*|:\d+(?::\d+)?)$/, ''));
+      if (!name || /[:\u0000-\u001f]/.test(name)) continue;
+      const key = identity(name);
+      candidates.set(key, name);
+      if (optional) nonGoals.add(key);
+      else required.add(key);
+    }
+  }
+  for (const row of matrixRows(h2Section(plan, 'requirement implementation matrix'))) {
+    for (const field of row.slice(4, 6)) collect(field);
+  }
+  let optional = false;
+  for (const part of planFieldLines(plan.split('\n'))) {
+    if (!part) continue;
+    if (part.name === 'reference only') {
+      const name = part.value.match(/^\x60([^\x60]+)\x60$/)?.[1];
+      if (!name || !normalizedPaths([name])) issues.push('Reference only requires one repository-relative file in backticks per line');
+      else references.set(identity(name), name);
+      continue;
+    }
+    if (part.first) optional = /^non-goals?$/.test(part.name);
+    if (part.name === 'target/non-goals' || part.name === 'target') {
+      const split = part.value.split(/\bnon-goals?\s*:/i);
+      collect(split.shift(), optional);
+      if (split.length) {
+        optional = true;
+        collect(split.join(' '), true);
+      }
+    } else collect(part.value, optional);
+  }
+
+  const excluded = Object.keys(inputs.excluded || {});
+  for (const name of excluded) {
+    covered.add(identity(name));
+    if (!nonGoals.has(identity(name)) || required.has(identity(name))) {
+      issues.push('Only an explicit non-goal with no required use can be excluded: ' + name);
+    }
+  }
+  for (const [key, name] of references) {
+    if (covered.has(key)) continue;
+    if (required.has(key)) issues.push('Reference only file also has a required use. Include it in Tested inputs: ' + name);
+    else {
+      referenceOnly.push(name);
+      covered.add(key);
+    }
+  }
+  const { baselineRevision } = phaseReferenceState(content);
+  const unchanged = [...excluded, ...referenceOnly];
+  if (!issues.length && unchanged.length && evidenceCommitPattern.test(baselineRevision || '') &&
+      !matchesTestedSnapshot(repository, baselineRevision, unchanged)) {
+    issues.push('Excluded non-goals and reference-only files must match the recorded baseline');
+  }
+  for (const [key, name] of candidates) {
+    if (covered.has(key)) continue;
+    const file = path.resolve(repository, name);
+    try {
+      if (safePlannedPath(repository, file) && statSync(file, { throwIfNoEntry: false })?.isFile()) {
+        issues.push('Tested inputs omit planned file: ' + name);
+      }
+    } catch (error) {
+      issues.push('Cannot verify planned input ' + name + ': ' + error.message);
+    }
+  }
+  return issues;
+}
+
+function currentProof(repository, content, modern) {
   const proof = h2Section(content, 'completion evidence');
   const inputs = testedInputs(proof);
-  if (!inputs) return { issues: ['Record Tested inputs as JSON with exact tested paths and any deleted paths'] };
+  if (!inputs) return { issues: ['Record Tested inputs as JSON with distinct tested and deleted paths and a specific reason for each optional excluded path'] };
+  if (!modern && inputs.excluded) return { issues: ['Legacy recovery cannot add tested-input exclusions'] };
   const issues = evidenceRevisionIssues(repository, content);
+  const referenceOnly = [];
+  if (modern) issues.push(...coverageIssues(repository, content, inputs, referenceOnly));
   const { revision, baselineRevision } = phaseReferenceState(content);
   if (!issues.length && evidenceCommitPattern.test(revision || '') &&
     !matchesTestedSnapshot(repository, revision, inputs.paths, { baseline: baselineRevision, deleted: inputs.deleted })) {
@@ -386,9 +631,24 @@ function currentProof(repository, content) {
         hashes.push([name, sha256(readFileSync(file))]);
       }
     }
-    const digest = sha256(JSON.stringify({ hashes, deleted: inputs.deleted }));
+    // Fingerprint untested context separately so drift invalidates open proof.
+    const untestedHash = name => {
+      const file = path.resolve(repository, name);
+      if (!safePlannedPath(repository, file) || !lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
+        throw Error('expected a regular, repository-local excluded or reference-only file: ' + name);
+      }
+      return [name, sha256(readFileSync(file))];
+    };
+    const excluded = Object.keys(inputs.excluded || {}).map(untestedHash);
+    const references = referenceOnly.map(untestedHash);
+    const digest = sha256(JSON.stringify({
+      hashes, deleted: inputs.deleted, ...(excluded.length ? { excluded } : {}), ...(references.length ? { references } : {}),
+    }));
     const basis = proofBasis(content, inputs, digest);
-    return basis ? { digest, basis, issues: [] } : { issues: ['Proof basis requires current canonical section hashes'] };
+    if (!basis) return { issues: ['Proof basis requires current canonical section hashes'] };
+    const untested = [...excluded, ...references].map(([name]) => name);
+    const manualReview = untested.length && !evidenceCommitPattern.test(baselineRevision || '') ? untested : undefined;
+    return { digest, basis, issues: [], manualReview };
   } catch (error) {
     return { issues: ['Cannot fingerprint tested inputs: ' + error.message] };
   }
@@ -413,8 +673,8 @@ function prerequisiteIssues(repository, checklist, prerequisites, config, specif
     }
     const content = readFileSync(file, 'utf8');
     const history = checklistHistory(repository, file);
-    const archive = phasePlanState(content);
-    if (!archive.archiveConsistent && archive.lifecycle === 'completed' &&
+    const archive = phasePlanState(content, name);
+    if (!archive.modern && !archive.archiveConsistent && archive.lifecycle === 'completed' &&
         !/^Archive seal:/im.test(withoutFencedBlocks(h2Section(content, 'completion evidence') || ''))) {
       const legacy = legacyArchive(repository, file, name, content, archive, history, evidence?.[name], migration?.[name]);
       if (legacy.issue) issues.push(name + ': ' + legacy.issue);
@@ -546,6 +806,7 @@ export function archiveSeal(content) {
   if (indices.length !== 1) return undefined;
   lines[indices[0]] = 'Archive seal:';
   const proof = h2Section(content, 'completion evidence');
+  if (validationField(normalizedPlanContent(content), 'Delivery format') === 'v3') return 'v3:' + sha256('v3\n' + lines.join('\n'));
   const version = /^Proof basis:/im.test(withoutFencedBlocks(proof || '')) ? 'v2:' : 'v1:';
   return version + sha256(lines.join('\n'));
 }
@@ -747,7 +1008,7 @@ function traceabilityAssignments(specification, repository, numbered) {
   const listed = new Set();
   const files = specification.specificationProfile === 'modular'
     ? specification.modules.filter(module => module.role === 'traceability').map(module => module.relativePath)
-    : [specification.rootRelative];
+    : specification.canonicalFiles;
   const byNumber = new Map();
   for (const [phase, number] of numbered) byNumber.set(number, [...(byNumber.get(number) || []), phase]);
   for (const file of files) {
@@ -828,7 +1089,7 @@ function scopeLabel(lines, index) {
 export function canonicalRowIssues(matrix, repository, checklist, specification, basis, scopeSource, scopeReview) {
   if (!matrix || !specification.exists) return [];
   const issues = [];
-  const owners = new Map([[specification.rootRelative, specification.rootRelative]]);
+  const owners = new Map(specification.canonicalFiles.map(file => [file, file]));
   for (const module of specification.modules) {
     owners.set(module.moduleId, module.relativePath);
     owners.set(module.relativePath, module.relativePath);
@@ -980,7 +1241,7 @@ export function canonicalRowIssues(matrix, repository, checklist, specification,
     // Specification resolution already reports a declared module that cannot be read.
     const deliveryFiles = (specification.specificationProfile === 'modular'
       ? specification.modules.filter(module => module.role === 'delivery').map(module => module.relativePath)
-      : [specification.rootRelative]).filter(file => targets.has(file) ||
+      : specification.canonicalFiles).filter(file => targets.has(file) ||
         statSync(path.join(repository, file), { throwIfNoEntry: false })?.isFile());
     for (const file of deliveryFiles) {
       if (!targets.has(file)) targets.set(file, canonicalPage(readFileSync(path.join(repository,file),'utf8')));
@@ -1125,7 +1386,7 @@ export function activeScopeIssues(content, state, repository, specification, che
   return issues;
 }
 
-export function phasePlanState(content) {
+export function phasePlanState(content, file = '', { closing = false, repository } = {}) {
   const digest = planDigest(content);
   const blocks = validationBlocks(content);
   const block = blocks[0] ?? '';
@@ -1154,7 +1415,8 @@ export function phasePlanState(content) {
     (status === 'PASS' && /^none\.?$/i.test(nonBlockingWarnings.trim())) ||
     (status === 'PASS_WITH_WARNINGS' && !/^none\.?$/i.test(nonBlockingWarnings.trim()) && !isPending(nonBlockingWarnings));
   const headingIssues = nearValidationHeadings(content);
-  const lifecycle = phaseReferenceState(content).lifecycle;
+  const phase = phaseReferenceState(content);
+  const { lifecycle } = phase;
   const matrix = h2Section(content, 'requirement implementation matrix');
   const visiblePlan = withoutFencedBlocks(normalizedPlanContent(content));
   const issues = matrixIssues(matrix, visiblePlan);
@@ -1163,6 +1425,22 @@ export function phasePlanState(content) {
   }
   const proof = h2Section(content, 'completion evidence');
   const seal = validationField(proof, 'Archive seal');
+  const modern = /^(?:Delivery format|Affected closed deliveries):/im.test(visiblePlan) || /^v3:/i.test(seal || '');
+  const migrationNeeded = !modern && lifecycle === 'active';
+  const frozen = lifecycle === 'completed' && /^v3:sha256:[a-f\d]{64}$/.test(seal || '');
+  const today = lifecycle === 'active' || (closing && !frozen) ? new Date().toISOString().slice(0, 10) : undefined;
+  const baselineProblem = modern && !frozen ? baselineIssue(phase, visiblePlan, repository) : undefined;
+  if (baselineProblem) issues.push(baselineProblem);
+  const affected = affectedDeliveries(visiblePlan);
+  if (modern) {
+    issues.push(...deliveryPlanIssues(visiblePlan, affected, file));
+    if (acceptedStatus && (!validDay(validatedAt) || (today && validatedAt > today))) {
+      issues.push('Validated at must be a real YYYY-MM-DD date' + (today ? ' no later than today (UTC): ' + today : ''));
+    }
+    if (/^(?:Delivery format|Affected closed deliveries):/im.test(withoutFencedBlocks(block + '\n' + (proof || '')))) {
+      issues.push('Put delivery metadata in the plan body only');
+    }
+  }
   const prerequisites = prerequisitePaths(visiblePlan);
   if (!prerequisites) issues.push('Prerequisite checklists must be one JSON array of distinct repository-relative paths');
   if (/^Prerequisite checklists:/im.test(withoutFencedBlocks(block + '\n' + (proof || '')))) {
@@ -1170,6 +1448,11 @@ export function phasePlanState(content) {
   }
   if (lifecycle === 'active' && seal && seal !== 'pending') issues.push('Active checklist has an archive seal');
   const proofIssues = completionIssues(content, matrix);
+  // Historical verification is independent of the verifier's clock and time zone.
+  const recovering = closing && !modern && lifecycle === 'completed' && seal === 'pending';
+  if (modern || recovering) proofIssues.push(...outcomeIssues(content, validatedAt, {
+    legacy: recovering, frozen, today: closing ? today : undefined,
+  }));
   const validationConsistent =
     blocks.length === 1 &&
     headingIssues.length === 0 &&
@@ -1180,7 +1463,7 @@ export function phasePlanState(content) {
     noBlockingFindings &&
     warningsMatchStatus && issues.length === 0;
   return {
-    lifecycle, matrix, proofIssues, matrixIssues: issues, validationConsistent, prerequisites,
+    modern, migrationNeeded, affected, lifecycle, today, baselineProblem, matrix, proofIssues, matrixIssues: issues, validationConsistent, prerequisites,
     digest,
     blocks,
     status,
@@ -1196,7 +1479,7 @@ export function phasePlanState(content) {
     digestMatches,
     headingIssues,
     fieldIssues,
-    implementationReady: validationConsistent && lifecycle === 'active',
+    implementationReady: modern && validationConsistent && lifecycle === 'active',
     archiveConsistent: validationConsistent && lifecycle === 'completed' && !proofIssues.length &&
       Boolean(seal && seal === archiveSeal(content)) &&
       (seal.startsWith('v1:') || archivedProofMatches(content, proof)),
@@ -1221,11 +1504,28 @@ function main() {
     }
   }
   const content = readFileSync(options.file, 'utf8');
-  const state = phasePlanState(content);
+  const closing = options.closeout || options.printProof || options.printSeal;
+  const state = phasePlanState(content, options.file, { closing, repository: options.repository });
+  if (state.migrationNeeded) {
+    state.matrixIssues.push('Migrate this open plan to Delivery format: v3, declare Affected closed deliveries and revalidate before use');
+  }
+  if (options.printSeal && !state.modern) {
+    const proof = h2Section(content, 'completion evidence');
+    if (state.lifecycle !== 'completed' || validationField(proof, 'Archive seal') !== 'pending' ||
+        !archivedProofMatches(content, proof)) {
+      state.proofIssues.push('Legacy recovery requires a completed checklist with a pending seal and its original matching v2 proof basis');
+    }
+  }
   state.approvalRecord = options.approvalRecord;
   state.confirmations = [];
   // The plugin's OMP extension marks the host process it runs in; this helper is its child.
   const confirmationGate = process.env.INTENT_LAYER_CONFIRMATION_GATE === 'omp';
+  const reportConfirmations = write => {
+    for (const { token, reason } of state.confirmations) {
+      write(`${options.confirmed.has(token) ? 'confirmation_supplied' : 'confirmation_required'}: ${token} ${reason}`);
+    }
+    if (state.confirmations.length) write(`confirmation_gate: ${confirmationGate ? 'active' : 'not detected'}`);
+  };
   const basis = new Map();
   const notices = [];
   const history = options.repository ? checklistHistory(options.repository, options.file) : { status: 'not checked (specify --repository)' };
@@ -1252,9 +1552,14 @@ function main() {
     state.matrixIssues.push(...exitGates(content, new Set(matrixRows(state.matrix).map(row => row[0])), false).issues);
     if (!options.printBasis) {
       state.matrixIssues.push(...(state.reviewIssues || []));
+      const origins = state.affected?.paths.filter(name => !state.prerequisites?.includes(name)) || [];
+      const plan = normalizedPlanContent(content);
+      state.matrixIssues.push(...prerequisiteIssues(options.repository, options.file, origins, config, spec,
+        jsonField(plan, 'Legacy closeout evidence'), notices, jsonField(plan, 'Legacy migration decision'), state.confirmations)
+        .map(issue => 'Affected closed delivery: ' + issue));
       state.matrixIssues.push(...prerequisiteIssues(options.repository, options.file, state.prerequisites, config, spec,
-        jsonField(normalizedPlanContent(content), 'Legacy closeout evidence'), notices,
-        jsonField(normalizedPlanContent(content), 'Legacy migration decision'), state.confirmations));
+        jsonField(plan, 'Legacy closeout evidence'), notices,
+        jsonField(plan, 'Legacy migration decision'), state.confirmations));
       for (const { token, reason, notice } of state.confirmations) {
         if (!options.confirmed.has(token)) {
           state.matrixIssues.push('User confirmation required (' + token + '): ' + reason + '. ' + (confirmationGate
@@ -1265,12 +1570,18 @@ function main() {
     }
     if (state.matrixIssues.length) state.implementationReady = false;
   }
-  if (options.closeout || options.printProof || options.printSeal) {
-    const current = currentProof(options.repository, content);
+  if (closing) {
+    const current = state.baselineProblem ? { issues: [] } : currentProof(options.repository, content, state.modern);
+    if (current.manualReview) {
+      const write = options.printProof || options.printSeal ? console.error : console.log;
+      write('manual_review: No Git baseline. Verify these files were unchanged against pre-work evidence: ' +
+        current.manualReview.join(', '));
+    }
     state.proofIssues.push(...current.issues);
     const proof = h2Section(content, 'completion evidence');
     if (options.printProof) {
       if (!state.implementationReady || state.proofIssues.length) {
+        reportConfirmations(console.error);
         console.error(['Cannot record proof basis; require current validated scope and complete observed proof.',
           ...state.matrixIssues, ...state.proofIssues].join('\n'));
         process.exitCode = 1;
@@ -1289,6 +1600,7 @@ function main() {
     const seal = archiveSeal(content);
     const recorded = validationField(h2Section(content, 'completion evidence'), 'Archive seal');
     if (state.lifecycle !== 'completed' || !state.validationConsistent || state.proofIssues.length || state.matrixIssues.length || !seal || recorded !== 'pending') {
+      reportConfirmations(console.error);
       console.error(['Cannot seal archive; require current validated scope, completed lifecycle, proven rows, resolved impact and one pending Archive seal field.', ...state.proofIssues, ...state.matrixIssues].join('\n'));
       process.exitCode = 1;
     } else console.log('Archive seal: ' + seal);
@@ -1304,6 +1616,7 @@ function main() {
     return;
   }
   console.log('=== Phase Plan State ===');
+  if (state.today) console.log('utc_today: ' + state.today);
   for (const notice of notices) console.log('prerequisite: ' + notice);
   console.log(`file: ${options.file}`);
   console.log(`repository: ${options.repository || 'not-specified'}`);
@@ -1320,10 +1633,7 @@ function main() {
   console.log(`phase_lifecycle: ${state.lifecycle}`);
   console.log(`checklist_history: ${history.status}`);
   if (state.scopeCoverage) console.log(`canonical_scope_coverage: ${state.scopeCoverage}`);
-  for (const { token, reason } of state.confirmations) {
-    console.log(`${options.confirmed.has(token) ? 'confirmation_supplied' : 'confirmation_required'}: ${token} ${reason}`);
-  }
-  if (state.confirmations.length) console.log(`confirmation_gate: ${confirmationGate ? 'active' : 'not detected'}`);
+  reportConfirmations(console.log);
   for (const issue of state.matrixIssues) console.log(`matrix_issue: ${issue}`);
   if (options.closeout || state.lifecycle === 'completed') {
     for (const issue of state.proofIssues) console.log(`completion_issue: ${issue}`);
@@ -1339,4 +1649,4 @@ function main() {
   if (options.check && !(options.archive ? state.archiveConsistent : state.implementationReady)) process.exitCode = 1;
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) main();
+if (process.argv[1] && existsSync(process.argv[1]) && path.relative(realpathSync(process.argv[1]), realpathSync(new URL(import.meta.url))) === '') main();

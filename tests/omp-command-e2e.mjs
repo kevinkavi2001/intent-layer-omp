@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
-import { ompEnvironment } from './fixtures/omp-environment.mjs';
+import { cleanupOmpFixture, ompEnvironment } from './fixtures/omp-environment.mjs';
 import { INTENT_LAYER_WORKFLOW_COMMAND_NAMES } from '../plugin/skills/intent-layer-omp/scripts/common.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -97,45 +97,6 @@ const root = path.join(temporaryRoot, "project with space's");
 const testHome = path.join(temporaryRoot, 'home');
 const installedPluginRoot = path.join(temporaryRoot, "installed plugin's payload");
 const agentDirectory = path.join(testHome, '.omp', 'agent');
-// OMP deliberately excludes the user home from project discovery.
-mkdirSync(root, { recursive: true });
-mkdirSync(testHome, { recursive: true });
-cpSync(pluginRoot, installedPluginRoot, { recursive: true });
-let child;
-function cleanup() {
-  if (child && child.exitCode === null) child.kill();
-  try {
-    rmSync(temporaryRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  } catch {
-    // A failing assertion reports the retained exact temp path in its surrounding error context.
-  }
-}
-process.once('exit', cleanup);
-const registryFile = path.join(testHome, '.omp', 'plugins', 'installed_plugins.json');
-mkdirSync(path.dirname(registryFile), { recursive: true });
-writeFileSync(
-  registryFile,
-  JSON.stringify(
-    {
-      version: 2,
-      plugins: {
-        'intent-layer-omp@intent-layer-omp': [
-          {
-            scope: 'project',
-            projectPath: root,
-            installPath: installedPluginRoot,
-            version: pluginVersion,
-            installedAt: new Date().toISOString(),
-            lastUpdated: new Date().toISOString(),
-          },
-        ],
-      },
-    },
-    null,
-    2,
-  ),
-);
-
 const isolatedEnvironment = {
   ...ompEnvironment(testHome),
   USERPROFILE: testHome,
@@ -150,13 +111,8 @@ const isolatedEnvironment = {
   PI_CODING_AGENT_DIR: agentDirectory,
   OPENAI_API_KEY: 'intent-layer-command-discovery-placeholder',
 };
-const versionProbe = spawnSync('omp', ['--version'], { encoding: 'utf8', env: isolatedEnvironment });
-if (versionProbe.status !== 0) {
-  throw new Error(`OMP is required for this end-to-end check.\n${versionProbe.stderr || versionProbe.stdout}`);
-}
-
 async function readNativeCatalog(extraArgs = []) {
-  child = spawn(
+  const child = spawn(
     'omp',
     ['--mode', 'rpc', '--no-session', '--tools=task', '--no-rules', ...extraArgs, '--cwd', root],
     {
@@ -177,62 +133,94 @@ async function readNativeCatalog(extraArgs = []) {
     stderr += chunk;
   });
 
-  const responses = await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      child.kill();
-      reject(new Error(`Timed out waiting for OMP command/agent discovery.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-    }, 20_000);
-    const received = new Map();
+  const closed = new Promise(resolve => child.once('close', resolve));
+  try {
+    return await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error(`Timed out waiting for OMP command/agent discovery.\nstdout:\n${stdout}\nstderr:\n${stderr}`));
+      }, 20_000);
+      const received = new Map();
 
-    const inspect = () => {
-      for (const line of stdout.split(/\r?\n/)) {
-        if (!line.trim()) continue;
-        try {
-          const frame = JSON.parse(line);
-          if (frame.id === 'intent-layer-commands' || frame.id === 'intent-layer-state') {
-            received.set(frame.id, frame);
+      const inspect = () => {
+        for (const line of stdout.split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          try {
+            const frame = JSON.parse(line);
+            if (frame.id === 'intent-layer-commands' || frame.id === 'intent-layer-state') {
+              received.set(frame.id, frame);
+            }
+            if (received.size === 2) {
+              clearTimeout(timeout);
+              resolve(received);
+              return;
+            }
+          } catch {
+            // RPC stdout can be inspected in the eventual failure message.
           }
-          if (received.size === 2) {
-            clearTimeout(timeout);
-            resolve(received);
-            return;
-          }
-        } catch {
-          // RPC stdout can be inspected in the eventual failure message.
         }
-      }
-    };
-    child.stdout.on('data', inspect);
-    child.once('error', (error) => {
-      clearTimeout(timeout);
-      reject(error);
-    });
-    child.once('exit', (code) => {
-      inspect();
-      if (!stdout.split(/\r?\n/).some((line) => line.includes('intent-layer-commands'))) {
+      };
+      child.stdout.on('data', inspect);
+      child.once('error', (error) => {
         clearTimeout(timeout);
-        reject(new Error(`OMP exited before command discovery completed (${code}).\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-      }
+        reject(error);
+      });
+      child.once('exit', (code) => {
+        inspect();
+        if (!stdout.split(/\r?\n/).some((line) => line.includes('intent-layer-commands'))) {
+          clearTimeout(timeout);
+          reject(new Error(`OMP exited before command discovery completed (${code}).\nstdout:\n${stdout}\nstderr:\n${stderr}`));
+        }
+      });
+
+      child.stdin.write(`${JSON.stringify({ id: 'intent-layer-commands', type: 'get_available_commands' })}\n`);
+      child.stdin.write(`${JSON.stringify({ id: 'intent-layer-state', type: 'get_state' })}\n`);
     });
-
-    child.stdin.write(`${JSON.stringify({ id: 'intent-layer-commands', type: 'get_available_commands' })}\n`);
-    child.stdin.write(`${JSON.stringify({ id: 'intent-layer-state', type: 'get_state' })}\n`);
-  });
-
-  const exitPromise = child.exitCode !== null ? Promise.resolve(child.exitCode) : new Promise((resolve) => child.once('exit', resolve));
-  child.stdin.end();
-  const exitedGracefully = await Promise.race([
-    exitPromise.then(() => true),
-    new Promise((resolve) => setTimeout(() => resolve(false), 5_000)),
-  ]);
-  if (!exitedGracefully) {
-    child.kill();
-    await exitPromise;
+  } finally {
+    const stop = setTimeout(() => child.kill(), 5000);
+    try {
+      if (!child.stdin.destroyed) child.stdin.end();
+      await closed;
+    } finally {
+      clearTimeout(stop);
+    }
   }
-  return responses;
 }
 
 try {
+  // OMP deliberately excludes the user home from project discovery.
+  mkdirSync(root, { recursive: true });
+  mkdirSync(testHome, { recursive: true });
+  cpSync(pluginRoot, installedPluginRoot, { recursive: true });
+  const registryFile = path.join(testHome, '.omp', 'plugins', 'installed_plugins.json');
+  mkdirSync(path.dirname(registryFile), { recursive: true });
+  writeFileSync(
+    registryFile,
+    JSON.stringify(
+      {
+        version: 2,
+        plugins: {
+          'intent-layer-omp@intent-layer-omp': [
+            {
+              scope: 'project',
+              projectPath: root,
+              installPath: installedPluginRoot,
+              version: pluginVersion,
+              installedAt: new Date().toISOString(),
+              lastUpdated: new Date().toISOString(),
+            },
+          ],
+        },
+      },
+      null,
+      2,
+    ),
+  );
+
+  const versionProbe = spawnSync('omp', ['--version'], { encoding: 'utf8', env: isolatedEnvironment });
+  if (versionProbe.status !== 0) {
+    throw new Error(`OMP is required for this end-to-end check.\n${versionProbe.stderr || versionProbe.stdout}`);
+  }
+
   const responses = await readNativeCatalog();
   const response = responses.get('intent-layer-commands');
   const stateResponse = responses.get('intent-layer-state');
@@ -402,13 +390,12 @@ export default function probe(pi) {
     runLocalRpcCommand(timeoutProject, isolatedEnvironment, 'missing-probe-command', { timeoutMs: 250 }),
     /Timed out waiting for \/missing-probe-command/,
   );
-  rmSync(timeoutProject, { recursive: true, force: true });
+  rmSync(timeoutProject, { recursive: true, force: true, maxRetries: 12, retryDelay: 200 });
   console.log(`Native effective prompt: ${native.promptCharacters} characters in isolated probe; same-depth routing, sticky coexistence/collision/disabled rules, targeted provider retrieval, six installed helpers, same-name skill/agent collisions, all four batch/steps schemas, quoted paths and timeout cleanup passed.`);
 
   console.log(
     `OMP ${versionProbe.stdout.trim()} discovered the skill, intent-layer-builder agent, and all ${commandNames.length} namespaced Intent Layer commands; native nested-boundary behavior matched the documented contract.`,
   );
 } finally {
-  cleanup();
-  process.removeListener('exit', cleanup);
+  await cleanupOmpFixture(temporaryRoot);
 }

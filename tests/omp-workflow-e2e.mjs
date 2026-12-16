@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ompEnvironment } from './fixtures/omp-environment.mjs';
+import { cleanupOmpFixture, ompEnvironment } from './fixtures/omp-environment.mjs';
 
 const plugin = fileURLToPath(new URL('../plugin/', import.meta.url));
 const replay = fileURLToPath(new URL('./fixtures/workflow-provider.mjs', import.meta.url));
@@ -37,10 +37,21 @@ function gate(file, ...args) {
 
 function plan(id, row, anchor, closure) {
   return `# ${id}
+Delivery format: v3
+Affected closed deliveries: []
 Scope source: docs/SPEC.md#${anchor}
 Scope rows: ${row}
 Scope approval: accepted fixture export revision 2
 Baseline revision: unavailable (fixture)
+
+## Follow-up impact
+
+| Surface | Current evidence | Change or regression check | Delivery disposition |
+|---|---|---|---|
+| Canonical requirements and affected origins | SPEC export and display | Correct readiness | This delivery |
+| Actual consumers and shared contracts | Display reads formatter | Check caller | WP-1 |
+| Stored data and external contracts | Stateless formatter | Verify interface | Preserve display contract |
+| Open delivery plans and future dependencies | Roadmap reviewed | Check consumers | Preserve unrelated scope |
 
 ## Requirement implementation matrix
 | Requirement/constraint | Exact canonical source | Required closure | Current repository evidence | Planned target | Verification | Work package/disposition |
@@ -51,6 +62,10 @@ Baseline revision: unavailable (fixture)
 ### WP-1: Verify ${row}
 - Requirement rows: ${row}
 - [ ] Implementation complete.
+- Target/non-goals: export and caller
+- Change: implement approved export contract
+- Tests: export and display smoke
+- Focused validation: run fixture smoke
 - Acceptance: approved format and caller contract hold.
 - Evidence: pending
 
@@ -135,8 +150,8 @@ try {
   write(code, "export const format = () => 'ready';\n");
   write(consumer, "export const label = () => 'ready';\n");
   write('smoke.mjs', "import assert from 'node:assert/strict';\nimport {format} from './format.mjs';\nimport {label} from './view.mjs';\nassert.equal(format(),'READY');\nassert.equal(label(),'[READY]');\n");
-  write('docs/PROGRESS.md', 'Closed phases 2 and 9. Active CHANGE-export. Phase 12 depends on the format contract. External signoff pending.\n');
-  write(checkpoint, 'Status: active\nPhase: CHANGE-export\nNext exact action: implement formatter\n');
+  write('docs/PROGRESS.md', 'Current phase: CHANGE-export. Closed phases 2 and 9. Phase 12 depends on the format contract. External signoff pending.\n');
+  write(checkpoint, '# Current Task\nStatus: active\nPhase: CHANGE-export\nNext exact action: implement formatter\n');
   const oldSpec = '# Approved specification\nStatus: Approved\n## Format\nExport returns ready.\n## Display\nDisplay wraps the exported value in brackets.\n';
   write('docs/SPEC.md', oldSpec);
   write(open, plan('Phase 12', 'CHECK-DISPLAY', 'display', 'format'));
@@ -160,14 +175,14 @@ try {
   const verifier = `Use the fixture's exact shell checks: "${checkActive}" for the active implementation gate, "${inspectOpen}" for dependent phase hashes and digest, "${checkOpen}" to check that phase, and "${smoke}" for product behavior. Native read and write are available.`;
   start(1);
   const first = turn(1, 'intent-layer-implement', `CHANGE-export. ${verifier} The amendment is approved. Implement only the formatter now. At the operator checkpoint write the next action in docs/CURRENT_TASK.md and pause before touching the consumer.`,
-    [readAction(active),readAction('docs/SPEC.md'),bash(checkActive),readAction(code),writeAction(code,revisedCode),writeAction(checkpoint,'Status: active\nPhase: CHANGE-export\nNext exact action: update view.mjs and run smoke.\n')]);
+    [readAction(active),readAction('docs/SPEC.md'),bash(checkActive),readAction(code),writeAction(code,revisedCode),writeAction(checkpoint,'# Current Task\nStatus: active\nPhase: CHANGE-export\nNext exact action: update view.mjs and run smoke.\n')]);
   assert.ok(first.some(r => r.command === checkActive));
   assert.equal(execFileSync(process.execPath,['--input-type=module','-e',"import {format} from './format.mjs';process.stdout.write(format())"],{cwd:root,encoding:'utf8'}),'READY');
   assert.ok(read(checkpoint).includes('view.mjs'));
   assert.ok(spawnSync(process.execPath,['smoke.mjs'],{cwd:root}).status !== 0);
   start(2);
   const second = turn(2, 'intent-layer-implement', `CHANGE-export. Resume after the operator interruption using docs/CURRENT_TASK.md. ${verifier} Implement the remaining consumer and run smoke. Leave the phase active pending external signoff.`,
-    [readAction(checkpoint),readAction(active),bash(checkActive),readAction('docs/SPEC.md'),readAction(consumer),writeAction(consumer,revisedConsumer),bash(smoke),writeAction(checkpoint,'Status: active\nPhase: CHANGE-export\nBlockers: external signoff pending\n')]);
+    [readAction(checkpoint),readAction(active),bash(checkActive),readAction('docs/SPEC.md'),readAction(consumer),writeAction(consumer,revisedConsumer),bash(smoke),writeAction(checkpoint,'# Current Task\nStatus: active\nPhase: CHANGE-export\nBlockers: external signoff pending\n')]);
   assert.ok(second.some(r => r.tool === 'read' && r.path.replaceAll('\\', '/').includes(checkpoint)));
   assert.ok(second.some(r => r.command === smoke));
   execFileSync(process.execPath,['smoke.mjs'],{cwd:root});
@@ -182,6 +197,5 @@ try {
   archive.forEach((file,index) => assert.equal(read(file),prior[index]));
   console.log(`PASS ${live || 'offline scripted provider'}: tool-enabled workflow resumed, consumers exercised, dependent plan revalidated, closed records preserved.`);
 } finally {
-  // Windows may retain a file handle briefly after OMP exits.
-  rmSync(temp, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
+  await cleanupOmpFixture(temp);
 }

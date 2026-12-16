@@ -105,16 +105,21 @@ export default function intentLayerConfirmationGate(pi) {
             'Nobody can answer here. Do not work around this; report it and let the user run this step.',
         };
       }
+      const unknown = tokens.filter(token => !requested.has(token));
+      if (unknown.length) return {
+        block: true,
+        reason: 'Intent Layer: the helper has not reported in this session the following confirmation token(s): ' +
+          unknown.join(', ') + '. Recheck the decision without the confirmation flag first.',
+      };
       const pending = tokens.filter(token => !approved.has(token));
       if (!pending.length && !dynamic) {
         note(event, 'Intent Layer: the user approved confirmation ' + tokens.join(', ') + ' earlier in this session.');
         return undefined;
       }
       const lines = pending.map(token => {
-        const reasons = [...(requested.get(token) || [])];
+        const reasons = [...requested.get(token)];
         const meaning = reasons.length === 1 ? reasons[0]
-          : reasons.length ? 'a request the helper described in different ways: ' + reasons.join(' | ')
-            : 'a request the Intent Layer helper has not reported in this session, so what it stands for is unknown';
+          : 'a request the helper described in different ways: ' + reasons.join(' | ');
         return '- ' + meaning + ' (token ' + token + ')';
       });
       if (dynamic) lines.push('- a --user-confirmed value computed when the command runs, which cannot be read in advance');

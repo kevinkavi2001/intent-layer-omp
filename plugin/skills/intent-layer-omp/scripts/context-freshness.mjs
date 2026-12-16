@@ -1,7 +1,6 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { normalizedMarkdownH2Title, withoutFencedBlocks } from './common.mjs';
 
 // Explicit metadata avoids treating incidental prose saying "completed" as an archive.
@@ -21,7 +20,10 @@ export function phaseReferenceState(content) {
   const completed = lifecycle === 'completed';
   const revision = field(completion, 'Evidence revision');
   const baselineRevision = field(visible, 'Baseline revision');
-  return { completed, lifecycle, revision, baselineRevision };
+  // Keep the original field value for archive hashes. Count malformed labels
+  // separately so an open plan cannot silently fall back to no baseline.
+  const baselineDeclarations = (visible.match(/^[ \t]*(?:[-*+][ \t]+)?Baseline[ \t]+revision[ \t]*(?:[:=]|$)/gim) || []).length;
+  return { completed, lifecycle, revision, baselineRevision, baselineDeclarations };
 }
 
 function git(target, args, options = {}) {
@@ -228,7 +230,7 @@ export function matchesTestedSnapshot(target, revision, paths, { baseline, delet
   return diff.status === 0 && extra.status === 0 && extra.stdout === '';
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (process.argv[1] && existsSync(process.argv[1]) && path.relative(realpathSync(process.argv[1]), realpathSync(new URL(import.meta.url))) === '') {
   const [target, revision, ...args] = process.argv.slice(2);
   let baseline;
   const paths = [];
@@ -257,10 +259,41 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
   }
 }
 
-export function phaseReferenceLines(content) {
+// The same field boundaries apply to validation, coverage and freshness checks.
+// Keep one entry per source line so evidence outside the field stays current.
+export function planFieldLines(lines) {
+  let field;
+  return lines.map(line => {
+    // A reference is one labelled line, never an exemption for later siblings.
+    const reference = line.match(/^([ \t]*)(?:-[ \t]+)?Reference only:[ \t]*(.*)$/i);
+    if (reference) {
+      const nested = field && reference[1].length > field.indent;
+      if (!nested || ['change', 'acceptance'].includes(field.name)) {
+        if (!nested) field = undefined;
+        return { name: 'reference only', first: true, value: reference[2].trim() };
+      }
+    }
+    const match = line.match(/^([ \t]*)-[ \t]+(Target(?:\/non-goals)?|Planned target|File ownership|Non-goals?|Tests|Focused validation|Change|Acceptance):[ \t]*(.*)$/i);
+    if (match) {
+      field = { name: match[2].toLowerCase(), indent: match[1].length };
+      return { name: field.name, first: true, value: match[3].trim() };
+    }
+    if (!line.trim()) return undefined;
+    if (!field || line.length - line.trimStart().length <= field.indent || /^\s*#{1,6}\s/.test(line)) {
+      field = undefined;
+      return undefined;
+    }
+    const value = line.trim().replace(/^(?:[-*+]|\d+[.)])(?:\s+|$)/, '');
+    return { name: field.name, first: false, value };
+  });
+}
+
+export function phaseReferenceLines(content, { commands = false } = {}) {
   const lines = withoutFencedBlocks(content).split(/\r?\n/);
   let section = '';
-  return lines.map((line) => {
+  const fields = planFieldLines(lines);
+  const raw = commands ? content.split(/\r?\n/) : [];
+  return lines.map((line, index) => {
     const heading = normalizedMarkdownH2Title(line);
     if (heading !== undefined) section = heading;
     if (section === 'requirement implementation matrix' && /^\s*\|/.test(line)) {
@@ -272,14 +305,15 @@ export function phaseReferenceLines(content) {
         { text: cells.slice(6).join('|'), planned: false },
       ];
     }
-    const planned = /^(?:\s*-\s+)(?:Target(?:\/non-goals)?|Planned target|File ownership|Tests|Focused validation|Change|Acceptance):/i.test(line);
+    if (fields[index]?.name === 'reference only') return [{ text: line, planned: false, baseline: true }];
+    const planned = Boolean(fields[index]);
     const baseline = section === 'entry conditions and baseline' || /^Repository evidence basis:/i.test(line);
-    if (planned && /^\s*-\s+(?:Change|Acceptance):/i.test(line)) {
+    if (planned && ['change', 'acceptance'].includes(fields[index].name)) {
       // An explicitly cited input or evidence path must already exist even on a planned line.
       const pieces = line.split(/((?:\b(?:existing|current|baseline)\s+(?:file|path|evidence|source)(?:\s*:\s*|\s+))(?:\x60[^\x60\n]+\x60|\[[^\]\n]+\]\([^)]+\)))/gi);
       return pieces.map((text, index) => ({ text, planned: index % 2 === 0, baseline }));
     }
-    return [{ text: line, planned, baseline }];
+    return [{ text: commands ? raw[index] : line, planned, baseline }];
   }).flat();
 }
 
@@ -317,7 +351,12 @@ export function inspectCommands(target, entries, files = []) {
       }
       const tokens = (text.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((token) => token.replace(/^(['"])(.*)\1$/, '$2'));
       const kind = tokens.shift();
-      if (!/^(npm|pnpm|yarn|bun|cargo|make|gmake|just)$/.test(kind || '')) continue;
+      if (!/^(npm|pnpm|yarn|bun|cargo|make|gmake|just)$/.test(kind || '')) {
+        if (/^(?:(?:\.\/|\.\\)?(?:gradlew(?:\.bat)?|gradle|mvnw?(?:\.cmd)?)|pytest|dotnet|go|ctest|cmake|tox|uv|python[\d.]*\s+-m\s+pytest)(?:\s|$)/i.test(text)) {
+          unverified.push('Command requires semantic review in ' + file + ': ' + command);
+        }
+        continue;
+      }
       const unknown = () => unverified.push(`Command requires semantic review in ${file}: ${command}`);
       if (/[;&|`$]/.test(text)) { unknown(); continue; }
       let manifest;

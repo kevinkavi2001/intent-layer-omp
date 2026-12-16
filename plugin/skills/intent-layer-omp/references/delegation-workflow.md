@@ -1,5 +1,7 @@
 # Context-Clean Subagent Delegation
 
+If the task tool or verified builder is unavailable, or subagents are disabled (including task.maxRecursionDepth = 0), work inline within authorization. If an independent reviewer is mandatory, report the missing reviewer and leave that gate open.
+
 Use this reference only for work with at least two genuinely independent implementation slices. OMP already provides fresh child sessions, batched tasks, background execution, `agent://` artifacts, `history://` transcripts, peer messaging, optional isolation, and project-defined agents.
 
 ## Peer messaging across OMP versions
@@ -62,7 +64,7 @@ Delegate only when all are true:
 
 - two or more slices can start with current information for initial fan-out; one replacement may finish a previously authorized wave under unchanged scope, acceptance and ownership when its earlier worker is non-resumable;
 - slices have settled interfaces;
-- write ownership is disjoint inside the wave;
+- each parallel writer owns disjoint files, even when symbols differ;
 - each slice has observable acceptance and focused proof;
 - parent can integrate results after the wave.
 
@@ -80,7 +82,7 @@ Keep work inline when:
 2. Pull shared prerequisites into main-agent work or a prior single-owner package.
 3. Group ready nodes with disjoint files into one wave.
 4. Cap normal writing wave at 2 to 4 agents. Wider fan-out requires real independent subsystems.
-5. Follow the advertised task schema. Batch where `tasks[]` exists, otherwise send separate assignments with the required shared constraints. Check builder provenance, `steps` and `solutionSpace` as directed by the delegation command.
+5. Follow the advertised task schema. Batch where `tasks[]` exists, otherwise send separate assignments with the required shared constraints. Check builder provenance, `steps` and `solutionSpace` as directed by `references/delegation-procedure.md`.
 6. Integrate and check wave before dispatching dependents.
 
 Example:

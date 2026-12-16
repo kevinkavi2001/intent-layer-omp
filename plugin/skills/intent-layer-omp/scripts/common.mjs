@@ -25,6 +25,8 @@ export const ROOT_CONTEXT_CANDIDATES = Object.freeze([
   '.omp/AGENTS.md',
   '.omp/RULES.md',
   'AGENTS.md',
+  '.agents/AGENTS.md',
+  '.agent/AGENTS.md',
   'CLAUDE.md',
   '.claude/CLAUDE.md',
   'GEMINI.md',
@@ -63,6 +65,7 @@ export const KNOWN_CONFIG_KEYS = new Set([
   'profile',
   'documentProfile',
   'specificationRoot',
+  'specificationFiles',
   'documentEquivalents',
   'ownerAbsenceWaivers',
   'checklists',
@@ -585,6 +588,42 @@ export function ompRuleShadowing(target, options = {}) {
   return { ...activeAgent, warnings: activeAgent.warnings || [], findings };
 }
 
+function hasCurrentProgress(content) {
+  const visible = withoutFencedBlocks(content).replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+  const meaningful = value => /[\p{L}\p{N}]/u.test(value) && !/^(?:\{[^}]*\}|tbd|pending|\[ \])$/i.test(value.trim());
+  let sectionLevel = 0;
+  for (const line of visible.split('\n')) {
+    const text = line.trim().replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, '').replace(/\*\*|__/g, '');
+    if (!text) continue;
+    const heading = text.match(/^(#{1,6})\s+(.+?)(?:\s+#+)?$/);
+    const body = heading ? heading[2] : text;
+    const label = body.match(/^Current (?:phase|focus|status)(?:\s*:\s*(.*))?$/i);
+    if (label && meaningful(label[1] || '')) return true;
+    if (heading) {
+      const level = heading[1].length;
+      if (level <= sectionLevel) sectionLevel = 0;
+      if (label && !sectionLevel) sectionLevel = level;
+      continue;
+    }
+    const row = body.match(/^\|?\s*Current (?:phase|focus|status)\s*:?\s*\|\s*([^|]*)/i);
+    if (row) {
+      if (meaningful(row[1])) return true;
+      continue;
+    }
+    if (sectionLevel && !label && meaningful(body)) return true;
+  }
+  return false;
+}
+
+export function progressOwnerIssues(target, config) {
+  const owner = resolvedDocumentOwner('docs/PROGRESS.md', config);
+  const progress = path.join(target, owner);
+  if (nonEmptyFile(progress) && !hasCurrentProgress(readFileSync(progress, 'utf8'))) {
+    return ['Progress owner needs a nonempty Current phase, Current focus, or Current status field, table row or heading in ' + owner];
+  }
+  return [];
+}
+
 export function requiredSurfaceIssues(target, config, includeOwners = true) {
   const issues = [];
   const owners = ['.omp/AGENTS.md', '.omp/RULES.md',
@@ -605,10 +644,7 @@ export function requiredSurfaceIssues(target, config, includeOwners = true) {
       }
     }
   }
-  const progress = path.join(target, resolvedDocumentOwner('docs/PROGRESS.md', config));
-  if (nonEmptyFile(progress) && !/^[ \t]*(?:[-*][ \t]+)?Current (?:phase|focus|status):[ \t]*\S/im.test(withoutFencedBlocks(readFileSync(progress, 'utf8')))) {
-    issues.push('Progress owner needs a nonempty Current phase, Current focus, or Current status field.');
-  }
+  issues.push(...progressOwnerIssues(target, config));
   return issues;
 }
 
@@ -645,6 +681,7 @@ export function loadIntentLayerConfig(target) {
     profile: 'full',
     specificationRoot: DEFAULT_SPECIFICATION_ROOT,
     specificationRootConfigured: false,
+    specificationFiles: [],
     documentEquivalents: {},
     checklists: [],
     ownerAbsenceWaivers: {},
@@ -696,6 +733,17 @@ export function loadIntentLayerConfig(target) {
       );
     } else {
       result.specificationRoot = normalized;
+    }
+  }
+
+  if (parsed.specificationFiles !== undefined) {
+    if (!Array.isArray(parsed.specificationFiles)) result.warnings.push('specificationFiles must be an array of additional repository-relative Markdown paths.');
+    else for (const entry of parsed.specificationFiles) {
+      const file = normalizeRepositoryRelativePath(entry);
+      if (!file || file !== entry || /[:#\u0000-\u001f]/.test(file) || !/\.md$/i.test(file) ||
+          file === result.specificationRoot || result.specificationFiles.includes(file)) {
+        result.warnings.push('Invalid or duplicate specificationFiles path: ' + String(entry));
+      } else result.specificationFiles.push(file);
     }
   }
 
@@ -798,9 +846,9 @@ function ownerDestination(root, name) {
 
 function deliveryDocument(root, file, role, extraNames) {
   const relative = toPosix(path.relative(root, file));
-  if (/^(?:README|CONTRIBUTING)\.md$/i.test(relative) || /(?:^|\/)(?:\.cursor\/rules|\.github\/instructions|\.windsurf\/rules)\//i.test(relative)) return false;
+  if (/^(?:README|CONTRIBUTING|LICENSE|CHANGELOG|SECURITY|NOTICE|CODE_OF_CONDUCT)\.md$/i.test(relative) || /(?:^|\/)(?:\.cursor\/rules|\.github\/instructions|\.windsurf\/rules)\//i.test(relative)) return false;
   if (extraNames.has(path.basename(file).toLowerCase()) && !(relative === role && ['docs/AGENTS.md', 'docs/RULES.md'].includes(role))) return false;
-  if (!/\.md$/i.test(relative) || /(?:^|\/)(?:\.git|\.omp|\.agents|\.codex|\.claude|node_modules|vendor)\//i.test(relative)) return false;
+  if (!/\.md$/i.test(relative) || /(?:^|\/)(?:\.git|\.omp|\.agents?|\.codex|\.claude|commands|node_modules|vendor)\//i.test(relative)) return false;
   const basename = path.basename(file).toLowerCase();
   if (basename === 'agents.md') {
     return role === 'docs/AGENTS.md' && /(?:^|\/)(?:docs?|documentation)\/AGENTS\.md$/i.test(relative);
@@ -823,7 +871,7 @@ export function ownerPathIssues(root, config, specification, checklist, { contex
   const issues = [];
   const seen = new Map();
   const rootGuides = new Set(ROOT_CONTEXT_CANDIDATES.filter(name => name !== '.omp/RULES.md'));
-  const owners = [...new Set([config.specificationRoot, ...specification.declaredFiles])].map(name => ['specification ' + name, name]);
+  const owners = [...new Set([config.specificationRoot, ...(config.specificationFiles || []), ...specification.declaredFiles])].map(name => ['specification ' + name, name]);
   for (const name of [INTENT_LAYER_CONFIG, ...ROOT_CONTEXT_CANDIDATES]) owners.push([name, name]);
   const checklists = new Set((config.checklists || []).map(name => path.resolve(root, name)));
   if (checklist) checklists.add(path.resolve(root, checklist));
@@ -837,6 +885,15 @@ export function ownerPathIssues(root, config, specification, checklist, { contex
     try {
       const { physical, identity, multipleLinks } = ownerDestination(root, name);
       if (role === 'delivery checklist' || EQUIVALENT_DOCUMENT_OWNERS.includes(role)) {
+        if (role === 'docs/CURRENT_TASK.md' && existsSync(physical)) {
+          const text = withoutFencedBlocks(readFileSync(physical, 'utf8')).trim();
+          const statuses = [...text.matchAll(/^Status:[ \t]*(.*)$/gim)];
+          if (text && (statuses.length !== 1 || !/^(active|idle)$/i.test(statuses[0][1].trim()) ||
+              !(/^# .*\b(?:current task|checkpoint|active task)\b/im.test(text) ||
+                (/^Next exact action:/im.test(text) && /^Working files:/im.test(text))))) {
+            throw new Error('expected a dedicated active or idle checkpoint; preserve unrelated content');
+          }
+        }
         const dedicatedGuide = ['docs/AGENTS.md', 'docs/RULES.md'].includes(role) &&
           toPosix(path.relative(realpathSync(root), physical)) === role && name === role;
         if (multipleLinks || (!dedicatedGuide && protectedFiles.has(process.platform === 'win32' ? physical.toLowerCase() : physical)) ||
@@ -1065,7 +1122,7 @@ export function resolveSpecification(target, config = loadIntentLayerConfig(targ
     integrityScope: 'not-applicable',
   };
   if (!existsSync(rootAbsolute)) {
-    if (config.specificationRootConfigured) {
+    if (config.specificationRootConfigured || config.specificationFiles?.length) {
       result.warnings.push(`Configured specificationRoot does not exist: ${rootRelative}`);
     }
     return result;
@@ -1119,6 +1176,28 @@ export function resolveSpecification(target, config = loadIntentLayerConfig(targ
     result.specificationProfile === 'modular' ? 'intent-layer-routing-only' : 'intent-layer-unified-structure';
   result.declaredFiles.push(rootRelative);
   result.canonicalFiles.push(rootRelative);
+  if (config.specificationFiles?.length) {
+    if (hasModularMarker) {
+      result.warnings.push('Do not combine specificationFiles with a modular registry.');
+    } else {
+      result.specificationProfile = 'explicit';
+      result.integrityScope = 'intent-layer-explicit-set';
+      const identities = new Set([ownerDestination(target, rootRelative).identity]);
+      for (const name of config.specificationFiles) {
+        result.declaredFiles.push(name);
+        try {
+          const { physical, identity } = ownerDestination(target, name);
+          if (identities.has(identity)) throw Error('duplicate specification file');
+          const text = readFileSync(physical, 'utf8');
+          if (!text.trim() || hasKavashModularProfileMarker(text)) throw Error('empty file or conflicting modular root');
+          identities.add(identity);
+          result.canonicalFiles.push(name);
+        } catch (error) {
+          result.warnings.push('Invalid specificationFiles entry ' + name + ': ' + error.message);
+        }
+      }
+    }
+  }
   if (result.specificationProfile !== 'modular') return result;
 
   const registry = parseKavashModuleRegistry(rootContent);

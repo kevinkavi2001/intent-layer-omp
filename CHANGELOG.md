@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- 2.4.0-dev.11 rejects numerical test-failure summaries while accepting observations about numbered errors and repeated actions. Validate baseline declarations on open plans, preserve sealed history and flag unverified exclusions and reference-only files for manual review. Recognize populated current-progress rows and nested sections.
+
+- 2.4.0-dev.10 accepts negative-path test observations, keeps existing v3 seals verifiable without reinterpreting historical prose and rejects future validation before implementation. Preflight and active checks report `utc_today`.
+- Recognize populated Markdown progress headings and bold fields in existing projects. Separate unchanged `Reference only` examples from tested inputs and check baseline and proof drift. Update OMP test shutdown, cleanup retries and diagnostics.
+
+- 2.4.0-dev.9 uses exact decision records for supplementary owners without standard approval metadata. Quoted notes cannot grant approval. A quoted refusal conflicting with current approval still blocks delivery. Apply the existing progress-owner check before writes.
+- Validate multiline work packages and justified impact exclusions. Include explicit non-goal exclusions in the proof basis, reject contradictory pass records, and use UTC for proof creation. Historical verification is independent of the current calendar day.
+- Resume a pending v2 seal only with its original matching proof and authorization. Preserve frozen archives. Upgrade local and CI validators together before using the new fields. OMP test fixtures retry Windows cleanup and report residual locks.
+
+- 2.4.0-dev.8 introduces v3 closeouts with outcome-first proof, date and tested-file checks. Existing sealed v1/v2 archives retain their original verification. On first use of an open checklist, add the v3 format and affected origins, reconcile impact, checkboxes and work packages, then revalidate. Other open plans remain review notes until used.
+- Support explicit project-specific specification sets, displaced root guides, safer checkpoint mappings, junction-based invocation and current versus planned command checks.
+- Share delegation and closeout procedures, preserve read-only recovery, support inline operation, narrow routine context loading and block unreported confirmation tokens. Document OMP 19.7.0 installation and session refresh.
+
 - 2.4.0-dev.7 adds the confirmation gate, the plugin's first OMP extension: a command that passes `--user-confirmed` now raises an approval dialog for the user, once per token in a conversation, and is blocked when declined or when nobody can answer. The helper reports `confirmation_gate: active` or `not detected`, and without the gate the commands still require the user's confirmation in the conversation. Restart OMP after upgrading so the extension loads; verified on OMP 19.4.4. Assignment lists accept ranges such as `REQ-1 through REQ-5`. A top-level `Approval` or `Sign-off` section, underlined headings and YAML front matter are understood when reading the document lifecycle; in a document divided into several `#` chapters, a `##` section under a later chapter no longer counts as document metadata.
 - 2.4.0-dev.6 corrects the dev.5 delivery gate. A Kavash phase takes its requirements from Requirement Traceability, review quotes and assignment lists match complete requirement IDs, and lifecycle is read only from document metadata. A scope approval record or a legacy prerequisite of unverified origin needs the user's confirmation in the session (`--user-confirmed=<token>`). The deleted-archive audit is one history pass. Open plans on a specification with a Requirement Traceability table need formal revalidation. A specification whose only status line sits outside its header or a top-level metadata section now counts as having no machine-readable approval and needs a decision record.
 - 2.4.0-dev.5 verifies delivery approval, readiness and scope, protects active instructions and archived work, and improves strict auditing, recovery and proof reuse.
@@ -27,7 +40,7 @@
 
 - Fix verified follow-up review findings: fence-aware spec/status checks shared by both helpers, reference-link validation preserving phase reference scope, conservative handling of unquoted Make/Just prose, all GNU make default boundary filenames, common Unix absolute-root detection, empty project-agent body warnings, and reuse of fresh injected root context. Preserve Kavash's unnumbered registry-heading contract and OMP's source-defined profile validation.
 
-Development package version: `2.4.0-dev.7`. This identifies the current development contents separately from tagged release `2.3.0`.
+Development package version: `2.4.0-dev.9`. This identifies the current development contents separately from tagged release `2.3.0`.
 
 - Complete the twelve OMP compatibility and reliability fixes against OMP 18.1.18: scope-specific sticky identities, explicit routing for hidden provider-managed root guidance, unique nonempty validation fields, direct installed helper execution, a compact conditional skill router, separate planned/current/historical paths, scoped command inspection, nonempty required owners and checkpoint state, baseline-preserving approved transitions, workflow-specific verification, per-child traceability, and a bundled amendment route when no external workflow is selected.
 - Add regression coverage and model-free native OMP probes for effective context, sticky coexistence/collisions, disabled rules, and direct skill URL execution with the complete helper dependency closure. Unsupported commands and unavailable historical revisions remain explicitly unverified for semantic review.

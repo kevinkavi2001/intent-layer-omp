@@ -18,7 +18,7 @@
 2. If `docs/CURRENT_TASK.md` is active, match its delivery/goal/scope to the latest request and verify named files and original authorization before resuming. A checkpoint never authorizes unrelated edits; suspend existing work before an authorized task switch.
 3. Read current `docs/PHASE{N}_IMPLEMENTATION_CHECKLIST.md` only when task belongs to that phase. For recovery, inspect headings and read global guardrails, validation, current package/rows, unmet dependencies and unresolved gates; omit completed-package detail unless needed. Planning, formal validation and closeout still cover the whole required scope.
 4. Before editing, manually read the applicable ancestor `AGENTS.md` lineage, including the nearest node.
-5. Resolve `{specification-root}`. Use `docs/SPEC_INDEX.md` and an exact heading range in unified mode, or the root registry and exact declared module headings/requirement IDs in modular mode.
+5. Resolve `{specification-root}`. Use `docs/SPEC_INDEX.md` and an exact heading range in unified mode, the exact relevant `specificationFiles` owners and sections in explicit mode, or the root registry and exact declared module headings/requirement IDs in modular mode.
 6. Load only affected roadmap phase, decision topic, scenario, glossary entry, detailed rule section, or design source.
 7. Use `docs/SESSION_START.md` only for interruption, compaction, handoff, or unclear state.
 
@@ -28,7 +28,7 @@ Do not load complete documentation set for routine work.
 
 | Information | Owner |
 |---|---|
-| Approved product and technical behavior | `{configured unified file or modular root and declared modules}` |
+| Approved product and technical behavior | `{configured root plus explicit files or registered modules}` |
 | Spec heading/task navigation | `{configured root; optional docs/SPEC_INDEX.md}` |
 | Phase sequencing and milestone summary | `docs/ROADMAP.md` |
 | Current phase, focus, blocker, latest gate | `docs/PROGRESS.md` |
@@ -61,6 +61,7 @@ List only major boundaries needed to choose a starting area. Discover the actual
 
 ## Tool boundaries
 
+- {Route each displaced root guide by exact path for the tasks it governs. Omit absent or redundant routes.}
 - When a configured provider is needed, read its exact managed region in standalone root `AGENTS.md` if present; OMP loads this root map instead of that file at the same depth. Preserve provider content there and avoid copying it here.
 
 - Route evidence questions by capability: current source/configuration for present facts, repository-wide graph intelligence for structural relationships, native LSP for point-level language facts, exact search for literals and paths, native OMP tools for mutation/testing/Git/review, and configured durable memory for historical rationale.
