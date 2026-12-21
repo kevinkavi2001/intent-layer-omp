@@ -205,12 +205,12 @@ export function revisionText(target, revision, file) {
   return result.status === 0 ? result.stdout : undefined;
 }
 
-// Only for missing references in completed checklists. This classification
-// cannot establish existence, satisfy a proof input or authorize a write.
-export function historicalIgnoredPaths(target, revision, files) {
+// Audit only. An absent key cannot be cleared. A present key was never
+// tracked at this revision or in its ancestry; its value is the ignore match.
+function inspectMissingPaths(target, revision, files) {
   const tree = snapshot(target, revision);
-  const ignored = new Set();
-  if (!tree) return ignored;
+  const results = new Map();
+  if (!tree) return results;
   const names = new Map();
   const rules = new Set();
   for (const file of files) {
@@ -219,59 +219,84 @@ export function historicalIgnoredPaths(target, revision, files) {
     if (!local || local === '..' || local.startsWith('..' + path.sep) || path.isAbsolute(local) ||
         tree.paths.has(name) || /[:\\\x00-\x1f]/.test(name) ||
         name.split('/').some(part => !part || /^\.git$/i.test(part) || /[. ]$/.test(part))) continue;
-    names.set(name, file);
+    // Keep file and directory probes separate even when they resolve to
+    // the same pathname. Git applies directory-only rules to the latter.
+    names.set(file.endsWith('/') ? name + '/' : name, file);
     for (let dir = path.posix.dirname(name); ; dir = path.posix.dirname(dir)) {
       const rule = path.posix.join(dir, '.gitignore');
       if (tree.paths.has(rule)) rules.add(rule);
       if (dir === path.posix.dirname(dir)) break;
     }
   }
-  if (!rules.size) return ignored;
+  if (!rules.size) return results;
 
   // Git has no --revision option for check-ignore. Give it just the applicable
   // committed rules, without the user's index, global excludes or info/exclude.
   const listed = git(tree.root, ['--literal-pathspecs', 'ls-tree', '-z', revision, '--', ...rules]);
-  if (listed.status !== 0) return ignored;
+  if (listed.status !== 0) return results;
   let scratch;
   try {
     scratch = mkdtempSync(path.join(tmpdir(), 'intent-ignore-'));
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
     env.GIT_CONFIG_NOSYSTEM = '1';
     env.GIT_CONFIG_GLOBAL = path.join(scratch, 'no-global-config');
-    if (git(scratch, ['init', '-q', '--template='], { env }).status !== 0) return ignored;
+    if (git(scratch, ['init', '-q', '--template='], { env }).status !== 0) return results;
     for (const entry of listed.stdout.split('\0').filter(Boolean)) {
       const match = entry.match(/^100(?:644|755) blob ([a-f0-9]+)\t(.+)$/);
-      if (!match || !rules.delete(match[2])) return ignored;
+      if (!match || !rules.delete(match[2])) return results;
       const blob = git(tree.root, ['cat-file', 'blob', match[1]], { encoding: null });
-      if (blob.status !== 0) return ignored;
+      if (blob.status !== 0) return results;
       const destination = path.join(scratch, match[2]);
       mkdirSync(path.dirname(destination), { recursive: true });
       writeFileSync(destination, blob.stdout, { flag: 'wx' });
     }
-    if (rules.size) return ignored;
+    if (rules.size) return results;
+    const probes = [...names.keys()];
     const matches = git(scratch, ['-c', 'core.ignoreCase=false', '-c', 'core.excludesFile=no-global-excludes',
-      'check-ignore', '--no-index', '--stdin', '-z'], { env, input: [...names.keys()].join('\0') + '\0' });
-    if (matches.status !== 0 || matches.stderr) return ignored;
+      'check-ignore', '--no-index', '--stdin', '-z'], { env, input: probes.join('\0') + '\0' });
+    if (matches.status !== 0 || matches.stderr) return results;
     const matched = new Set(matches.stdout.split('\0').filter(name => names.has(name)));
-    if (!matched.size) return ignored;
+    if (!matched.size) return results;
     const shallow = git(tree.root, ['rev-parse', '--is-shallow-repository']);
-    if (shallow.status !== 0 || shallow.stdout.trim() !== 'false') return ignored;
-    // A deletion (including a rename) stays a broken reference even if a rule
-    // now matches it. Check all candidates in one history walk per revision.
+    if (shallow.status !== 0 || shallow.stdout.trim() !== 'false') return results;
+    // Check all interpretations, including unignored alternatives, for
+    // deletions and renames in one history walk per revision.
+    const paths = new Set(probes.map(name => name.replace(/\/$/, '')));
     const deleted = git(tree.root, ['--literal-pathspecs', 'log', '--full-history', '-m', '--no-renames',
-      '--diff-filter=D', '--format=', '--name-only', '-z', revision, '--', ...matched]);
-    if (deleted.status !== 0) return ignored;
+      '--diff-filter=D', '--format=', '--name-only', '-z', revision, '--', ...paths]);
+    if (deleted.status !== 0) return results;
     for (const file of deleted.stdout.split('\0')) {
-      for (let name = file; name && name !== '.'; name = path.posix.dirname(name)) matched.delete(name);
+      for (let name = file; name && name !== '.'; name = path.posix.dirname(name)) {
+        names.delete(name);
+        names.delete(name + '/');
+      }
     }
-    for (const name of matched) ignored.add(names.get(name));
+    for (const [name, file] of names) results.set(file, matched.has(name));
   } catch {
-    // Keep the original errors when historical exclusions cannot be established.
-    return new Set();
+    return new Map();
   } finally {
     if (scratch) rmSync(scratch, { recursive: true, force: true, maxRetries: 3 });
   }
-  return ignored;
+  return results;
+}
+
+export function historicalIgnoredPaths(target, revision, files) {
+  const results = inspectMissingPaths(target, revision, files);
+  return new Set([...results].filter(([, ignored]) => ignored).map(([file]) => file));
+}
+
+export function ignoredGuidePaths(target, references) {
+  const head = git(target, ['rev-parse', '--verify', 'HEAD']);
+  if (head.status !== 0) return new Set();
+  const results = inspectMissingPaths(target, head.stdout.trim(), references.flatMap(ref => ref.candidates));
+  return new Set(references.filter(({ candidates, advisoryOnly, localDirectory }) => {
+    if (!candidates.every(file => results.has(file))) return false;
+    // A bare prerequisite can add a note only. A single directory such as
+    // .temp/ must match at the guide. Ambiguous longer paths need all matches.
+    if (advisoryOnly) return candidates.some(file => results.get(file));
+    if (localDirectory) return results.get(candidates.at(-1));
+    return candidates.every(file => results.get(file));
+  }));
 }
 
 // Run immediately after the checks, against the explicit inputs those checks exercised.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2.4.0-dev.14 groups historical closeout findings by checklist. Use `--verbose` for full details. Token budget advisories are separate from structural warnings. Full-history audits recognize exact legacy row annotations in unchanged historical checklists and report documented Git-ignored local prerequisites and generated outputs for review. Plain and bold guide labels preserve normal path detection. Both candidate locations are checked for tracked deletions, with separate ignore checks for files and directories. Delivery and seal requirements are unchanged.
+
 - 2.4.0-dev.13 reports missing backticked paths in completed checklists for review when the recorded Git revision ignored them and history shows no tracked deletion. The audit checks committed ignore rules in isolation. Active references, broken links and proof checks remain strict.
 
 - 2.4.0-dev.12 lets a follow-up cite an unsealed historical checklist with intact validation and unchanged Git history after a recorded decision and user confirmation. The helper separates confirmations and notices by role (`affected_origin` or `prerequisite`). Prerequisites and verified dev.2 closeouts still require their existing proof. Completed records stay frozen.

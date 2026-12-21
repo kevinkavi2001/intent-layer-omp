@@ -1,6 +1,6 @@
 {
   "name": "intent-layer-omp",
-  "version": "2.4.0-dev.13",
+  "version": "2.4.0-dev.14",
   "private": true,
   "description": "OMP-native spec routing, brownfield research, validated traceable phase delivery, recovery, and bounded delegation workflows",
   "license": "MIT",

@@ -77,7 +77,7 @@ Following [script-execution.md](script-execution.md), run `validate-context.mjs 
 - changing status copied into stable surfaces;
 - local nodes not routed from root or a parent node;
 - repeated substantial instruction lines;
-- suggested context budgets;
+- suggested context budgets, reported as non-blocking advisories;
 - missing root delegation route, required recovery/update/closeout routes, or delegation mechanics in sticky rules;
 - overlapping status/checkpoint/roadmap/phase/history ownership;
 - approved spec execution-status sections and missing useful spec index for a comprehensive spec.
@@ -85,6 +85,12 @@ Following [script-execution.md](script-execution.md), run `validate-context.mjs 
 - unsafe or missing configured specification roots, malformed modular registries, missing declared modules, or delivery-state headings in any declared canonical file;
 - modular phase/scenario/glossary references that omit module ID/path or exact heading/requirement IDs;
 - conflicting legacy `profile` and `documentProfile` values.
+
+Strict mode fails on errors and structural warnings. Review notes and token advisories do not affect the exit code. Repeated historical closeout gaps are grouped by unsealed legacy checklist. Add `--verbose` for details when investigating a specific record. An unchanged, unsealed historical checklist with intact validation may show an annotated requirement ID as a review note if its exact row and package assignments still match. This cannot satisfy a prerequisite or authorize any change to the checklist.
+
+Use full Git history for history-dependent audits (GitHub Actions checkout with `fetch-depth: 0`). A shallow checkout cannot establish past deletions or unchanged historical checklists. Report that limitation and recheck with full history before changing a guide or interpreting legacy warnings.
+
+In `AGENTS.md` or `RULES.md`, use `Generated output:` or `Local prerequisite:` immediately before the backticked path. Bold labels are supported. Prefer `./` for guide-relative paths. A missing single directory can use the guide’s committed ignore rule. Ambiguous multi-part paths need committed ignore rules at both locations. Tracking or deletion at either location prevents an exemption. Verify local prerequisites before running the dependent task. Never create dummy files to silence a finding.
 
 For a completed checklist, a missing backticked path ignored by committed rules at its evidence or baseline revision may appear as `REVIEW: Unverified historical path`. Check independent historical evidence if the claim matters. A local copy cannot prove past existence. Keep the archive frozen. Deleted tracked paths, broken Markdown links and current references retain their normal checks.
 

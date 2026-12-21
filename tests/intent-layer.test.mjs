@@ -447,11 +447,11 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.13');
-  assert.equal(pluginPackage.version, '2.4.0-dev.13');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.14');
+  assert.equal(pluginPackage.version, '2.4.0-dev.14');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'extensions/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.13');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.13');
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.14');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.14');
   assert.equal(marketplace.plugins[0].source, './plugin');
   // The confirmation gate is the plugin's only code inside OMP.
   assert.deepEqual(pluginPackage.omp, { extensions: ['./extensions/confirmation-gate.mjs'] });
@@ -2371,8 +2371,10 @@ test('provider-managed root guidance requires explicit routing and still contrib
   assert.equal(result.status, 0, result.stdout);
   write(root, 'AGENTS.md', '<!-- gortex:communities:start -->\n' + 'Guidance '.repeat(2500) + '\n<!-- gortex:communities:end -->\n');
   result = run(validator, root, '--strict');
-  assert.equal(result.status, 1);
-  assert.match(result.stdout, /AGENTS.md is .*tokens/);
+  assert.equal(result.status, 0, result.stdout);
+  assert.equal(outputField(result.stdout, 'warnings'), '0');
+  assert.equal(outputField(result.stdout, 'budget_advisories'), '1');
+  assert.match(result.stdout, /ADVISORY: AGENTS\.md uses an estimated \d+ tokens \(\d+ over the suggested budget of 4000\)/);
 });
 
 test('workflow context is bounded, research has no adoption gate, and amendment has a bundled fallback', () => {
@@ -4651,7 +4653,7 @@ function originFixture(archives, extraFiles = {}) {
   };
   const check = (...tokens) => run(phaseState, active, '--repository', root, '--check',
     ...tokens.map(token => '--user-confirmed=' + token));
-  return { root, revision, paths, decisions, prepare, check };
+  return { root, revision, paths, decisions, prepare, check, git };
 }
 
 test('dev.12 legacy migration confirmations and notices are specific to each role', () => {
@@ -4882,4 +4884,230 @@ test('dev.13 historical ignores apply within a project subdirectory and never ex
   assert.deepEqual(historicalIgnoredPaths(target, revision, files), new Set(files.slice(0, 2)));
   assert.deepEqual(historicalIgnoredPaths(target, 'unavailable', files), new Set());
   assert.deepEqual(scratchDirs(), before);
+});
+
+// ---- 2.4.0-dev.14 regressions ----
+
+test('dev.14 reviews exact legacy annotations only in the audit of unchanged completed history', () => {
+  const file = 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md';
+  const body = historicalOrigin(true);
+  const { root } = originFixture({ [file]: body });
+  const audit = () => run(validator, root, '--strict');
+  const result = audit();
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /REVIEW: Legacy matrix annotation.*WP-1.*AMEND-034/);
+  assert.doesNotMatch(result.stdout, /WARN: .*matrix|WARN: Passing phase validation/);
+  assert.equal(phasePlanState(body).validationConsistent, false);
+  assert.equal(run(phaseState, file, '--repository', root, '--archive', '--check').status, 1);
+  write(root, file, body + '\nHistorical edit.\n');
+  const edited = audit();
+  assert.equal(edited.status, 1);
+  assert.doesNotMatch(edited.stdout, /REVIEW: Legacy matrix annotation/);
+  assert.match(edited.stdout, /completed checklist has changed/);
+});
+
+test('dev.14 annotation review preserves actual row mismatches, validation failures, active plans and pins', () => {
+  const file = 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md';
+  const body = historicalOrigin(true);
+  const wrongId = body.replace('AMEND-034 \u2014', 'AMEND-035 \u2014');
+  const { root } = originFixture({
+    [file]: wrongId.replace(planDigest(body), planDigest(wrongId)),
+    'docs/PHASE2_IMPLEMENTATION_CHECKLIST.md': body.replace('Blocking findings: none', 'Blocking findings: unresolved'),
+    'docs/PHASE3_IMPLEMENTATION_CHECKLIST.md': body.replace('lifecycle: completed', 'lifecycle: active'),
+    'docs/PHASE4_IMPLEMENTATION_CHECKLIST.md': body + 'Archive seal: pending\n',
+  });
+  const result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.doesNotMatch(result.stdout, /REVIEW: Legacy matrix annotation/);
+  for (const id of [1, 2, 3, 4]) assert.match(result.stdout, new RegExp('WARN: .*unknown requirement row.*PHASE' + id + '_'));
+  const pinned = originFixture({ [file]: body }, {
+    'package.json': JSON.stringify({ dependencies: { 'intent-layer-omp': '2.4.0-dev.2' } }),
+  });
+  const dev2 = run(validator, pinned.root, '--strict');
+  assert.equal(dev2.status, 1);
+  assert.match(dev2.stdout, /unknown requirement row/);
+  assert.doesNotMatch(dev2.stdout, /REVIEW: Legacy matrix annotation/);
+});
+
+test('dev.14 clean guides distinguish committed ignored outputs and local prerequisites from required inputs', () => {
+  const file = 'src/AGENTS.md';
+  const guide = '# Source\n\n| Tool | Notes |\n|---|---|\n| Generator | The script writes only to \x60.scratch/\x60 and needs a key. |\n' +
+    '- Local prerequisite: \x60settings.local\x60\n- Generated output: \x60./tmp/report.json\x60\n';
+  const { root } = originFixture({}, {
+    [file]: guide, 'src/.gitignore': '.scratch/\nsettings.local\ntmp/\n*.dat\n',
+    'src/required.txt': 'tracked input',
+  });
+  const audit = () => run(validator, root, '--strict');
+  const clean = audit();
+  assert.equal(clean.status, 0, clean.stdout);
+  assert.match(clean.stdout, /REVIEW: Generated output absent.*\.scratch\//);
+  assert.match(clean.stdout, /REVIEW: Local prerequisite missing.*settings\.local/);
+  assert.match(clean.stdout, /REVIEW: Generated output absent.*report\.json/);
+  write(root, 'src/.scratch/out', 'generated');
+  write(root, 'src/settings.local', 'local');
+  write(root, 'src/tmp/report.json', 'generated');
+  assert.doesNotMatch(audit().stdout, /Generated output absent|Local prerequisite missing/);
+  write(root, 'src/.gitignore', '*\n');
+  write(root, '.git/info/exclude', 'machine-only.txt\n');
+  rmSync(path.join(root, 'src/required.txt'));
+  write(root, file, guide + '\nThe script writes only to \x60./out.dat\x60 and needs \x60./input.dat\x60.\n' +
+    'Read \x60./unmarked.dat\x60.\nDo not write to \x60./negated.dat\x60.\n' +
+    'Generated output: \x60./required.txt\x60\nLocal prerequisite: \x60./machine-only.txt\x60\n' +
+    'Generated output: \x60./typo.txt\x60\nGenerated output: \x60../../outside.dat\x60\n[guide](./ignored.dat)\n');
+  const broken = audit();
+  assert.equal(broken.status, 1);
+  const errors = broken.stdout.split('\n').filter(line => line.includes('ERROR: Stale backticked path'));
+  for (const name of ['input.dat', 'unmarked.dat', 'negated.dat', 'required.txt', 'machine-only.txt', 'typo.txt', 'outside.dat']) {
+    assert.ok(errors.some(line => line.endsWith(name)), broken.stdout);
+  }
+  assert.match(broken.stdout, /ERROR: Broken relative Markdown link.*ignored\.dat/);
+  assert.match(broken.stdout, /Generated output absent.*out\.dat/);
+});
+
+test('dev.14 guide labels preserve root and guide lookups without turning examples or build products into errors', () => {
+  const root = createValidProject();
+  const file = '.omp/AGENTS.md';
+  const original = readFileSync(path.join(root, file), 'utf8');
+  write(root, '.env', 'fixture');
+  write(root, 'settings.local.json', '{}');
+  write(root, 'package-lock.json', '{}');
+  write(root, '.omp/tsconfig.json', '{}');
+  write(root, file, original + [
+    'Local prerequisite: \x60.env\x60', 'Local prerequisite: \x60settings.local.json\x60',
+    'The command generates \x60package-lock.json\x60', 'The build creates \x60Cargo.toml\x60',
+    'Generated output: \x60tsconfig.json\x60', 'The task creates \x60user.created\x60 events.',
+    'The script generates \x60types.d.ts\x60', 'The command creates \x60v2.0\x60 tags.',
+    'The command generates \x60coverage/lcov.info\x60', 'Generated output: \x60dist/app.js\x60',
+  ].join('\n'));
+  const audit = run(validator, root, '--strict');
+  assert.equal(audit.status, 0, audit.stdout);
+  assert.doesNotMatch(audit.stdout, /Generated output absent|Local prerequisite missing/);
+  write(root, file, original + 'Local prerequisite: \x60./Cargo.toml\x60\nGenerated output: \x60missing/result.js\x60\n');
+  const broken = run(validator, root, '--strict');
+  assert.match(broken.stdout, /ERROR: Stale backticked path.*\.\/Cargo\.toml/);
+  assert.match(broken.stdout, /ERROR: Stale backticked path.*missing\/result\.js/);
+});
+
+test('dev.14 a tracked or formerly tracked alternative prevents a guide exemption in either direction', () => {
+  const { root, git } = originFixture({}, {
+    'src/scripts/old.sh': 'old', 'scripts/moved.sh': 'move me', 'src/scripts/tracked.sh': 'tracked',
+    'src/scripts/staged.sh': 'staged', '.scratch/old.txt': 'root output',
+  });
+  git('rm', '-q', 'src/scripts/old.sh', '.scratch/old.txt');
+  git('mv', 'scripts/moved.sh', 'moved.sh');
+  write(root, '.gitignore', 'scripts/\n');
+  write(root, 'src/.gitignore', '.scratch/\nlocal/\n');
+  git('add', '.');
+  git('commit', '-qm', 'Deleted, renamed and ignored');
+  git('rm', '-q', 'src/scripts/staged.sh');
+  rmSync(path.join(root, 'src/scripts/tracked.sh'));
+  write(root, 'src/scripts/added.sh', 'index only');
+  git('add', '-f', 'src/scripts/added.sh');
+  rmSync(path.join(root, 'src/scripts/added.sh'));
+  const stale = ['scripts/old.sh', 'scripts/moved.sh', 'scripts/tracked.sh', 'scripts/staged.sh',
+    'scripts/added.sh', '.scratch/', 'local/ambiguous.txt'];
+  write(root, 'src/AGENTS.md', '# Source\n' + stale.map(name => 'Local prerequisite: \x60' + name + '\x60').join('\n') +
+    '\nGenerated output: \x60./.scratch/\x60\nLocal prerequisite: \x60./local/ambiguous.txt\x60\n');
+  const audit = run(validator, root, '--strict');
+  const errors = audit.stdout.split('\n').filter(line => line.includes('ERROR: Stale backticked path'));
+  for (const name of stale) assert.ok(errors.some(line => line.endsWith(': ' + name)), audit.stdout);
+  assert.match(audit.stdout, /REVIEW: Generated output absent.*\.\/\.scratch\//);
+  assert.match(audit.stdout, /REVIEW: Local prerequisite missing.*\.\/local\/ambiguous\.txt/);
+});
+
+test('dev.14 a nested output uses its own ignore rule and bold labels cover one reference only', () => {
+  const { root } = originFixture({}, {
+    'src/.gitignore': '.temp\nsettings.local\nsecrets/\n',
+    'src/AGENTS.md': '# Source\n| Tool | Notes |\n|---|---|\n| Maintainer | The script writes only to \x60.temp/\x60 and needs a key. |\n' +
+      '- **Local prerequisite:** \x60./secrets/key.json\x60\n- __Generated output__: \x60./secrets/out.json\x60\n' +
+      '__Local prerequisite:__ \x60settings.local\x60\n**Generated output**: \x60./secrets/app.json\x60\n',
+  });
+  const audit = () => run(validator, root, '--strict');
+  const result = audit();
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /REVIEW: Generated output absent.*\.temp\//);
+  for (const name of ['key.json', 'out.json', 'app.json', 'settings.local']) {
+    assert.ok(result.stdout.split('\n').some(line => line.includes('REVIEW:') && line.includes(name)), result.stdout);
+  }
+  write(root, 'settings.local', 'at root');
+  write(root, 'src/AGENTS.md', '# Source\n**Local prerequisite:** \x60settings.local\x60\n' +
+    '**Generated output:** \x60./secrets/out.json\x60 and \x60./secrets/input.json\x60\n' +
+    '__Local prerequisite:** \x60./secrets/malformed.json\x60\n');
+  const broken = audit();
+  assert.doesNotMatch(broken.stdout, /Local prerequisite missing/);
+  assert.match(broken.stdout, /ERROR: Stale backticked path.*input\.json/);
+  assert.match(broken.stdout, /ERROR: Stale backticked path.*malformed\.json/);
+});
+
+test('dev.14 a directory-only ignore never transfers to a file reference with the same spelling', () => {
+  const { root } = originFixture({}, { 'src/.gitignore': 'cache/\n' });
+  for (const pair of [['./cache', './cache/'], ['./cache/', './cache']]) {
+    write(root, 'src/AGENTS.md', '# Source\n' + pair.map(name => 'Generated output: \x60' + name + '\x60').join('\n'));
+    const result = run(validator, root, '--strict');
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, /ERROR: Stale backticked path in src\/AGENTS\.md: \.\/cache$/m);
+    assert.match(result.stdout, /REVIEW: Generated output absent in src\/AGENTS\.md: \.\/cache\//);
+  }
+});
+
+test('dev.14 shallow guide audits preserve history-dependent errors and skip conventional build output', () => {
+  const { root, revision, git } = originFixture({}, {
+    'src/.gitignore': '.temp/\n',
+    'src/AGENTS.md': '# Source\nThe script writes only to \x60.temp/\x60\nGenerated output: \x60dist/app.js\x60\n',
+  });
+  write(root, '.git/shallow', revision + '\n');
+  assert.equal(git('rev-parse', '--is-shallow-repository'), 'true');
+  const result = run(validator, root, '--strict');
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stdout, /shallow Git history/);
+  assert.match(result.stdout, /ERROR: Stale backticked path.*\.temp\//);
+  assert.doesNotMatch(result.stdout, /dist\/app\.js|Generated output absent/);
+});
+
+test('dev.14 compact and verbose audits agree on totals, integrity errors and individual review items', () => {
+  const file = 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md';
+  const second = 'docs/PHASE2_IMPLEMENTATION_CHECKLIST.md';
+  const { root } = originFixture({ [file]: historicalOrigin(true), [second]: historicalOrigin() });
+  const audit = (...args) => run(validator, root, '--strict', ...args);
+  const short = audit(), full = audit('--verbose');
+  for (const result of [short, full]) {
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /REVIEW: Legacy matrix annotation/);
+    assert.match(result.stdout, /REVIEW: Legacy\/unsealed archive/);
+  }
+  const details = full.stdout.split('\n').filter(line => line.includes('REVIEW: Historical closeout gap in'));
+  assert.ok(details.length > 2);
+  assert.match(short.stdout, /use --verbose/);
+  assert.doesNotMatch(short.stdout, /REVIEW: Historical closeout gap in/);
+  assert.doesNotMatch(full.stdout, /historical_closeout_details:/);
+  assert.equal(parseInt(outputField(short.stdout, 'historical_closeout_details'), 10), details.length);
+  assert.equal(outputField(short.stdout, 'unverified_evidence'), outputField(full.stdout, 'unverified_evidence'));
+  for (const name of [file, second]) {
+    const count = details.filter(line => line.includes(name)).length;
+    assert.ok(short.stdout.includes('REVIEW: Historical closeout gaps in ' + name + ': ' + count));
+  }
+  write(root, second, historicalOrigin() + '\nTampered\n');
+  for (const result of [audit(), audit('--verbose')]) {
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /ERROR: .*completed checklist has changed/);
+  }
+  assert.match(run(validator, '--help').stdout, /--verbose/);
+});
+
+test('dev.14 suggested token budgets are advisory while structural warnings still fail strict mode', () => {
+  const root = createValidProject();
+  const file = '.omp/AGENTS.md';
+  const oversized = readFileSync(path.join(root, file), 'utf8') + '\n' + 'x'.repeat(8500) + '\n';
+  write(root, file, oversized);
+  const audit = (...args) => run(validator, root, ...args);
+  const result = audit('--strict');
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /ADVISORY: \.omp\/AGENTS\.md uses an estimated \d+ tokens \(\d+ over the suggested budget of 2000\)/);
+  assert.equal(outputField(result.stdout, 'budget_advisories'), '1');
+  assert.equal(outputField(result.stdout, 'warnings'), '0');
+  write(root, 'docs/ROADMAP.md', '# Roadmap\n\n| Phase | Status |\n|---|---|\n| First | in progress |\n');
+  const strict = audit('--strict');
+  assert.equal(strict.status, 1, strict.stdout);
+  assert.match(strict.stdout, /WARN: Roadmap appears to duplicate/);
+  assert.equal(audit().status, 0);
 });

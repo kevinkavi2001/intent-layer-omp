@@ -1,4 +1,4 @@
-# Intent Layer OMP 2.4.0-dev.13
+# Intent Layer OMP 2.4.0-dev.14
 
 Supported OMP baseline: **18.1.18**. Runtime target for this development build is **OMP 19.7.0** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
 
@@ -227,7 +227,7 @@ Setup uses each repository's existing owners, instructions, validation commands 
 
 ### Version compatibility
 
-Use the same plugin version in the working copy, OMP sessions and CI. Use dev.13 for consistent historical path audits across machines and CI. A malformed or duplicate baseline now blocks open plans. Previously sealed checklists remain frozen. Dev.9 can reject valid descriptions of error paths and lacks reference-only input handling. Dev.7 cannot verify v3 archives. Dev.8 cannot verify v3 proofs with the new exclusions and may reject multiline plans. Existing v1, v2 and v3 seals keep their original hashes. Verification checks structured outcomes, date order and integrity for sealed v3 records. Only new closeouts and pending seals are checked for contradictory wording. Never rewrite a frozen checklist to make an older validator accept it.
+Use the same plugin version in the working copy, OMP sessions and CI. Use a full-history checkout in CI for history-dependent audit results. A malformed or duplicate baseline now blocks open plans. Previously sealed checklists remain frozen. Dev.9 can reject valid descriptions of error paths and lacks reference-only input handling. Dev.7 cannot verify v3 archives. Dev.8 cannot verify v3 proofs with the new exclusions and may reject multiline plans. Existing v1, v2 and v3 seals keep their original hashes. Verification checks structured outcomes, date order and integrity for sealed v3 records. Only new closeouts and pending seals are checked for contradictory wording. Never rewrite a frozen checklist to make an older validator accept it.
 
 For an interrupted dev.7 closeout, retain the original completed checklist with its pending seal and proof basis. Verify authorization and the original handoff before resuming closeout. The helper can finish a matching v2 seal. If the evidence is missing or invalid, report the gap and leave the record unchanged.
 
@@ -597,7 +597,13 @@ Point to the outer repository folder containing `README.md`, `package.json`, `.o
 
 ### Strict validation reports warnings
 
-Strict mode intentionally fails on warnings. Read every finding:
+Strict mode fails on errors and structural warnings. Token budget advisories and review notes do not change the exit code. The default report groups repeated historical closeout gaps by unsealed legacy checklist. Add `--verbose` to see every detail. Both views count all findings.
+
+Use full Git history for strict audits in CI. For GitHub Actions, set `fetch-depth: 0` on the checkout step. A shallow checkout cannot rule out earlier deletions or changes to a completed checklist. It can therefore report a missing path as an error or a legacy row annotation as a warning even when a full checkout reports a review note. The audit never fetches history itself.
+
+In project guides, put `Generated output:` or `Local prerequisite:` immediately before the backticked path. The label can be bold. Use `./` to make a path explicitly guide-relative. The audit looks for unqualified paths at both the project root and the guide. If a path is missing, a tracked file or past deletion at either location prevents an exemption. A single directory such as `.temp/` can use the guide’s committed ignore rule. An ambiguous longer path must be ignored at both locations. Ordinary missing inputs and broken Markdown links remain errors. Provision local prerequisites before running the dependent command.
+
+When resolving warnings, follow these steps.
 
 - fix real structural/freshness risk;
 - preserve an established equivalent owner when warning assumes a default;

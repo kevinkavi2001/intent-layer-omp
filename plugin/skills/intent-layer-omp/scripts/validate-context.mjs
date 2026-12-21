@@ -12,7 +12,6 @@ import {
   fencedLineMask,
   fileSize,
   findProjectRoot,
-  formatTokens,
   hardcodedAbsolutePaths,
   INTENT_LAYER_WORKFLOW_COMMANDS,
   managedBlockMarkerState,
@@ -20,6 +19,7 @@ import {
   INTENT_LAYER_CONFIG,
   isIgnored,
   isDependencyOwnedPath,
+  isTrackedPath,
   loadIntentLayerConfig,
   nestedOmpBoundaries,
   normalizedMarkdownH2Title,
@@ -41,12 +41,15 @@ import {
   walkFiles,
   withoutFencedBlocks,
 } from './common.mjs';
-import { activeScopeIssues, compareBasis, historyIssues, phasePlanState } from './phase-plan-state.mjs';
-import { missingArchiveIssues, checklistHistory, historicalIgnoredPaths, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
+import { activeScopeIssues, compareBasis, historyIssues, legacyMatrixReview, phasePlanState } from './phase-plan-state.mjs';
+import { missingArchiveIssues, checklistHistory, historicalIgnoredPaths, ignoredGuidePaths, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
+
+const usage = 'Usage: node validate-context.mjs [repository-path] [--strict] [--verbose] [--owners-only] [--context-file=<path>] [--context-name=<basename>] [--approval-record=<file>] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]';
 
 function parseArguments(argv) {
   let targetArgument;
   let strict = false;
+  let verbose = false;
   let ownersOnly = false;
   let planWrite = false;
   let checklist;
@@ -56,6 +59,7 @@ function parseArguments(argv) {
   let approvalRecord;
   for (const argument of argv) {
     if (argument === '--strict') strict = true;
+    else if (argument === '--verbose') verbose = true;
     else if (argument.startsWith('--context-file=') && argument.slice(15)) contextFiles.push(argument.slice(15));
     else if (/^--context-name=[^/\\\\]+$/.test(argument)) contextNames.push(argument.slice(15));
     else if (argument.startsWith('--approval-record=') && argument.slice(18)) approvalRecord = path.resolve(argument.slice(18));
@@ -70,16 +74,16 @@ function parseArguments(argv) {
     } else if (argument === '--owners-only') ownersOnly = true;
     else if (argument === '--plan-write') planWrite = true;
     else if (argument === '-h' || argument === '--help') {
-      console.log('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--context-file=<path>] [--context-name=<basename>] [--approval-record=<file>] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.log(usage);
       process.exit(0);
     } else if (argument.startsWith('-')) {
       console.error(`Unknown option: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--context-file=<path>] [--context-name=<basename>] [--approval-record=<file>] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.error(usage);
       process.exit(2);
     } else if (targetArgument === undefined) targetArgument = argument;
     else {
       console.error(`Unexpected argument: ${argument}`);
-      console.error('Usage: node validate-context.mjs [repository-path] [--strict] [--owners-only] [--context-file=<path>] [--context-name=<basename>] [--approval-record=<file>] [--checklist=<path>] [--plan-write] [--available-route=<URI>|--missing-route=<URI> ...]');
+      console.error(usage);
       process.exit(2);
     }
   }
@@ -87,7 +91,7 @@ function parseArguments(argv) {
     console.error('--plan-write requires --owners-only and --checklist=<path>.');
     process.exit(2);
   }
-  return { target: path.resolve(targetArgument || '.'), strict, ownersOnly, planWrite, checklist, routeResults, contextFiles, contextNames, approvalRecord };
+  return { target: path.resolve(targetArgument || '.'), strict, verbose, ownersOnly, planWrite, checklist, routeResults, contextFiles, contextNames, approvalRecord };
 }
 
 const parsedArguments = parseArguments(process.argv.slice(2));
@@ -170,8 +174,10 @@ const active = [...new Set([...routingSurfaces, ...deliveryFiles])];
 
 const errors = [...ownershipIssues];
 const warnings = [];
+const budgetAdvisories = [];
 const unverified = [];
 const unverifiedEvidence = new Set();
+const historicalGroups = new Map();
 if (parsedArguments.strict) {
   const { issues, limits } = missingArchiveIssues(target, selectedChecklists);
   errors.push(...issues);
@@ -330,9 +336,22 @@ function markdownReferenceLinks(content, definitions, file, used = new Set(), re
 let externalRuleTokens = 0;
 const fragmentTargets = new Map();
 const missingHistoricalPaths = new Map();
+const missingGuidePaths = [];
+
+// Match only the clause immediately introducing this code span. A nearby
+// output declaration must not waive an input on the same line.
+function guidePathRole(prefix) {
+  const clause = prefix.split(/[\n|.!?;]/).at(-1).trim().replace(/^[-*+]\s+/, '');
+  const label = clause.replace(/^(\*\*|__)([^*_]+)\1(:?)$/, '$2$3');
+  if (/^local prerequisite:$/i.test(label)) return 'local';
+  if (/^generated output:$/i.test(label) ||
+      /^(?:the )?(?:script|command|task|tool|build|generator) (?:writes(?: only)? (?:to|into)|creates|generates)$/i.test(clause)) return 'generated';
+}
+
 for (const file of active) {
   const content = readSurface(file);
   const phase = phaseFiles.includes(file) ? phaseReferenceState(content) : undefined;
+  const guide = !phase && /(?:^|\/)(?:AGENTS|RULES)\.md$/.test(file);
   const referenceLines = phase ? phaseReferenceLines(content) : [{ text: withoutFencedBlocks(content), planned: false }];
   const referenceDefinitions = markdownReferenceDefinitions(content);
   const usedReferences = new Set();
@@ -392,13 +411,14 @@ for (const file of active) {
       }
     }
 
-    const codeSpans = [...referenceText.matchAll(/`([^`\n]+)`/g)].map((match) => match[1].trim());
-    for (const value of codeSpans) {
+    for (const span of referenceText.matchAll(/`([^`\n]+)`/g)) {
+      const value = span[1].trim();
       const withoutAnchor = value.split('#')[0].replace(/[.,;:]$/, '');
       if (!withoutAnchor || /\s|[*?{}<>$|]/.test(withoutAnchor)) continue;
       if (/^[a-z][a-z0-9+.-]*:/i.test(withoutAnchor)) continue;
       if (withoutAnchor.startsWith('/')) continue; // Absolute files were checked in context above.
       const contextDirectory = path.dirname(path.join(target, file));
+      const role = guide && guidePathRole(referenceText.slice(Math.max(0, span.index - 128), span.index));
       const firstSegment = withoutAnchor.replace(/^\.\//, '').split('/')[0];
       const knownDirectory = [target, contextDirectory].some((base) => existsSync(path.join(base, firstSegment)));
       const looksLikePath =
@@ -407,7 +427,10 @@ for (const file of active) {
         withoutAnchor.endsWith('/') ||
         (withoutAnchor.includes('/') && (knownDirectory || /\.[a-z][a-z0-9_-]*$/i.test(withoutAnchor))) ||
         looksLikeRootProjectFile(withoutAnchor);
-      if (!looksLikePath) continue;
+      // An explicit local prerequisite may document a bare ignored filename.
+      // Do not promote unknown names or ordinary dotted terms to stale paths.
+      const advisoryOnly = !looksLikePath && role === 'local' && !withoutAnchor.includes('/');
+      if (!looksLikePath && !advisoryOnly) continue;
       if (generatedRoots.has(firstSegment) && !planned) continue;
       const candidates =
         withoutAnchor.startsWith('./') || withoutAnchor.startsWith('../')
@@ -422,7 +445,16 @@ for (const file of active) {
           // project-relative. Explicit ./ and ../ paths are checklist-relative.
           if (!missingHistoricalPaths.has(referenceRevision)) missingHistoricalPaths.set(referenceRevision, []);
           missingHistoricalPaths.get(referenceRevision).push({ file, value, candidate: candidates[0], failure });
-        } else errors.push(failure);
+        } else {
+          if (role && gitignoreRules.usedGit && candidates.every(candidate => safePlannedPath(target, candidate) &&
+              !isTrackedPath(toPosix(path.relative(projectRoot, candidate)), gitignoreRules))) {
+            missingGuidePaths.push({
+              file, value, role, failure, advisoryOnly,
+              localDirectory: /^[^/]+\/$/.test(withoutAnchor),
+              candidates: withoutAnchor.endsWith('/') ? candidates.map(name => name + '/') : candidates,
+            });
+          } else if (!advisoryOnly) errors.push(failure);
+        }
       }
     }
 
@@ -442,7 +474,7 @@ for (const file of active) {
             ? 4_000
             : undefined;
   if (budget && tokens > budget)
-    warnings.push(`${file} is ~${formatTokens(tokens)} tokens; suggested budget is ${budget}.`);
+    budgetAdvisories.push(`${file} uses an estimated ${tokens} tokens (${tokens - budget} over the suggested budget of ${budget}).`);
 
   if (
     (stableSurfaces.has(file) || isOwnedRouter(file, content)) &&
@@ -458,6 +490,17 @@ for (const [revision, missing] of missingHistoricalPaths) {
     if (ignored.has(candidate)) {
       unverifiedEvidence.add(`Unverified historical path in ${file}: ${value} (Git-ignored at ${revision}, verify separately)`);
     } else errors.push(failure);
+  }
+}
+
+if (missingGuidePaths.length) {
+  const ignored = ignoredGuidePaths(target, missingGuidePaths);
+  for (const entry of missingGuidePaths) {
+    const { file, role, value, failure, advisoryOnly } = entry;
+    if (!ignored.has(entry)) {
+      if (!advisoryOnly) errors.push(failure);
+    } else if (role === 'local') unverifiedEvidence.add('Local prerequisite missing in ' + file + ': ' + value + ' (provision before use)');
+    else unverifiedEvidence.add('Generated output absent in ' + file + ': ' + value + ' (check local prerequisites before running)');
   }
 }
 
@@ -774,7 +817,12 @@ for (const phaseFile of phaseFiles) {
       } else if (planState.modern) errors.push('Missing v3 archive seal: ' + phaseFile);
       else unverifiedEvidence.add(`Legacy/unsealed archive: ${phaseFile}; retain its original bytes`);
     }
-    for (const issue of planState.proofIssues) unverifiedEvidence.add(`Historical closeout gap in ${phaseFile}: ${issue}`);
+    const gaps = new Set(planState.proofIssues);
+    if (!parsedArguments.verbose && gaps.size > 1 && !planState.modern && !/^Archive seal:/im.test(withoutFencedBlocks(content))) {
+      historicalGroups.set(phaseFile, gaps.size);
+    } else {
+      for (const issue of gaps) unverifiedEvidence.add(`Historical closeout gap in ${phaseFile}: ${issue}`);
+    }
   }
   for (const issue of planState.fieldIssues) {
     if (planState.blocks.length) warnings.push(`Invalid phase validation field in ${phaseFile}: ${issue}`);
@@ -790,7 +838,10 @@ for (const phaseFile of phaseFiles) {
     warnings.push(`Phase checklist must keep its requirement matrix and formal validation block together: ${phaseFile}`);
   }
   if (matrix !== undefined && validation !== undefined) {
-    warnings.push(...planState.matrixIssues.map(issue => `${issue}: ${phaseFile}`));
+    const annotations = legacyMatrixReview(target, path.join(target, phaseFile), content, planState, history);
+    if (annotations.length) {
+      for (const note of annotations) unverifiedEvidence.add('Legacy matrix annotation in ' + phaseFile + ': ' + note);
+    } else warnings.push(...planState.matrixIssues.map(issue => `${issue}: ${phaseFile}`));
     for (const [field, value] of [
       ['Status', planState.status],
       ['Validated plan digest', planState.recordedDigest],
@@ -812,7 +863,9 @@ for (const phaseFile of phaseFiles) {
     if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !/^sha256:[a-f0-9]{64}$/.test(planState.recordedDigest)) {
       warnings.push(`Passing phase plan validation lacks a SHA-256 plan digest: ${phaseFile}`);
     }
-    if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !planState.validationConsistent) warnings.push(`Passing phase validation is not internally consistent: ${phaseFile}`);
+    if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !planState.validationConsistent && !annotations.length) {
+      warnings.push('Passing phase validation is not internally consistent: ' + phaseFile);
+    }
     if ((status === 'PASS' || status === 'PASS_WITH_WARNINGS') && !planState.digestMatches) {
       warnings.push(`Passing phase plan validation digest does not match normalized plan content: ${phaseFile}`);
     }
@@ -879,8 +932,15 @@ console.log(`errors: ${errors.length}`);
 for (const issue of errors) console.log(`  ERROR: ${issue}`);
 console.log(`warnings: ${warnings.length}`);
 for (const issue of warnings) console.log(`  WARN: ${issue}`);
-console.log(`unverified_evidence: ${unverifiedEvidence.size}`);
+console.log(`budget_advisories: ${budgetAdvisories.length}`);
+for (const issue of budgetAdvisories) console.log(`  ADVISORY: ${issue}`);
+const groupedCount = [...historicalGroups.values()].reduce((sum, count) => sum + count, 0);
+console.log(`unverified_evidence: ${unverifiedEvidence.size + groupedCount}`);
 for (const issue of unverifiedEvidence) console.log(`  REVIEW: ${issue}`);
+if (groupedCount) {
+  console.log(`historical_closeout_details: ${groupedCount} grouped below (use --verbose for individual findings)`);
+  for (const [file, count] of historicalGroups) console.log(`  REVIEW: Historical closeout gaps in ${file}: ${count}`);
+}
 console.log(`unverified_commands: ${unverified.length}`);
 for (const issue of unverified) console.log(`  REVIEW: ${issue}`);
 console.log('context_budget_scope: raw repository files only; inspect effective OMP prompt for imports, provider guidance, memory, skills, and loaded references');

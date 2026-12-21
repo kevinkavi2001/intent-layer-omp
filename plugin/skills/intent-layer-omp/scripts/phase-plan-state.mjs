@@ -197,7 +197,7 @@ export function matrixRows(section) {
     .filter((cells) => cells[0] !== 'Requirement/constraint' && !cells.every((cell) => /^:?-{3,}:?$/.test(cell)));
 }
 
-function matrixIssues(matrix, visibleContent) {
+function matrixIssues(matrix, visibleContent, annotationReview) {
   if (matrix === undefined) return ['Missing requirement implementation matrix'];
   const warnings = [];
   const columns = ['Requirement/constraint', 'Exact canonical source', 'Required closure', 'Current repository evidence', 'Planned target', 'Verification', 'Work package/disposition'];
@@ -260,6 +260,17 @@ function matrixIssues(matrix, visibleContent) {
       continue;
     }
     const labels = mapping.split(/[,;]/).map((label) => label.trim()).filter(Boolean);
+    // Only the historical audit can request a second pass with annotations.
+    // Keep the full row label and ID exact, and still check both directions.
+    if (annotationReview) {
+      for (const [index, label] of labels.entries()) {
+        if (matrixLabels.has(label)) continue;
+        const base = label.replace(/\(([\w.:-]+)\s+[-\u2013\u2014]\s+[^()]+\)$/, '($1)');
+        if (!matrixLabels.has(base)) continue;
+        annotationReview.push(packageId + ': ' + label);
+        labels[index] = base;
+      }
+    }
     workPackageRows.set(match[1].toUpperCase(), new Set(labels));
     for (const label of labels) {
       if (!matrixLabels.has(label)) {
@@ -696,16 +707,30 @@ function relatedChecklistIssues(paths, role, { repository, checklist, config, sp
   return issues;
 }
 
-function legacyArchive(repository, file, name, content, archive, history, evidenceFile, decision, role) {
-  const origin = role === 'affected_origin';
-  if (!unchangedSinceCompletion(repository, file, history)) return { issue: 'Cannot establish unchanged first completed Git revision' };
+function dev2DependencyPin(repository, history) {
   const manifest = revisionText(repository, history.revision, path.join(repository, 'package.json'));
-  let pinned = false;
   try {
     const {dependencies, devDependencies} = JSON.parse(manifest);
     const versions = [dependencies?.['intent-layer-omp'], devDependencies?.['intent-layer-omp']].filter(Boolean);
-    pinned = versions.length > 0 && versions.every(v => v === '2.4.0-dev.2');
-  } catch { /* A repository can instead provide its closeout-era validation log. */ }
+    return versions.length > 0 && versions.every(v => v === '2.4.0-dev.2');
+  } catch { return false; }
+}
+
+export function legacyMatrixReview(repository, file, content, state, history) {
+  if (state.modern || state.lifecycle !== 'completed' || state.validationBlockIssue ||
+      !state.matrixIssues.length || state.matrixIssues.length !== state.matrixIssueCount ||
+      /^Archive seal:/im.test(withoutFencedBlocks(content))) return [];
+  const notes = [];
+  const remaining = matrixIssues(state.matrix, withoutFencedBlocks(normalizedPlanContent(content)), notes);
+  if (remaining.length || !notes.length || !unchangedSinceCompletion(repository, file, history) ||
+      dev2DependencyPin(repository, history) || evidenceRevisionIssues(repository, content).length) return [];
+  return notes;
+}
+
+function legacyArchive(repository, file, name, content, archive, history, evidenceFile, decision, role) {
+  const origin = role === 'affected_origin';
+  if (!unchangedSinceCompletion(repository, file, history)) return { issue: 'Cannot establish unchanged first completed Git revision' };
+  let pinned = dev2DependencyPin(repository, history);
   if (!pinned && typeof evidenceFile === 'string' && normalizeRepositoryRelativePath(evidenceFile) === evidenceFile) {
     const log = revisionText(repository, history.revision, path.join(repository,evidenceFile));
     const record = log && withoutFencedBlocks(log);
@@ -1439,6 +1464,7 @@ export function phasePlanState(content, file = '', { closing = false, repository
   const matrix = h2Section(content, 'requirement implementation matrix');
   const visiblePlan = withoutFencedBlocks(normalizedPlanContent(content));
   const issues = matrixIssues(matrix, visiblePlan);
+  const matrixIssueCount = issues.length;
   for (const section of ['completion evidence', 'phase plan validation']) {
     if (/^ {0,3}###\s+WP-[\w.-]+/im.test(h2Section(content, section) || '')) issues.push(`Work-package definition inside excluded ${section} section`);
   }
@@ -1483,7 +1509,7 @@ export function phasePlanState(content, file = '', { closing = false, repository
   else if (!warningsMatchStatus) validationBlockIssue = 'Non-blocking warnings do not match validation status';
   const validationConsistent = !validationBlockIssue && issues.length === 0;
   return {
-    validationBlockIssue,
+    validationBlockIssue, matrixIssueCount,
     modern, migrationNeeded, affected, lifecycle, today, baselineProblem, matrix, proofIssues, matrixIssues: issues, validationConsistent, prerequisites,
     digest,
     blocks,
