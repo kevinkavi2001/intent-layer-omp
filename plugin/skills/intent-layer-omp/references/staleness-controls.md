@@ -86,6 +86,8 @@ Following [script-execution.md](script-execution.md), run `validate-context.mjs 
 - modular phase/scenario/glossary references that omit module ID/path or exact heading/requirement IDs;
 - conflicting legacy `profile` and `documentProfile` values.
 
+For a completed checklist, a missing backticked path ignored by committed rules at its evidence or baseline revision may appear as `REVIEW: Unverified historical path`. Check independent historical evidence if the claim matters. A local copy cannot prove past existence. Keep the archive frozen. Deleted tracked paths, broken Markdown links and current references retain their normal checks.
+
 For modular mode, the script reports `specification_integrity_scope: intent-layer-routing-only`. This does not prove set-wide dependencies, versions, lifecycle state, links, global requirement IDs, or traceability. For modular validation beyond routing, follow the authorized workflow in `specification-routing.md` and record which checks ran.
 
 Automation cannot verify semantic truth. After code, phase, permission, provider, public API, or architecture changes, search active context for exact old terms and compare claims with source and canonical docs.

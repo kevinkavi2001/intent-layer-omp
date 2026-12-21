@@ -42,7 +42,7 @@ import {
   withoutFencedBlocks,
 } from './common.mjs';
 import { activeScopeIssues, compareBasis, historyIssues, phasePlanState } from './phase-plan-state.mjs';
-import { missingArchiveIssues, checklistHistory, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
+import { missingArchiveIssues, checklistHistory, historicalIgnoredPaths, inspectCommands, phaseReferenceLines, phaseReferenceState, revisionAvailable, revisionContains, revisionText, safePlannedPath } from './context-freshness.mjs';
 
 function parseArguments(argv) {
   let targetArgument;
@@ -329,6 +329,7 @@ function markdownReferenceLinks(content, definitions, file, used = new Set(), re
 
 let externalRuleTokens = 0;
 const fragmentTargets = new Map();
+const missingHistoricalPaths = new Map();
 for (const file of active) {
   const content = readSurface(file);
   const phase = phaseFiles.includes(file) ? phaseReferenceState(content) : undefined;
@@ -415,7 +416,13 @@ for (const file of active) {
       if (planned) {
         if (!candidates.some((candidate) => safePlannedPath(target, candidate))) errors.push(`Unsafe planned path in ${file}: ${value}`);
       } else if (!candidates.some((candidate) => referenceExists(candidate))) {
-        errors.push(`Stale backticked path in ${file}: ${value}`);
+        const failure = `Stale backticked path in ${file}: ${value}`;
+        if (phase?.completed && referenceRevision && !(baseline && phase.baselineRevision && !baselineAvailable)) {
+          // Only the intended location can justify an exclusion. A bare path is
+          // project-relative. Explicit ./ and ../ paths are checklist-relative.
+          if (!missingHistoricalPaths.has(referenceRevision)) missingHistoricalPaths.set(referenceRevision, []);
+          missingHistoricalPaths.get(referenceRevision).push({ file, value, candidate: candidates[0], failure });
+        } else errors.push(failure);
       }
     }
 
@@ -442,6 +449,15 @@ for (const file of active) {
     containsChangingStatus(content)
   ) {
     warnings.push(`Changing project status may be duplicated in stable surface: ${file}`);
+  }
+}
+
+for (const [revision, missing] of missingHistoricalPaths) {
+  const ignored = historicalIgnoredPaths(target, revision, new Set(missing.map(entry => entry.candidate)));
+  for (const { file, value, candidate, failure } of missing) {
+    if (ignored.has(candidate)) {
+      unverifiedEvidence.add(`Unverified historical path in ${file}: ${value} (Git-ignored at ${revision}, verify separately)`);
+    } else errors.push(failure);
   }
 }
 

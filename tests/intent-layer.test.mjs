@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { archiveSeal, assignmentTokens, canonicalRowIssues, phasePlanState, planDigest, VALIDATION_FIELDS } from '../plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs';
-import { matchesTestedSnapshot, revisionContains, inspectCommands, safePlannedPath, phaseReferenceState } from '../plugin/skills/intent-layer-omp/scripts/context-freshness.mjs';
+import { historicalIgnoredPaths, matchesTestedSnapshot, revisionContains, inspectCommands, safePlannedPath, phaseReferenceState } from '../plugin/skills/intent-layer-omp/scripts/context-freshness.mjs';
 import {
   activeOmpAgentDirectory,
   INTENT_LAYER_WORKFLOW_COMMAND_NAMES,
@@ -447,11 +447,11 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.12');
-  assert.equal(pluginPackage.version, '2.4.0-dev.12');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.13');
+  assert.equal(pluginPackage.version, '2.4.0-dev.13');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'extensions/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.12');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.12');
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.13');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.13');
   assert.equal(marketplace.plugins[0].source, './plugin');
   // The confirmation gate is the plugin's only code inside OMP.
   assert.deepEqual(pluginPackage.omp, { extensions: ['./extensions/confirmation-gate.mjs'] });
@@ -4789,4 +4789,97 @@ test('dev.12 affected v3 seals and open work-package mappings stay strict', () =
   const open = passingPlan(plan.replace('Requirement rows: REQ-1', 'Requirement rows: REQ-1 (the pre-load half)'));
   assert.equal(phasePlanState(open).implementationReady, false);
   assert.match(phasePlanState(open).matrixIssues.join('\n'), /unknown requirement row/);
+});
+
+// ---- 2.4.0-dev.13 regressions ----
+
+function historicalPathFixture() {
+  const root = createValidProject();
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  const commit = () => {
+    git('add', '-A');
+    git('commit', '-qm', 'Historical files');
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  write(root, '.gitignore', '/src/baseline-only.txt\n');
+  write(root, 'src/deleted.dat', 'previously tracked\n');
+  const baseline = commit();
+  rmSync(path.join(root, 'src/deleted.dat'));
+  write(root, '.gitignore', '/private/report.txt\n*.dat\n/docs/src/typo.txt\n');
+  write(root, 'src/.gitignore', '.scratch/\n!public.dat\n');
+  write(root, 'src/tracked.dat', 'still tracked\n');
+  git('add', '-f', 'src/tracked.dat');
+  const revision = commit();
+  // The current checkout deliberately contradicts the historical rules.
+  write(root, '.gitignore', 'local-only.txt\n');
+  write(root, 'src/.gitignore', 'public.dat\n');
+  write(root, '.git/info/exclude', 'machine-only.txt\n');
+  const file = 'docs/PHASE1_IMPLEMENTATION_CHECKLIST.md';
+  const audit = (observations, baselineNotes = '') => {
+    const draft = phasePlanFixture().replace('Canonical scope:', 'Baseline revision: ' + baseline + '\nCanonical scope:')
+      .replace('Repository evidence basis:', 'Repository evidence basis: ' + baselineNotes);
+    const plan = withProof(passingPlan(draft)).replace('Phase lifecycle: active', 'Phase lifecycle: completed')
+      .replace(/^Evidence revision:.*$/m, 'Evidence revision: ' + revision + '\nObserved: ' + observations);
+    write(root, file, plan);
+    return run(validator, root, '--strict');
+  };
+  return { root, file, audit, baseline, revision };
+}
+
+test('dev.13 ignores at the exact historical revision yield one review per path with or without local files', () => {
+  const { root, file, audit, baseline, revision } = historicalPathFixture();
+  const evidence = '\x60private/report.txt\x60 \x60src/.scratch/result.txt\x60 \x60private/report.txt\x60 \x60src/tracked.dat\x60';
+  for (const present of [false, true]) {
+    if (present) write(root, 'private/report.txt', 'local file only\n');
+    const result = audit(evidence, '\x60src/baseline-only.txt\x60');
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const reviews = result.stdout.split('\n').filter(line => line.includes('REVIEW: Unverified historical path'));
+    assert.equal(reviews.length, 3, result.stdout);
+    for (const [name, ref] of [['private/report.txt', revision], ['src/.scratch/result.txt', revision], ['src/baseline-only.txt', baseline]]) {
+      assert.ok(reviews.some(line => line.includes(file) && line.includes(name) && line.includes(ref)), reviews.join('\n'));
+    }
+    assert.doesNotMatch(reviews.join('\n'), /tracked\.dat/);
+  }
+});
+
+test('dev.13 local exclusions, historical negations, deletions and unrelated directories cannot excuse stale evidence', () => {
+  const { audit } = historicalPathFixture();
+  const missing = ['src/deleted.dat', 'src/public.dat', 'src/typo.txt', 'src/machine-only.txt', 'src/local-only.txt', 'src/baseline-only.txt'];
+  const result = audit(missing.map(p => '\x60' + p + '\x60').join(' ') + ' [broken](../private/report.txt)', '\x60private/report.txt\x60');
+  assert.equal(result.status, 1, result.stdout);
+  const stale = result.stdout.split('\n').filter(line => line.includes('ERROR: Stale backticked path'));
+  for (const name of [...missing, 'private/report.txt']) assert.ok(stale.some(line => line.endsWith(name)), result.stdout);
+  assert.match(result.stdout, /ERROR: Broken relative Markdown link.*private\/report\.txt/);
+  assert.doesNotMatch(result.stdout, /REVIEW: Unverified historical path/);
+});
+
+test('dev.13 active checklist baseline references and current guides remain strict', () => {
+  const { root, file, baseline } = historicalPathFixture();
+  const draft = phasePlanFixture().replace('Canonical scope:', 'Baseline revision: ' + baseline + '\nCanonical scope:')
+    .replace('Repository evidence basis:', 'Repository evidence basis: \x60src/baseline-only.txt\x60');
+  write(root, file, draft);
+  write(root, 'docs/AGENTS.md', '# Docs\nRead \x60src/local-only.txt\x60.\n');
+  const result = run(validator, root, '--strict');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /ERROR: Stale backticked path.*baseline-only\.txt/);
+  assert.match(result.stdout, /ERROR: Stale backticked path.*local-only\.txt/);
+  assert.doesNotMatch(result.stdout, /REVIEW: Unverified historical path/);
+});
+
+test('dev.13 historical ignores apply within a project subdirectory and never excuse tracked or out-of-scope paths', () => {
+  const { root, revision } = historicalPathFixture();
+  const target = path.join(root, 'src');
+  const abs = name => path.resolve(target, name);
+  const files = ['temp.dat', '.scratch/new.txt', 'public.dat', 'tracked.dat', 'deleted.dat',
+    '../private/report.txt', '../../outside.dat', '.git/config.dat'].map(abs);
+  const scratchDirs = () => readdirSync(tmpdir()).filter(name => name.startsWith('intent-ignore-'));
+  const before = scratchDirs();
+  assert.deepEqual(historicalIgnoredPaths(target, revision, files), new Set(files.slice(0, 2)));
+  assert.deepEqual(historicalIgnoredPaths(target, 'unavailable', files), new Set());
+  assert.deepEqual(scratchDirs(), before);
 });

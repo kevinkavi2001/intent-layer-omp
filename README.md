@@ -1,4 +1,4 @@
-# Intent Layer OMP 2.4.0-dev.12
+# Intent Layer OMP 2.4.0-dev.13
 
 Supported OMP baseline: **18.1.18**. Runtime target for this development build is **OMP 19.7.0** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
 
@@ -227,7 +227,7 @@ Setup uses each repository's existing owners, instructions, validation commands 
 
 ### Version compatibility
 
-Use the same plugin version in the working copy, OMP sessions and CI. Upgrade all validators to dev.12 together before relying on historical origins in follow-ups. A malformed or duplicate baseline now blocks open plans. Previously sealed checklists remain frozen. Dev.9 can reject valid descriptions of error paths and lacks reference-only input handling. Dev.7 cannot verify v3 archives. Dev.8 cannot verify v3 proofs with the new exclusions and may reject multiline plans. Existing v1, v2 and v3 seals keep their original hashes. Verification checks structured outcomes, date order and integrity for sealed v3 records. Only new closeouts and pending seals are checked for contradictory wording. Never rewrite a frozen checklist to make an older validator accept it.
+Use the same plugin version in the working copy, OMP sessions and CI. Use dev.13 for consistent historical path audits across machines and CI. A malformed or duplicate baseline now blocks open plans. Previously sealed checklists remain frozen. Dev.9 can reject valid descriptions of error paths and lacks reference-only input handling. Dev.7 cannot verify v3 archives. Dev.8 cannot verify v3 proofs with the new exclusions and may reject multiline plans. Existing v1, v2 and v3 seals keep their original hashes. Verification checks structured outcomes, date order and integrity for sealed v3 records. Only new closeouts and pending seals are checked for contradictory wording. Never rewrite a frozen checklist to make an older validator accept it.
 
 For an interrupted dev.7 closeout, retain the original completed checklist with its pending seal and proof basis. Verify authorization and the original handoff before resuming closeout. The helper can finish a matching v2 seal. If the evidence is missing or invalid, report the gap and leave the record unchanged.
 
@@ -702,6 +702,8 @@ For actual tool-enabled model evaluation, run `npm run test:behavior:omp -- --mo
 Requirement-ID pins resolve definitions rather than every mention. Use an exact heading-qualified locator for unfamiliar formats. A canonical requirement ID has one matrix row, which may name several packages; separate constraints can share a heading. Closeout checks every unfenced plan checkbox. Use numbered prose for administrative steps performed after the gate; revise and revalidate older open plans if those steps were previously pending checkboxes, while keeping completed archives frozen.
 
 Follow-up checklists include a compact impact record for actual consumers, shared contracts, stored-data transitions, regression surfaces, affected open plans/future dependencies and justified exclusions. Multi-session amendment proposals can list an optional review-record path in their approval scope; exact approval of that scope authorizes persistence without another prompt. The record preserves the diff, digest, preimages, workflow and original approval locator, but its editable assertion alone never constitutes consent.
+
+For missing backticked paths in completed checklists, the audit checks only the committed ignore rules at the relevant evidence or baseline revision in a temporary Git repository. It reports historically ignored paths as unverified when complete history shows no tracked deletion. Current exclusions and locally generated files cannot establish historical evidence.
 
 Git ignore/tracking queries run before fallback `.gitignore` discovery, and each audit shares one directory inventory across its passes. Bun source-file execution is recognized; unresolved Bun/Yarn executable resolution is reported for semantic review rather than falsely labelled a missing package script.
 
