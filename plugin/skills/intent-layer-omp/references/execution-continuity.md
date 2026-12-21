@@ -46,7 +46,7 @@ Parents supply the effective root path, relevant ancestor-node paths, applicable
 
 ## Follow-up impact record
 
-In the plan body declare `Affected closed deliveries: []` separately from prerequisite checklists. List each affected origin as a repository-relative checklist path. Validate sealed history, follow the existing migration rules for genuine unsealed history and stop for missing or damaged known records. Only where work predates adoption and never had a checklist, use a specific entry such as `"pre-adoption: export module"`. Check its origin against source, tests or history. Never substitute this for an unavailable checklist.
+In the plan body declare `Affected closed deliveries: []` separately from prerequisite checklists. List each affected origin by repository-relative checklist path. Verify seals and stop on missing or damaged records. For unsealed legacy origins with intact validation and unchanged Git history, follow the evidence and user decision rules in [phase-plan-validation.md](phase-plan-validation.md). A prerequisite always needs its closeout proof, even when listed in both fields. Only where work predates adoption and never had a checklist, use a specific entry such as `"pre-adoption: export module"`. Check its origin against source, tests or history. Never substitute this for an unavailable checklist.
 
 For a non-empty list or any `CHANGE-*` delivery, including changes absorbed into a numbered phase, add this exact H2 and table outside validation and completion. Cite every listed entry verbatim alongside supporting locators in the first evidence cell. Cover all four surfaces. Use `N/A - specific reason` in inapplicable cells. The affected origins and supporting evidence are always required.
 

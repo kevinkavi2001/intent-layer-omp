@@ -1,4 +1,4 @@
-# Intent Layer OMP 2.4.0-dev.11
+# Intent Layer OMP 2.4.0-dev.12
 
 Supported OMP baseline: **18.1.18**. Runtime target for this development build is **OMP 19.7.0** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
 
@@ -227,7 +227,7 @@ Setup uses each repository's existing owners, instructions, validation commands 
 
 ### Version compatibility
 
-Use the same plugin version in the working copy, OMP sessions and CI. Upgrade all validators to dev.11 together. A malformed or duplicate baseline now blocks open plans. Previously sealed checklists remain frozen. Dev.9 can reject valid descriptions of error paths and lacks reference-only input handling. Dev.7 cannot verify v3 archives. Dev.8 cannot verify v3 proofs with the new exclusions and may reject multiline plans. Existing v1, v2 and v3 seals keep their original hashes. Verification checks structured outcomes, date order and integrity for sealed v3 records. Only new closeouts and pending seals are checked for contradictory wording. Never rewrite a frozen checklist to make an older validator accept it.
+Use the same plugin version in the working copy, OMP sessions and CI. Upgrade all validators to dev.12 together before relying on historical origins in follow-ups. A malformed or duplicate baseline now blocks open plans. Previously sealed checklists remain frozen. Dev.9 can reject valid descriptions of error paths and lacks reference-only input handling. Dev.7 cannot verify v3 archives. Dev.8 cannot verify v3 proofs with the new exclusions and may reject multiline plans. Existing v1, v2 and v3 seals keep their original hashes. Verification checks structured outcomes, date order and integrity for sealed v3 records. Only new closeouts and pending seals are checked for contradictory wording. Never rewrite a frozen checklist to make an older validator accept it.
 
 For an interrupted dev.7 closeout, retain the original completed checklist with its pending seal and proof basis. Verify authorization and the original handoff before resuming closeout. The helper can finish a matching v2 seal. If the evidence is missing or invalid, report the gap and leave the record unchanged.
 
@@ -637,7 +637,7 @@ Do not use `/marketplace install intent-layer-omp@intent-layer-omp` by itself as
 
 ### Confirmation gate
 
-Two decisions cannot be attributed by a script: a scope approval that rests on a decision record, and a legacy prerequisite of unverified origin. For these the phase helper prints `confirmation_required` and accepts `--user-confirmed=<token>`. The plugin ships one small extension, `plugin/extensions/confirmation-gate.mjs`, so that this confirmation comes from you:
+The user must confirm scope approval based on a decision record and migration decisions for unverified legacy prerequisites or affected origins. For these the phase helper prints `confirmation_required` and accepts `--user-confirmed=<token>`. The plugin ships one small extension, `plugin/extensions/confirmation-gate.mjs`, so that this confirmation comes from you:
 
 - A literal token unreported by the helper in this session is blocked. Run the original check without the flag first. When a command passes a reported `--user-confirmed=<token>`, OMP shows you an approval dialog with the command and the reason the helper printed for that token.
 - Each token is asked once per conversation; it is asked again after `/new`, `/clear` or a branch. A value the shell computes when the command runs is asked every time.

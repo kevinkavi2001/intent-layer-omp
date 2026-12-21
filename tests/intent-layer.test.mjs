@@ -447,11 +447,11 @@ test('ships version 2.4 development metadata with unified and modular specificat
   const readme = readFileSync(path.join(repositoryRoot, 'README.md'), 'utf8');
   const changelog = readFileSync(path.join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 
-  assert.equal(repositoryPackage.version, '2.4.0-dev.11');
-  assert.equal(pluginPackage.version, '2.4.0-dev.11');
+  assert.equal(repositoryPackage.version, '2.4.0-dev.12');
+  assert.equal(pluginPackage.version, '2.4.0-dev.12');
   assert.deepEqual(pluginPackage.files, ['agents/', 'commands/', 'extensions/', 'skills/']);
-  assert.equal(marketplace.metadata.version, '2.4.0-dev.11');
-  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.11');
+  assert.equal(marketplace.metadata.version, '2.4.0-dev.12');
+  assert.equal(marketplace.plugins[0].version, '2.4.0-dev.12');
   assert.equal(marketplace.plugins[0].source, './plugin');
   // The confirmation gate is the plugin's only code inside OMP.
   assert.deepEqual(pluginPackage.omp, { extensions: ['./extensions/confirmation-gate.mjs'] });
@@ -3216,7 +3216,13 @@ test('a dev.2 prerequisite needs original version evidence and unchanged proven 
   const withLog = draft.replace('Prerequisite checklists:', 'Legacy closeout evidence: '+JSON.stringify({[closed]:log})+'\nPrerequisite checklists:');
   const result=check(withLog);
   assert.equal(result.status,0,result.stdout);
-  assert.match(result.stdout,/legacy \(unsealed\)/);
+  assert.match(result.stdout, /^prerequisite: docs\/phases\/PHASE1\.md: legacy \(unsealed\)/m);
+  const asOrigin = withLog.replace('Prerequisite checklists: ["' + closed + '"]\n', '')
+    .replace('Affected closed deliveries: []', 'Affected closed deliveries: ["' + closed + '"]')
+    .replace('SPEC heading Product behavior', closed + ' from src/lib.rs READY');
+  const verified = check(asOrigin);
+  assert.equal(verified.status, 0, verified.stdout);
+  assert.match(verified.stdout, /^affected_origin: docs\/phases\/PHASE1\.md: legacy \(unsealed\), verified/m);
   git('mv',closed,'docs/phases/PHASE1-old.md');git('commit','-qm','rename archive');
   assert.doesNotMatch(run(validator,root,'--strict').stdout,/Deleted or replaced completed checklist/);
   git('rm','docs/phases/PHASE1-old.md');git('commit','-qm','delete archive');
@@ -3547,6 +3553,12 @@ test('only document metadata sets the lifecycle and a decision record needs user
   assert.match(run(validator, root, '--strict').stdout, /User confirmation required before implementation of docs\/phases\/PHASE5\.md/);
 });
 
+function unsealedLegacyWithProof() {
+  const older = phasePlanFixture().replace('Delivery format: v3\nAffected closed deliveries: []\n', '').replace(/^Scope (?:source|rows|approval):.*\n/gm, '')
+    .replace(/^(?:Archive seal|Integrated spec impact|Applied amendment):.*\n/gm, '');
+  return withProof(passingPlan(older)).replace('Phase lifecycle: active', 'Phase lifecycle: completed');
+}
+
 test('a legacy prerequisite of unverified origin needs a recorded migration decision and user confirmation', () => {
   const root = createValidProject();
   const closed = 'docs/phases/PHASE1.md', active = 'docs/phases/CHANGE-dependent.md';
@@ -3556,9 +3568,7 @@ test('a legacy prerequisite of unverified origin needs a recorded migration deci
     return r.stdout.trim();
   };
   git('init', '-q');
-  const older = phasePlanFixture().replace('Delivery format: v3\nAffected closed deliveries: []\n', '').replace(/^Scope (?:source|rows|approval):.*\n/gm, '')
-    .replace(/^(?:Archive seal|Integrated spec impact|Applied amendment):.*\n/gm, '');
-  write(root, closed, withProof(passingPlan(older)).replace('Phase lifecycle: active', 'Phase lifecycle: completed'));
+  write(root, closed, unsealedLegacyWithProof());
   git('add', '.'); git('commit', '-qm', 'original closeout');
   const revision = git('rev-parse', 'HEAD');
   const draft = phasePlanFixture().replace('Scope rows: REQ-1', 'Prerequisite checklists: ["' + closed + '"]\nScope rows: REQ-1');
@@ -3581,7 +3591,7 @@ test('a legacy prerequisite of unverified origin needs a recorded migration deci
   const token = recorded.stdout.match(/^confirmation_required: ([a-f0-9]{16}) legacy prerequisite docs\/phases\/PHASE1\.md/m)[1];
   const accepted = check(decision, '--user-confirmed=' + token);
   assert.equal(accepted.status, 0, accepted.stdout);
-  assert.match(accepted.stdout, /legacy \(unsealed\), origin accepted by a user-confirmed migration decision/);
+  assert.match(accepted.stdout, /^prerequisite: docs\/phases\/PHASE1\.md: legacy \(unsealed\), accepted by a user-confirmed migration decision/m);
 
   // The decision covers the archived revision only.
   writeFileSync(path.join(root, closed), readFileSync(path.join(root, closed), 'utf8') + '\nEdited later.\n');
@@ -4599,4 +4609,184 @@ test('dev.11 progress tables and nested sections require actual current content'
     const audit = run(validator, root, '--strict');
     assert.equal(audit.status, accepted ? 0 : 1, text + audit.stdout);
   }
+});
+
+// ---- 2.4.0-dev.12 regressions ----
+
+function historicalOrigin(annotated = false) {
+  const row = 'Readiness (AMEND-034)';
+  const reference = annotated ? 'Readiness (AMEND-034 \u2014 the pre-load half)' : row;
+  const draft = phasePlanFixture().replace(impactFixture, '')
+    .replace(/^Delivery format:.*\nAffected closed deliveries:.*\n/m, '')
+    .replace('| REQ-1 |', '| ' + row + ' |')
+    .replace(/- \[ \] Implementation complete\.[\s\S]*?## 10\./,
+      'Historical implementation and acceptance in sections 1-2.\n- Requirement rows: ' + reference +
+      '\n- [ ] Optional live staging.\n\n## 10.')
+    .replace(/Phase lifecycle: active[\s\S]*/, 'Phase lifecycle: completed\n\n| Item | Result |\n|---|---|\n| Readiness | Verified |\n');
+  return passingPlan(draft).replace('Status: PASS', 'Status: PASS_WITH_WARNINGS')
+    .replace('Non-blocking warnings: none', 'Non-blocking warnings: Staging deferred');
+}
+
+function originFixture(archives, extraFiles = {}) {
+  const root = createValidProject();
+  const active = 'docs/phases/CHANGE-correction.md';
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  for (const [file, contents] of Object.entries({ ...archives, ...extraFiles })) write(root, file, contents);
+  git('add', '.');
+  git('commit', '-qm', 'Historical completion');
+  const revision = git('rev-parse', 'HEAD');
+  const paths = Object.keys(archives);
+  const decisions = Object.fromEntries(paths.map(name => [name, { revision, 'accepted by': 'Fixture owner' }]));
+  const prepare = (fields = {}, origins = paths) => {
+    const metadata = { 'Affected closed deliveries': origins, ...fields };
+    const draft = phasePlanFixture().replace('Affected closed deliveries: []',
+      Object.entries(metadata).map(([key, value]) => key + ': ' + JSON.stringify(value)).join('\n'))
+      .replace('SPEC heading Product behavior', origins.join(', ') + ' from src/lib.rs READY');
+    write(root, active, pinnedPlan(root, active, passingPlan(draft)));
+  };
+  const check = (...tokens) => run(phaseState, active, '--repository', root, '--check',
+    ...tokens.map(token => '--user-confirmed=' + token));
+  return { root, revision, paths, decisions, prepare, check };
+}
+
+test('dev.12 legacy migration confirmations and notices are specific to each role', () => {
+  const file = 'docs/phases/PHASE1.md';
+  const { paths, decisions, prepare, check } = originFixture({ [file]: unsealedLegacyWithProof() });
+  const fields = { 'Legacy migration decision': decisions };
+  const dependent = { ...fields, 'Prerequisite checklists': paths };
+  const required = result => {
+    assert.equal(result.status, 1, result.stdout);
+    const tokens = [...result.stdout.matchAll(/^confirmation_required: ([a-f0-9]{16}) /gm)];
+    assert.equal(tokens.length, 1, result.stdout);
+    return tokens[0][1];
+  };
+  prepare(fields);
+  const origin = required(check());
+  prepare(dependent, []);
+  const prerequisite = required(check());
+  assert.notEqual(origin, prerequisite);
+  assert.equal(required(check(origin)), prerequisite);
+  const accepted = check(prerequisite);
+  assert.equal(accepted.status, 0, accepted.stdout);
+  assert.match(accepted.stdout, /^prerequisite: docs\/phases\/PHASE1\.md: legacy/m);
+  prepare(dependent);
+  assert.equal(required(check(origin)), prerequisite);
+  prepare(fields);
+  assert.equal(required(check(prerequisite)), origin);
+  const attributed = check(origin);
+  assert.equal(attributed.status, 0, attributed.stdout);
+  assert.match(attributed.stdout, /^affected_origin: docs\/phases\/PHASE1\.md: legacy .*historical attribution only/m);
+  assert.doesNotMatch(attributed.stdout, /^prerequisite:/m);
+});
+
+test('dev.12 historical origins require a revision-specific decision and per-run confirmation for each file', () => {
+  const first = 'docs/phases/PHASE1.md', second = 'docs/phases/PHASE2.md';
+  const archives = { [first]: historicalOrigin(), [second]: historicalOrigin(true) };
+  assert.equal(phasePlanState(archives[first]).validationConsistent, true);
+  assert.match(phasePlanState(archives[second]).matrixIssues.join('\n'), /unknown requirement row/);
+  const { root, revision, decisions, prepare, check } = originFixture(archives);
+  prepare();
+  const missing = check();
+  assert.equal(missing.status, 1);
+  const issues = missing.stdout.split('\n').filter(line => line.startsWith('matrix_issue:'));
+  assert.equal(issues.length, 2, missing.stdout);
+  for (const [i, name] of [first, second].entries()) {
+    assert.ok(issues[i].includes(name) && issues[i].includes(revision), issues[i]);
+    assert.match(issues[i], /Legacy migration decision/);
+  }
+  prepare({ 'Legacy migration decision': decisions });
+  const pending = check();
+  assert.equal(pending.status, 1);
+  const tokens = [...pending.stdout.matchAll(/^confirmation_required: ([a-f0-9]{16}) legacy affected origin /gm)].map(m => m[1]);
+  assert.equal(new Set(tokens).size, 2, pending.stdout);
+  assert.doesNotMatch(pending.stdout, /passes its original closeout checks/);
+  assert.equal(check(tokens[0]).status, 1);
+  const accepted = check(...tokens);
+  assert.equal(accepted.status, 0, accepted.stdout);
+  assert.doesNotMatch(accepted.stdout, /^matrix_issue:/m);
+  assert.match(accepted.stdout, /implementation_ready: true/);
+  assert.equal(check().status, 1);
+  for (const [file, original] of Object.entries(archives)) assert.equal(readFileSync(path.join(root, file), 'utf8'), original);
+  write(root, first, archives[first] + '\nLater edit.\n');
+  const changed = check(...tokens);
+  assert.equal(changed.status, 1);
+  assert.match(changed.stdout, /Cannot establish unchanged first completed Git revision/);
+});
+
+test('dev.12 a decision cannot override broken validation, lifecycle, or an incomplete seal', () => {
+  const original = historicalOrigin(true);
+  const cases = [
+    [original.replace('Historical implementation', 'Altered implementation'), /digest/i],
+    [original.replace(/^Specification basis:.*\n/m, ''), /Specification basis/],
+    [original + '\n## Phase plan validation\n', /validation block/i],
+    [original.replace('Blocking findings: none', 'Blocking findings: unresolved'), /Blocking findings/],
+    [original.replace('Status: PASS_WITH_WARNINGS', 'Status: FAIL'), /status/i],
+    [original.replace('Staging deferred', 'none'), /warnings/i],
+    [original.replace('lifecycle: completed', 'lifecycle: active'), /lifecycle/i],
+    [original.replace('Phase lifecycle: completed', ''), /lifecycle/i],
+    [original + 'Archive seal: pending\n', /seal|closeout/i],
+  ];
+  const archives = Object.fromEntries(cases.map(([body], i) => ['docs/phases/PHASE' + (i + 1) + '.md', body]));
+  const { paths, decisions, prepare, check } = originFixture(archives);
+  prepare({ 'Legacy migration decision': decisions });
+  const result = check();
+  assert.equal(result.status, 1);
+  assert.doesNotMatch(result.stdout, /^confirmation_required:|Unchecked work package/m);
+  const issues = result.stdout.split('\n').filter(line => line.startsWith('matrix_issue:'));
+  assert.equal(issues.length, paths.length, result.stdout);
+  for (const [i, name] of paths.entries()) {
+    assert.ok(issues[i].includes(name), issues[i]);
+    assert.match(issues[i], cases[i][1]);
+  }
+});
+
+test('dev.12 prerequisites, dual-role checklists and verified dev.2 origins still require legacy closeout proof', () => {
+  const file = 'docs/phases/PHASE1.md', body = historicalOrigin(true);
+  const log = 'docs/closeout.md';
+  const { paths, decisions, prepare, check } = originFixture({ [file]: body }, {
+    [log]: 'Plugin version: 2.4.0-dev.2\nChecklist: ' + file + '\nValidated plan digest: ' + planDigest(body) + '\nCloseout result: PASS\n',
+  });
+  const expectStrict = result => {
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /Legacy closeout evidence incomplete/);
+    assert.doesNotMatch(result.stdout, /^confirmation_required:/m);
+  };
+  for (const origins of [[], paths]) {
+    prepare({ 'Prerequisite checklists': paths, 'Legacy migration decision': decisions }, origins);
+    expectStrict(check());
+  }
+  prepare({ 'Legacy closeout evidence': { [file]: log }, 'Legacy migration decision': decisions });
+  expectStrict(check());
+  const pinned = originFixture({ [file]: body }, {
+    'package.json': JSON.stringify({ devDependencies: { 'intent-layer-omp': '2.4.0-dev.2' } }),
+  });
+  pinned.prepare({ 'Legacy migration decision': pinned.decisions });
+  expectStrict(pinned.check());
+});
+
+test('dev.12 affected v3 seals and open work-package mappings stay strict', () => {
+  const root = createValidProject();
+  const closed = 'docs/phases/PHASE1.md', active = 'docs/phases/CHANGE-correction.md';
+  const proven = withProofBasis(root, closed, withProof(pinnedPlan(root, closed, passingPlan(phasePlanFixture()))));
+  const sealed = sealCompleted(proven.replace('lifecycle: active', 'lifecycle: completed'));
+  const plan = phasePlanFixture().replace('Affected closed deliveries: []', 'Affected closed deliveries: ["' + closed + '"]')
+    .replace('SPEC heading Product behavior', closed + ' from src/lib.rs READY');
+  write(root, active, pinnedPlan(root, active, passingPlan(plan)));
+  const check = () => run(phaseState, active, '--repository', root, '--check');
+  write(root, closed, sealed);
+  assert.equal(check().status, 0);
+  for (const damaged of [sealed.replace('READY observed', 'edited'), sealed.replace(/^Archive seal:.*\n/m, '')]) {
+    write(root, closed, damaged);
+    const result = check();
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.stdout, /Legacy migration decision|confirmation_required:/);
+  }
+  const open = passingPlan(plan.replace('Requirement rows: REQ-1', 'Requirement rows: REQ-1 (the pre-load half)'));
+  assert.equal(phasePlanState(open).implementationReady, false);
+  assert.match(phasePlanState(open).matrixIssues.join('\n'), /unknown requirement row/);
 });

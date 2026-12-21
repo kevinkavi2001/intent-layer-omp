@@ -654,47 +654,50 @@ function currentProof(repository, content, modern) {
   }
 }
 
-function prerequisiteIssues(repository, checklist, prerequisites, config, specification, evidence, notices, migration, confirmations) {
-  if (!prerequisites) return []; // Invalid field syntax is already a plan issue.
+function relatedChecklistIssues(paths, role, { repository, checklist, config, specification, evidence, notices, migration, confirmations }) {
+  if (!paths) return []; // Invalid field syntax is already a plan issue.
+  const origin = role === 'affected_origin';
+  const label = origin ? 'affected' : 'prerequisite';
   const issues = [];
-  for (const name of prerequisites) {
+  for (const name of paths) {
     const file = path.resolve(repository, name);
     if (ownerPathIssues(repository, config, specification, file).length) {
-      issues.push('Unsafe prerequisite checklist: ' + name);
+      issues.push('Unsafe ' + label + ' checklist: ' + name);
       continue;
     }
     if (!existsSync(file)) {
-      issues.push('Missing prerequisite checklist: ' + name);
+      issues.push('Missing ' + label + ' checklist: ' + name);
       continue;
     }
     if (path.relative(realpathSync(checklist), realpathSync(file)) === '') {
-      issues.push('A delivery cannot require its own checklist: ' + name);
+      issues.push('A delivery cannot ' + (origin ? 'correct' : 'require') + ' its own checklist: ' + name);
       continue;
     }
     const content = readFileSync(file, 'utf8');
-    const history = checklistHistory(repository, file);
     const archive = phasePlanState(content, name);
-    if (!archive.modern && !archive.archiveConsistent && archive.lifecycle === 'completed' &&
-        !/^Archive seal:/im.test(withoutFencedBlocks(h2Section(content, 'completion evidence') || ''))) {
-      const legacy = legacyArchive(repository, file, name, content, archive, history, evidence?.[name], migration?.[name]);
+    if (origin && archive.lifecycle !== 'completed') {
+      issues.push(name + ': Phase lifecycle must be completed (found ' + archive.lifecycle + ')');
+      continue;
+    }
+    const history = checklistHistory(repository, file);
+    if (!archive.modern && archive.lifecycle === 'completed' && !/^Archive seal:/im.test(withoutFencedBlocks(content))) {
+      const legacy = legacyArchive(repository, file, name, content, archive, history, evidence?.[name], migration?.[name], role);
       if (legacy.issue) issues.push(name + ': ' + legacy.issue);
       else if (legacy.confirmation) confirmations.push(legacy.confirmation);
-      else notices.push(name + ': legacy (unsealed), verified 2.4.0-dev.2 closeout');
+      else notices.push(role + ': ' + name + ': legacy (unsealed), verified 2.4.0-dev.2 closeout');
       continue;
     }
     if (!archive.archiveConsistent ||
       historyIssues(content, history.completed).length || evidenceRevisionIssues(repository, content).length) {
-      issues.push('Prerequisite must have a completed checklist with valid closeout evidence: ' + name);
+      issues.push(origin ? name + ': Invalid archive seal, closeout evidence or Git history'
+        : 'Prerequisite must have a completed checklist with valid closeout evidence: ' + name);
     }
   }
   return issues;
 }
 
-function legacyArchive(repository, file, name, content, archive, history, evidenceFile, decision) {
-  const failures = completionIssues(content, archive.matrix, true);
-  if (!archive.validationConsistent || failures.length) {
-    return { issue: 'Legacy closeout evidence incomplete: ' + (failures[0] || 'invalid plan validation or digest') };
-  }
+function legacyArchive(repository, file, name, content, archive, history, evidenceFile, decision, role) {
+  const origin = role === 'affected_origin';
   if (!unchangedSinceCompletion(repository, file, history)) return { issue: 'Cannot establish unchanged first completed Git revision' };
   const manifest = revisionText(repository, history.revision, path.join(repository, 'package.json'));
   let pinned = false;
@@ -710,21 +713,37 @@ function legacyArchive(repository, file, name, content, archive, history, eviden
       validationField(record,'Checklist') === history.name && validationField(record,'Validated plan digest') === archive.digest &&
       validationField(record,'Closeout result') === 'PASS');
   }
+  // A historical origin identifies the work being corrected. Only a dependency
+  // or a verified dev.2 closeout must also satisfy the dev.2 delivery format.
+  if (pinned || !origin) {
+    const failures = completionIssues(content, archive.matrix, true);
+    if (!archive.validationConsistent || failures.length) {
+      return { issue: 'Legacy closeout evidence incomplete: ' + (failures[0] || 'invalid plan validation or digest') };
+    }
+  } else if (archive.validationBlockIssue) {
+    return { issue: 'Invalid legacy validation block: ' + archive.validationBlockIssue };
+  }
   const problems = evidenceRevisionIssues(repository,content);
   if (pinned || problems.length) return { issue: problems[0] };
   // Without closeout-era version evidence the remaining uncertainty is a decision for
-  // the user: bind it to the exact first completed revision and to the person accepting it.
+  // the user. Approval for historical attribution cannot authorize a dependency.
   const revision = typeof decision?.revision === 'string' ? decision.revision.trim().toLowerCase() : '';
   const acceptedBy = typeof decision?.['accepted by'] === 'string' ? decision['accepted by'].trim() : '';
   if (!/^[a-f0-9]{7,64}$/.test(revision) || !history.revision.startsWith(revision) || !concrete(acceptedBy)) {
+    if (origin) return { issue: 'Legacy affected origin has an intact validation block and is unchanged since first completion at ' +
+      history.revision + '. Historical closeout proof is unverified. A Legacy migration decision for this revision is required in the follow-up plan' };
     return { issue: 'Legacy-compatible, origin unverified: its original closeout checks pass and Git shows it unchanged since first completion at ' +
       history.revision + '. Provide the closeout-era version pin or Legacy closeout evidence path, or record a Legacy migration decision for that revision in the dependent plan' };
   }
   return { confirmation: {
-    token: createHash('sha256').update(JSON.stringify(['legacy', name, history.revision, sha256(content), acceptedBy])).digest('hex').slice(0, 16),
-    reason: 'legacy prerequisite ' + name + ' passes its original closeout checks and is unchanged since ' + history.revision.slice(0, 12) +
-      ', but the plugin version that closed it is unverified; migration accepted by ' + acceptedBy,
-    notice: name + ': legacy (unsealed), origin accepted by a user-confirmed migration decision',
+    token: createHash('sha256').update(JSON.stringify(['legacy', role, name, history.revision, sha256(content), acceptedBy])).digest('hex').slice(0, 16),
+    reason: origin
+      ? 'legacy affected origin ' + name + ' has intact validation and is unchanged since ' + history.revision.slice(0, 12) +
+        '. Historical closeout proof is unverified. Accepted as an origin only by ' + acceptedBy
+      : 'legacy prerequisite ' + name + ' passes its original closeout checks and is unchanged since ' + history.revision.slice(0, 12) +
+        ', but the plugin version that closed it is unverified; migration accepted by ' + acceptedBy,
+    notice: role + ': ' + name + ': legacy (unsealed), accepted by a user-confirmed migration decision' +
+      (origin ? ' for historical attribution only' : ''),
   } };
 }
 
@@ -1453,16 +1472,18 @@ export function phasePlanState(content, file = '', { closing = false, repository
   if (modern || recovering) proofIssues.push(...outcomeIssues(content, validatedAt, {
     legacy: recovering, frozen, today: closing ? today : undefined,
   }));
-  const validationConsistent =
-    blocks.length === 1 &&
-    headingIssues.length === 0 &&
-    fieldIssues.length === 0 &&
-    acceptedStatus &&
-    digestMatches &&
-    validationFieldsComplete &&
-    noBlockingFindings &&
-    warningsMatchStatus && issues.length === 0;
+  let validationBlockIssue;
+  if (blocks.length !== 1) validationBlockIssue = 'Expected one validation block, found ' + blocks.length;
+  else if (headingIssues.length) validationBlockIssue = 'Invalid validation heading: ' + headingIssues[0];
+  else if (fieldIssues.length) validationBlockIssue = fieldIssues[0];
+  else if (!acceptedStatus) validationBlockIssue = 'Unaccepted validation status: ' + status;
+  else if (!digestMatches) validationBlockIssue = 'Validated plan digest does not match plan content';
+  else if (!validationFieldsComplete) validationBlockIssue = 'Incomplete validation fields';
+  else if (!noBlockingFindings) validationBlockIssue = 'Blocking findings must be none';
+  else if (!warningsMatchStatus) validationBlockIssue = 'Non-blocking warnings do not match validation status';
+  const validationConsistent = !validationBlockIssue && issues.length === 0;
   return {
+    validationBlockIssue,
     modern, migrationNeeded, affected, lifecycle, today, baselineProblem, matrix, proofIssues, matrixIssues: issues, validationConsistent, prerequisites,
     digest,
     blocks,
@@ -1552,14 +1573,17 @@ function main() {
     state.matrixIssues.push(...exitGates(content, new Set(matrixRows(state.matrix).map(row => row[0])), false).issues);
     if (!options.printBasis) {
       state.matrixIssues.push(...(state.reviewIssues || []));
-      const origins = state.affected?.paths.filter(name => !state.prerequisites?.includes(name)) || [];
+      // A dual-role checklist must meet the stricter prerequisite rules.
+      const origins = state.affected?.paths.filter(name => !state.prerequisites?.includes(name));
       const plan = normalizedPlanContent(content);
-      state.matrixIssues.push(...prerequisiteIssues(options.repository, options.file, origins, config, spec,
-        jsonField(plan, 'Legacy closeout evidence'), notices, jsonField(plan, 'Legacy migration decision'), state.confirmations)
+      const related = {
+        repository: options.repository, checklist: options.file, config, specification: spec, notices,
+        evidence: jsonField(plan, 'Legacy closeout evidence'), migration: jsonField(plan, 'Legacy migration decision'),
+        confirmations: state.confirmations,
+      };
+      state.matrixIssues.push(...relatedChecklistIssues(origins, 'affected_origin', related)
         .map(issue => 'Affected closed delivery: ' + issue));
-      state.matrixIssues.push(...prerequisiteIssues(options.repository, options.file, state.prerequisites, config, spec,
-        jsonField(plan, 'Legacy closeout evidence'), notices,
-        jsonField(plan, 'Legacy migration decision'), state.confirmations));
+      state.matrixIssues.push(...relatedChecklistIssues(state.prerequisites, 'prerequisite', related));
       for (const { token, reason, notice } of state.confirmations) {
         if (!options.confirmed.has(token)) {
           state.matrixIssues.push('User confirmation required (' + token + '): ' + reason + '. ' + (confirmationGate
@@ -1617,7 +1641,7 @@ function main() {
   }
   console.log('=== Phase Plan State ===');
   if (state.today) console.log('utc_today: ' + state.today);
-  for (const notice of notices) console.log('prerequisite: ' + notice);
+  for (const notice of notices) console.log(notice);
   console.log(`file: ${options.file}`);
   console.log(`repository: ${options.repository || 'not-specified'}`);
   console.log(`status: ${state.status}`);

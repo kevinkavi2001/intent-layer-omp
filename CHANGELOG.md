@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2.4.0-dev.12 lets a follow-up cite an unsealed historical checklist with intact validation and unchanged Git history after a recorded decision and user confirmation. The helper separates confirmations and notices by role (`affected_origin` or `prerequisite`). Prerequisites and verified dev.2 closeouts still require their existing proof. Completed records stay frozen.
+
 - 2.4.0-dev.11 rejects numerical test-failure summaries while accepting observations about numbered errors and repeated actions. Validate baseline declarations on open plans, preserve sealed history and flag unverified exclusions and reference-only files for manual review. Recognize populated current-progress rows and nested sections.
 
 - 2.4.0-dev.10 accepts negative-path test observations, keeps existing v3 seals verifiable without reinterpreting historical prose and rejects future validation before implementation. Preflight and active checks report `utc_today`.
