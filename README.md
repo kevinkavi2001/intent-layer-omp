@@ -117,9 +117,14 @@ Run setup with the path to your main document, such as '`/intent-layer-omp:inten
 
 **Ready for Phase 2?** Repeat steps 2-5 with `2` as the phase number. If a requirement changes, approve the exact amendment separately and revalidate affected plans.
 
-**How all ten commands fit together**
+### How all ten commands fit together
 
-The numbers match the [command list](#commands). Solid arrows show the usual sequence. Dotted arrows show when to use an optional command and where to continue. For example, if you stop after planning (3), recover your progress (7) before validating the plan (4).
+The numbers match the [command list](#commands).
+
+- **Solid arrows** show the usual sequence.
+- **Dotted arrows** lead to an optional command and back to the main workflow.
+
+For example, if you stop after planning (3), recover your progress (7) before validating the plan (4).
 
 <p align="center">
   <img src="assets/phase-flow.gif" width="720" alt="Research existing code if needed. Supply an approved spec, set up once, then plan, validate, implement and check closeout for each phase. Use recover, amend, update-docs and delegate-task as needed.">
@@ -132,7 +137,7 @@ The numbers match the [command list](#commands). Solid arrows show the usual seq
 OMP can choose models automatically. For more control, assign different models to planning, implementation and review. You can use a single provider or mix models across roles. Examples include **Claude, OpenAI's GPT models, Kimi, DeepSeek, GLM, Grok and Muse**, depending on what you have configured in OMP.
 
 <details>
-<summary><img src="assets/il-yaml.svg" align="absmiddle" alt="View YAML"> &nbsp; <strong>Anthropic starter setup</strong></summary>
+<summary>Show Anthropic setup (YAML)</summary>
 
 This recommended starting configuration for Anthropic users favors quality over cost. Open `/model` in OMP to check available models. Merge the roles you want into `~/.omp/agent/config.yml`. Keep only one `modelRoles` section.
 
@@ -162,12 +167,12 @@ To reduce cost, try a smaller model for `smol` and `widget` first. See [OMP mode
 
 Start with a language server for code navigation. Add one code graph to trace dependencies across files and a memory service if you want to recall decisions across sessions.
 
-[Compare tools and see OMP setup instructions](TOOLS.md). All integrations are optional and configured separately.
+[Compare tools and see setup steps](TOOLS.md). All integrations are optional and configured separately.
 
 <details>
-<summary><img src="assets/il-guide.svg" align="absmiddle" alt="View guide"> &nbsp; <strong>Setup and fixes</strong></summary>
+<summary>Show setup and troubleshooting tips</summary>
 
-### Invocation model
+#### Invocation model
 
 The full skill is not an always-on coding policy. Ordinary work uses short project instructions. Detailed procedures load on demand, which can reduce repeated reading. Token savings vary by task and model.
 
@@ -201,17 +206,19 @@ Run `npm test` in this repository. The OMP discovery test is in `tests/omp-comma
 
 ## <a name="help-and-feedback"></a><img src="assets/il-help.svg" alt="Help and feedback">
 
-[Report a bug](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=bug_report.yml) &nbsp; / &nbsp; [Request a feature](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=feature_request.yml) &nbsp; / &nbsp; [Ask a question](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=question.yml)
+[Report a bug](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=bug_report.yml) / [Request a feature](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=feature_request.yml) / [Ask a question](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=question.yml)
 
 Issues are public. Remove secrets and private project details before sharing logs. Pull requests are limited to collaborators.
 
 <details>
-<summary><img src="assets/il-credits.svg" align="absmiddle" alt="View credits"> &nbsp; <strong>License and sources</strong></summary>
+<summary>Show credits and license</summary>
 
 Adapted from [Crafter Station's Intent Layer](https://github.com/crafter-station/skills/tree/main/context-engineering/intent-layer), with delegation ideas from [Superpowers](https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md) and debugging ideas from [Fablize](https://github.com/fivetaku/fablize). Kavash Spec Kit is a private, optional skill for writing specifications.
 
 [MIT license](LICENSE) &nbsp; / &nbsp; [Artwork credits](TOOLS.md#artwork)
 
 </details>
+
+---
 
 Maintained by [Kavin](https://github.com/kevinkavi2001) &nbsp; / &nbsp; Independent community plugin for Oh My Pi
