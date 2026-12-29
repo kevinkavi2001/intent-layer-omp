@@ -1,727 +1,1264 @@
 # Intent Layer OMP 2.4.0-dev.14
 
-Supported OMP baseline: **18.1.18**. Runtime target for this development build is **OMP 19.7.0** with **Node 24.19.0**. Recheck runtime discovery on upgrades.
+<div align="center">
 
-Development version: includes the approval-gated amendment workflow, definition-aware requirement routing, mandatory closeout checks, bounded recovery and task suspension. The latest tagged release remains 2.3.0; this development version has no release tag.
+  <img src="https://img.shields.io/badge/INTENT-LAYER-7C3AED?style=for-the-badge&labelColor=1E293B" height="42" alt="Intent Layer" />
+  <img src="https://img.shields.io/badge/OH_MY_PI-0891B2?style=for-the-badge" height="42" alt="Oh My Pi" />
 
-Intent Layer OMP sets up and maintains a clean, progressively loaded repository context for [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi).
+  <h3>Give your AI coding agent a better understanding of your project.</h3>
 
-Version 2 adds a complete generic spec-first delivery workflow:
+  <p>
+    Organize project knowledge. Reduce unnecessary context consumption.<br>
+    Preserve progress across sessions. Keep implementation aligned with your requirements.
+  </p>
 
-```text
-approved specification
-  -> OMP intent and docs setup
-  -> brownfield current-state research when needed
-  -> one phase requirement/implementation checklist
-  -> formal phase-plan validation
-  -> implementation and tests
-  -> evidence-based phase closeout
-  -> next phase when requested
+  <a href="https://github.com/can1357/oh-my-pi">
+    <img src="https://img.shields.io/badge/Built_for-Oh_My_Pi-7C3AED?style=flat-square&logo=github&logoColor=white" alt="Oh My Pi" />
+  </a>
+  <a href="https://nodejs.org/">
+    <img src="https://img.shields.io/badge/Node.js-18%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 18+" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-2563EB?style=flat-square" alt="MIT License" />
+  </a>
+  <a href="CHANGELOG.md">
+    <img src="https://img.shields.io/badge/Channel-Development-EA580C?style=flat-square" alt="Development" />
+  </a>
+  <img src="https://img.shields.io/badge/Dependencies-0-16A34A?style=flat-square" alt="Zero npm dependencies" />
+
+  <br><br>
+
+  <a href="#quick-start"><strong>Quick Start</strong></a> &nbsp; | &nbsp;
+  <a href="#features"><strong>Features</strong></a> &nbsp; | &nbsp;
+  <a href="#commands"><strong>Commands</strong></a> &nbsp; | &nbsp;
+  <a href="#frequently-asked-questions"><strong>FAQ</strong></a> &nbsp; | &nbsp;
+  <a href="https://github.com/kevinkavi2001/intent-layer-omp/issues/new/choose"><strong>Get Help</strong></a>
+
+</div>
+
+---
+
+## What is Intent Layer OMP?
+
+**Intent Layer OMP** is an open-source plugin and skill for [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi), an AI coding agent.
+
+It helps your coding agent understand what you are building, what has already been completed, what remains unfinished, and which requirements it must follow.
+
+As your project grows, your AI agent may spend increasing amounts of time and tokens reading documentation, rediscovering previous decisions, or recovering from interrupted sessions.
+
+Intent Layer organizes that information so your agent can retrieve the relevant parts when needed.
+
+> [!TIP]
+> Think of Intent Layer as an organized project handbook for your AI coding agent. It tells the agent where to find information, which instructions to follow, and how to continue unfinished work.
+
+---
+
+## Why use Intent Layer?
+
+Have you ever experienced any of these problems while using an AI coding agent?
+
+- Your agent forgets important instructions during long conversations.
+- You repeatedly explain your project after starting a new session.
+- Your agent reads hundreds of unnecessary files before making a small change.
+- Your subscription usage limits are exhausted sooner than expected.
+- Your agent introduces features you never requested.
+- Your agent claims a task is complete without properly testing it.
+- Multiple AI agents perform overlapping work.
+- Your agent struggles to continue after context compaction or an interruption.
+
+Intent Layer is designed to address these problems.
+
+| Common problem | How Intent Layer helps |
+|---|---|
+| Excessive context consumption | Loads relevant documentation progressively |
+| Forgotten project requirements | Maintains persistent project instructions |
+| Interrupted coding sessions | Provides structured recovery checkpoints |
+| Unnecessary implementation changes | Checks work against approved requirements |
+| Incomplete implementation | Tracks individual requirements and their evidence |
+| Repeated debugging failures | Introduces progressive debugging and retry safeguards |
+| Conflicting documentation | Assigns each piece of information a primary location |
+| Uncoordinated subagents | Divides independent tasks with clear responsibilities |
+| Unexpected specification changes | Requires explicit approval for specification amendments |
+
+---
+
+## Features
+
+### 🧠 Intelligent context management
+
+Your coding agent receives a compact overview of the project and retrieves additional information as needed.
+
+Instead of routinely loading every specification, design document and historical decision, the agent is guided toward the information relevant to the current task.
+
+- Progressive context loading
+- Targeted documentation retrieval
+- Compact project instructions
+- Reduced duplication
+- Context budget recommendations
+
+### ⚡ Token efficiency
+
+Intent Layer is designed to reduce unnecessary token consumption by limiting repetitive research and irrelevant context.
+
+- Reuses information already available in the session.
+- Avoids routinely loading completed project history.
+- Retrieves relevant specification sections.
+- Keeps unnecessary subagent details out of the main conversation.
+- Separates permanent instructions from temporary progress information.
+
+> [!NOTE]
+> Actual token savings depend on the project, model, workload, caching behavior and configuration. Intent Layer does not guarantee a particular percentage of savings or subscription cost.
+
+### 🔄 Session continuity
+
+Continue working after an interruption without having to explain your entire project again.
+
+Intent Layer supports recovery after:
+
+- Starting a new conversation
+- Context compaction
+- Subscription usage limits
+- Unexpected application shutdowns
+- Switching between development sessions
+- Handing work over to another agent
+
+Recovery checks the current repository state before continuing previously authorized work.
+
+### 📋 Specification-driven development
+
+Define what your software should do before implementation begins.
+
+Intent Layer helps organize approved requirements into manageable development phases, implementation checklists and validation steps.
+
+Each phase can include:
+
+- Requirements
+- Implementation tasks
+- Dependencies
+- Testing requirements
+- Expected outcomes
+- Completion evidence
+
+### 🛡️ Specification protection
+
+Your approved product specification remains protected throughout development.
+
+If implementation requires a change to an approved requirement, Intent Layer identifies the affected requirement and requests your approval before amending it.
+
+You remain in control of product decisions.
+
+### 🔍 Evidence-based verification
+
+Intent Layer requires evidence before a development phase can be considered complete.
+
+Depending on the task, verification may include:
+
+- Automated tests
+- Build checks
+- Runtime observations
+- Real-world functionality checks
+- Failure and recovery testing
+- Requirement-level verification
+
+Missing evidence is reported as an outstanding requirement.
+
+### 🤝 Multi-agent coordination
+
+When work can be divided safely, Intent Layer supports delegation to independent subagents.
+
+Each subagent receives a focused task with relevant instructions and clearly defined responsibilities.
+
+The main agent remains responsible for integration, shared components and final verification.
+
+### 🧩 Language and framework independence
+
+Intent Layer adapts to the existing structure and development tools of your project.
+
+It is designed to work with projects written in languages such as:
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/JavaScript-323330?style=flat-square&logo=javascript&logoColor=F7DF1E" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Rust-292929?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
+  <img src="https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go" />
+  <img src="https://img.shields.io/badge/C%2B%2B-00599C?style=flat-square&logo=cplusplus&logoColor=white" alt="C++" />
+  <img src="https://img.shields.io/badge/Java-E76F00?style=flat-square&logo=openjdk&logoColor=white" alt="Java" />
+  <img src="https://img.shields.io/badge/.NET-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET" />
+</p>
+
+Your project can use its existing programming language, build system, package manager and testing framework.
+
+---
+
+## Quick Start
+
+### 1. Requirements
+
+Before installing Intent Layer, make sure you have the following.
+
+| Requirement | Details |
+|---|---|
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | Installed and working |
+| [Node.js](https://nodejs.org/) | Version 18 or newer |
+| Project folder | A new or existing software project |
+| AI model | Any suitable model configured in OMP |
+
+Check your installed versions using your terminal.
+
+```bash
+omp --version
+node --version
 ```
 
-It is designed for any OMP project: web app, browser extension, API, CLI, mobile app, game, library, monorepo, or another codebase. It contains no project-specific architecture, framework, test command, phase name, agent, path, or product requirement.
-Target project does not need Node.js, npm, JavaScript, or TypeScript. Intent Layer first detects repository's actual languages, manifests, build/package/task runners, test framework, CI gates, paths, and commands. Rust, Python, Go, JVM, .NET, native, functional, scripting, mixed-language, and other ecosystems keep their own conventions.
+> [!IMPORTANT]
+> Node.js is required to run Intent Layer's internal tools. Your own project can use any programming language and does not need npm or a package.json file.
 
-## What problem it solves
+### 2. Install the plugin
 
-Coding agents need durable project intent, but putting everything in one `AGENTS.md` causes:
-
-- large context loaded on every task;
-- copied facts with several conflicting owners;
-- old progress and test results presented as current;
-- a product specification slowly turning into a progress log;
-- agents reading every document before a small edit;
-- child agents filling the main session with implementation detail;
-- phase plans that invent requirements or drift from the approved specification.
-
-Intent Layer gives each fact one owner and teaches OMP to load only the owner needed for the current task.
-
-Version 2.3.0 adds proportional runtime observation, progressive debugging for uncertain or high-risk failures, and a repeated-failure guard. It also hardens fenced phase validation, nested `.omp/` detection, sticky-rule reporting, and project-ancestor path checks.
-
-Version 2.2.0 added provider-neutral brownfield research, a required requirement-closure matrix, formal plan validation against current repository reality, requirement-level completion proof, and hardened OMP command/script/context integration. Unified specifications and Kavash-compatible coordinated modular specification sets remain first-class routing profiles. The current workflow also includes an agent-owned specification-impact gate and an approval-gated amendment command: the agent decides whether an unexpected implementation change needs a spec amendment, while the user approves only the underlying product decision and exact proposed diff.
-
-## Important boundaries
-
-Intent Layer OMP does **not**:
-
-- write the product specification;
-- install or configure MCP servers, code graphs, LSP servers, memory systems, model providers, API keys, credentials, telemetry, CI services, or other external tools;
-- replace source inspection, tests, LSP, or a configured graph tool;
-- infer target language, filenames, package manager, build system, test framework, or commands from plugin's Node.js implementation or examples;
-- implement product features during setup;
-- create one `AGENTS.md` in every directory;
-- require Git worktrees, commit-per-task, TDD ordering, or reviewer agents after every edit.
-
-Set external systems up separately if wanted. Intent Layer follows existing repository instructions for systems already configured by the user.
-
-At first use, pre-v3 open plans need formal revalidation with the approved scope source and independently enumerated row labels. New closeouts record the integrated verdict, an amendment approval locator when applicable, and a v3 archive seal. The proof basis binds the approved plan and canonical section pins to the recorded proof and tested-file fingerprint. Existing v1 and v2 archive seals keep their original formats. Preserve unsealed historical checklists. Custom checklist paths can be registered in the project intent-layer config's `checklists` array, or audited individually with `--checklist=<path>`.
-
-The skill is a compact router: commands own procedures, and references load only for the current step. Resolve installed helper paths with OMP's native `realpath` or trusted skill attribution, then pass the physical paths to Node. Literal `skill://` arguments are not translated for external Node processes on OMP 18.10.4; an attributed file export can supply a byte-preserving copy. Raw repository token estimates exclude effective imports, provider guidance, memory, and loaded workflow references. Adoption audits distinguish structural checks from actual prompt observation through the audited RPC session's `get_state.systemPrompt` or an existing extension's `ctx.getSystemPrompt()`; without either, report `effective_prompt: unverified`. A standalone provider-managed root `AGENTS.md` needs a targeted route because `.omp/AGENTS.md` wins at the same depth.
-
-Research does not require adoption files or structural validation. Status/evidence-only updates verify changed facts; context validation applies when structure, routing, owners, or links change. Active plans distinguish baseline observations from safe, possibly absent planned targets. Approved source transitions do not invalidate their own baseline. Completed plans retain immutable evidence revisions; unavailable historical verification is reported rather than silently rewritten. Scoped package/Cargo/Make/Just commands are checked in their selected directory; native `bun test` needs no package script. Unsupported shell/selector forms remain explicitly unverified for semantic review.
-
-## Invocation model
-
-Reuse the current repository root already injected by OMP. Read it again only if missing, from another repository, or potentially changed; still load applicable local nodes and current truth owners when needed.
-
-Keep the plugin installed globally, but use it on demand. The full skill is not an always-on coding policy: OMP should load it only when the user invokes a bundled command or explicitly asks to set up, audit, or maintain an Intent Layer repository.
-
-The setup command is usually a one-time operation. Brownfield research, phase planning, formal plan validation, implementation, amendment, closeout, recovery, documentation synchronization, and bounded delegation remain explicit commands when that repository uses those workflows. Ordinary coding follows the repository's compact `.omp/AGENTS.md`, sticky rules, and local nodes without loading this full skill. Those small always-loaded surfaces require the agent to classify unexpected implementation changes as `NO_AMENDMENT`, `AMENDMENT_REQUIRED`, or `NEEDS_PRODUCT_DECISION`; they do not embed the full amendment workflow.
-
-Do not copy the skill or command bodies into `.omp/AGENTS.md` or `.omp/RULES.md`, and do not select the skill merely because a task mentions a phase, documentation, `AGENTS.md`, delegation, or context.
-
-## The specification is immutable
-
-Setup never creates, selects, migrates, splits, combines, cleans up, or rewrites the canonical specification. It supports a single approved file, an explicit list of additional Markdown owners or a coordinated modular set whose root manifest declares each module.
-
-After a specification is approved, ordinary setup, phase planning, implementation, tests, closeout, recovery, and documentation updates must not add:
-
-- current execution tracking;
-- implementation updates since a phase or version;
-- completed/current tasks or percentages;
-- blockers or next actions;
-- test, smoke, deployment, or release history;
-- recent implementation discoveries.
-
-Those facts belong in progress, checkpoint, phase, decision, scenario, or history artifacts.
-
-Approved behavior changes only through a separate amendment workflow with:
-
-1. the exact current rule and proposed replacement;
-2. rationale and serious alternatives;
-3. product, technical, security, privacy, cost, operations, migration, test, and documentation impact;
-4. rollout, compatibility, rollback, and recovery plan;
-5. explicit user/reviewer authorization;
-6. a focused canonical revision and renewed readiness validation.
-
-For a modular amendment, the root and all declared modules remain one logical specification. A coordinated revision updates affected modules, registry ownership or dependencies, cross-links, traceability, and the shared spec-set version before it is published.
-
-If code and specification disagree, Intent Layer first classifies a code defect, harmless internal choice, missing/ambiguous requirement, changed product decision, outdated external fact, or stale derived document. It never silently changes canonical requirements to match accidental code.
-
-The user does not classify whether an amendment is needed. The agent reads the exact canonical rule and implementation evidence and returns:
-
-- `NO_AMENDMENT`: continue without interruption for a code correction, harmless internal choice, execution-state update, purely cosmetic expression, or stale derived-document repair.
-- `AMENDMENT_REQUIRED`: stop only affected work, show a focused proposal and exact diff, and ask for approval of the product change and listed files.
-- `NEEDS_PRODUCT_DECISION`: recommend an outcome and ask one concrete product question; never ask the user to decide the documentation treatment.
-
-Implementation and closeout run the gate independently. The second pass catches integrated drift but does not replace classification when the change is first discovered.
-
-These approval and classification rules are instructions followed by the coding agent. They are not filesystem permissions or a hook that intercepts edits. The validator and digest helper detect specific structural problems when run; neither proves semantic correctness nor prevents an agent from skipping a step. Review the proposed amendment and resulting diff.
-
-## Recommended workflow
-
-### Step 1: write and approve the specification
-
-Use Kavash Spec Kit or another rigorous specification workflow. Kavash is compatible but is not bundled or required; publish/install it separately when wanted. Let that workflow choose unified or modular storage from project evidence. Intent Layer does not make or duplicate that decision.
-
-Example request when Kavash is installed:
+Open Oh My Pi and enter the following commands, one at a time.
 
 ```text
-Use Kavash Spec Kit. Interview me until the product and technical specification is implementation-ready. Choose the unified or coordinated modular profile from repository evidence, write and validate the canonical specification, and tell me its root path. Do not implement it.
+/marketplace add kevinkavi2001/intent-layer-omp
 ```
-
-Do not continue to implementation while material requirements or architecture decisions remain unresolved.
-
-### Step 2: set up the Intent Layer
-
-From the target project's OMP session:
 
 ```text
-/intent-layer-omp:intent-layer-setup <canonical-specification-root>
+/marketplace install intent-layer-omp@intent-layer-omp
 ```
-
-Pass `docs/SPEC.md` for the conventional unified profile or a root such as `docs/spec/SPEC.md` for modular mode. The command records a non-default root in `.omp/intent-layer.json`, inspects the actual repository, and creates or reconciles context. It does not overwrite a valid existing roadmap, status system, ADR convention, issue tracker, design source, or phase convention with a duplicate.
-
-### Step 3: research current state when needed
-
-For an established implementation, a bounded read-only pass can recover the current architecture and contracts before planning:
 
 ```text
-/intent-layer-omp:intent-layer-research <current-state question>
+/reload-plugins
 ```
 
-It separates observed source/configuration facts, approved desired behavior, inference, and historical rationale. It does not require a specification for a code-only question and does not create a plan or mutate the repository by default.
+**Restart OMP** after installation to activate the confirmation extension.
 
-### Step 4: create Phase 1 checklist
+<details>
+<summary><strong>Install only for a specific project</strong></summary>
+
+If you prefer to install Intent Layer only in the current project, open OMP in that project's root folder and use the following installation command.
+
+```text
+/marketplace install --scope project intent-layer-omp@intent-layer-omp
+```
+
+Reload the plugins and restart OMP.
+
+Keep the same installation scope when reinstalling.
+
+</details>
+
+<details>
+<summary><strong>Install from a local folder</strong></summary>
+
+Download or clone this repository and add its absolute path.
+
+```text
+/marketplace add <FULL_PATH_TO_INTENT_LAYER_OMP_FOLDER>
+```
+
+```text
+/marketplace install --force intent-layer-omp@intent-layer-omp
+```
+
+```text
+/reload-plugins
+```
+
+Select the repository root containing `.omp-plugin/` and `plugin/`.
+
+Restart OMP after installation.
+
+</details>
+
+### 3. Try it on an existing project
+
+Want to see what Intent Layer does before allowing it to modify your project?
+
+Open OMP in an existing project and run:
+
+```text
+/intent-layer-omp:intent-layer-research Explain how this project works, identify its main components and describe how they interact.
+```
+
+This performs read-only research by default.
+
+You can also ask more specific questions.
+
+```text
+/intent-layer-omp:intent-layer-research How does the authentication system currently work?
+```
+
+```text
+/intent-layer-omp:intent-layer-research Which files control the application's settings?
+```
+
+### 4. Set up your project
+
+If you already have an approved project specification, provide its location.
+
+```text
+/intent-layer-omp:intent-layer-setup docs/SPEC.md
+```
+
+For an existing project without an approved specification, run:
+
+```text
+/intent-layer-omp:intent-layer-setup
+```
+
+Intent Layer will inspect your project, identify existing documentation and organize the appropriate project instructions where safe.
+
+Review the resulting changes before committing them.
+
+> [!IMPORTANT]
+> Intent Layer does not write your initial product specification. You can create one yourself or use a separate specification-writing workflow such as Kavash Spec Kit.
+>
+> An approved specification is required for the complete specification-driven implementation workflow.
+
+---
+
+## How it works
+
+Intent Layer organizes development into a sequence of manageable steps.
+
+```mermaid
+flowchart TD
+    A["Approve your project requirements"]
+    B["Set up Intent Layer"]
+    C["Research existing code when needed"]
+    D["Create a development plan"]
+    E["Validate the plan"]
+    F["Implement and test"]
+    G{"All requirements verified?"}
+    H["Complete the phase"]
+    I["Resolve outstanding work"]
+
+    A --> B
+    B --> C
+    C --> D
+    D --> E
+    E --> F
+    F --> G
+    G -->|Yes| H
+    G -->|No| I
+    I --> F
+
+    style A fill:#6D28D9,color:#fff,stroke:#8B5CF6
+    style B fill:#1D4ED8,color:#fff,stroke:#3B82F6
+    style C fill:#0E7490,color:#fff,stroke:#06B6D4
+    style D fill:#1D4ED8,color:#fff,stroke:#3B82F6
+    style E fill:#6D28D9,color:#fff,stroke:#8B5CF6
+    style F fill:#0E7490,color:#fff,stroke:#06B6D4
+    style G fill:#B45309,color:#fff,stroke:#F59E0B
+    style H fill:#15803D,color:#fff,stroke:#22C55E
+    style I fill:#B91C1C,color:#fff,stroke:#EF4444
+```
+
+---
+
+## Your first development phase
+
+Suppose you are building a browser extension, website or desktop application.
+
+You have already approved the requirements and completed the initial setup.
+
+Here is how you would use Intent Layer.
+
+### Step 1 - Create a development plan
 
 ```text
 /intent-layer-omp:intent-layer-phase 1
 ```
 
-For a new project with no phase convention, the default is:
+The agent creates a checklist covering the requirements, implementation tasks, dependencies and testing procedures for Phase 1.
 
-```text
-docs/PHASE1_IMPLEMENTATION_CHECKLIST.md
-```
-
-The checklist contains exact spec traceability and required closure, a requirement implementation matrix, distinct current evidence and planned targets, shared contracts, work packages, ownership, tests, automated validation, real smoke steps, failure/recovery checks, and closeout evidence. Planning stops before formal validation and coding.
-
-### Step 5: validate the Phase 1 plan
+### Step 2 - Validate the plan
 
 ```text
 /intent-layer-omp:intent-layer-validate-phase-plan 1
 ```
 
-The validator checks matrix completeness, orphan requirements/work packages, current files and symbols, dependency order, tests, smoke proof, and a normalized plan digest. `PASS` or `PASS_WITH_WARNINGS` establishes readiness but does not authorize implementation.
+The agent checks whether the plan covers the approved requirements and matches the current project.
 
-### Step 6: implement Phase 1
+| Result | Meaning |
+|---|---|
+| `PASS` | The plan is ready for implementation |
+| `PASS_WITH_WARNINGS` | The plan is ready with reported warnings |
+| `NOT_VALIDATED` | The plan requires validation |
+| `FAIL` | Outstanding problems must be resolved |
+
+A successful validation does not automatically authorize implementation.
+
+### Step 3 - Implement the phase
 
 ```text
 /intent-layer-omp:intent-layer-implement 1
 ```
 
-The main agent first requires a current passing plan verdict and matching digest. It reuses current exact canonical sections and reads missing closure for each package, owns shared contracts/integration/final proof, and may give a subagent only the relevant matrix rows when at least two slices are genuinely independent.
+The agent implements the authorized work, performs relevant tests and records evidence of completion.
 
-Implementation proof is proportional. Renderable or executable artifacts are run in their natural environment and directly observed once, then rechecked only after a change. Direct failures use the shortest reproduce-fix-verify path; uncertain or repeated failures conditionally load progressive debugging, and the same normalized failure class occurring twice stops silent retries and forces disclosure plus a materially different diagnostic or replan.
+If the approved plan has changed, the agent must revalidate it before continuing.
 
-### Step 7: handle a specification-impact finding when one occurs
-
-Clear `NO_AMENDMENT` work continues automatically. For `AMENDMENT_REQUIRED`, implementation stops only the affected slice and reports a Spec Impact Notice plus `AMEND-<id>`. Run:
-
-```text
-/intent-layer-omp:intent-layer-amend AMEND-<id>
-```
-
-The command begins read-only. It resolves the repository/user-selected available workflow before showing the complete amendment and focused canonical diff, then asks one exact approval question naming that workflow. If none is selected, the bundled authorized-amendment procedure works without an external skill. Only when Kavash is selected and explicitly authorized does the command read `skill://kavash-spec-kit` and use its explicit-amendment route. It never selects Kavash's rewrite or codebase-synchronization modes. If approved, it changes only listed canonical sections, required coordinated modular metadata, and affected downstream owners; then it validates and resets materially affected open plans to `NOT_VALIDATED`. Completed checklists remain historical. Deliver a correction in one open plan whose approved scope covers it. If no open plan covers the work, propose one named follow-up (such as `CHANGE-export-format`) for the affected implementation, consumers and tests. Use its ID for validation, implementation and closeout. Scheduled phases retain their numbers. If an open phase must wait for the follow-up, record the exact path in that phase's `Prerequisite checklists` so the gate can enforce the order. A defect against existing approved behavior uses the same delivery route without a spec amendment. Amendment approval never authorizes implementation.
-
-### Step 8: close Phase 1
-
-If implementation and all required proof complete in the same session, the implementation command can perform closeout. If manual smoke or another proof remains, run:
+### Step 4 - Complete the phase
 
 ```text
 /intent-layer-omp:intent-layer-closeout 1
 ```
 
-A phase closes only after every matrix row becomes a requirement-level proof record backed by fresh automated and real behavior evidence. Missing required proof remains an explicit blocker.
+The agent verifies outstanding requirements and checks the available completion evidence.
 
-### Step 9: start the next phase only when wanted
+If implementation already completed all required verification and closeout, this separate command may be unnecessary.
+
+### Step 5 - Continue to the next phase
+
+When you are ready to begin Phase 2:
 
 ```text
 /intent-layer-omp:intent-layer-phase 2
-/intent-layer-omp:intent-layer-validate-phase-plan 2
-/intent-layer-omp:intent-layer-implement 2
-/intent-layer-omp:intent-layer-closeout 2
 ```
 
-Do not pre-create detailed files for every future phase. Each phase is planned immediately before implementation against the current source and approved spec.
+Repeat the validation, implementation and closeout process for the new phase.
 
-## Install in OMP
+Each phase is planned against the latest project state.
 
-Marketplace installation is the supported distribution contract. The plugin intentionally does not declare OMP's npm/link provider metadata: that provider derives bare commands from filenames, while marketplace installation exposes the namespaced commands documented here. Supporting both would create two incompatible command surfaces.
-
-### Requirements
-
-- Oh My Pi installed and working
-- Node.js 18 or newer to execute bundled plugin scripts
-- A target project opened in OMP
-
-Node.js requirement belongs to plugin tooling only. Target repository may use any language and does not need `package.json` or npm. Plugin has no npm dependencies.
-
-Start OMP at the target repository root when relying on root `.omp/rules/` routers or `.omp/commands/` commands: ordinary project rules, commands, prompts, and extensions are working-directory scoped. Native root/sticky context walks ancestors, and project skills scan ancestors separately. Subtree sessions must explicitly read needed routed files or restart at the root for local commands; do not create nested `.omp/` copies as a workaround.
-
-### Install separately in each project
-
-Start OMP in the target repository. After adding the marketplace, choose `/marketplace install --scope project intent-layer-omp@intent-layer-omp` for project scope. The unscoped examples below use the user installation. Keep the same scope during reinstallation. Restart OMP and run `/intent-layer-omp:intent-layer-setup` in each project where you want adoption. Published installations include only the version available in the chosen marketplace.
-
-Setup uses each repository's existing owners, instructions, validation commands and canonical sources. For multiple independent Markdown sources configure `specificationRoot` and `specificationFiles` (additional repository-relative paths). Exclude indexes and ordinary links. Use a registered modular root on its own. Preserve repositories with no approved spec until the user selects one.
-
-### Version compatibility
-
-Use the same plugin version in the working copy, OMP sessions and CI. Use a full-history checkout in CI for history-dependent audit results. A malformed or duplicate baseline now blocks open plans. Previously sealed checklists remain frozen. Dev.9 can reject valid descriptions of error paths and lacks reference-only input handling. Dev.7 cannot verify v3 archives. Dev.8 cannot verify v3 proofs with the new exclusions and may reject multiline plans. Existing v1, v2 and v3 seals keep their original hashes. Verification checks structured outcomes, date order and integrity for sealed v3 records. Only new closeouts and pending seals are checked for contradictory wording. Never rewrite a frozen checklist to make an older validator accept it.
-
-For an interrupted dev.7 closeout, retain the original completed checklist with its pending seal and proof basis. Verify authorization and the original handoff before resuming closeout. The helper can finish a matching v2 seal. If the evidence is missing or invalid, report the gap and leave the record unchanged.
-
-For an explicit specification set, listing a file does not approve it. For an additional file without recognized approval, use an independent decision naming the affected canonical sections and the scope, with the usual user confirmation. An explicit draft, rejection or conflict blocks delivery.
-
-### Upgrading open work
-
-Leave completed checklists untouched. At first use of a pre-v3 open plan add `Delivery format: v3` and `Affected closed deliveries: []` outside validation and evidence. Fill affected paths or evidence-backed pre-adoption origins separately from prerequisites. Apply the follow-up impact table when required, complete work-package fields, use dash or star checkboxes and formally revalidate. Strict audits list pending migrations for review.
-
-Existing progress documents can use a nonempty `Current phase`, `Current focus` or `Current status` field (plain or bold), a populated table row or a Markdown heading with content, including nested sections. A generic `Status` heading is insufficient. The check applies equally to default and remapped files.
-
-Keep a single `Baseline revision: <commit>` in the plan body when pre-change work is committed. If unavailable, omit the field or write `Baseline revision: unavailable - <specific reason>`. With no Git baseline, the helper names excluded and reference-only files in a `manual_review` note. Check these against pre-work evidence. The note adds no approval step. Only copy the proof and seal fields from standard output.
-
-New closeouts use v3 seals. Use `utc_today` from the owner preflight or active plan check for today's UTC date. Future validation dates block implementation. Indent work-package lists under their field labels. Use `N/A - specific reason` for an inapplicable impact cell while retaining evidence for affected origins. A file mentioned solely as a non-goal can be listed under `Tested inputs.excluded` with an explanation. Use a separate ``- Reference only: `src/legacy.rs` `` line for an unchanged example. Any required use still demands coverage. See the [phase checklist](plugin/skills/intent-layer-omp/references/templates/phase-checklist.md) for the exact JSON. Record actual tested inputs and deletions. Use `PASS: observed result` or `N/A - specific reason` per method with at least one passing method and a current overall PASS. The helper checks dates, file coverage and consistency. It does not run project commands or certify that reported observations are true.
-
-### Option A: install from GitHub
-
-Install from the published repository:
-
-```text
-/marketplace add kevinkavi2001/intent-layer-omp
-/marketplace install intent-layer-omp@intent-layer-omp
-```
-
-Run `/reload-plugins` after installation, then restart OMP once: the plugin's confirmation gate is an extension, and OMP loads extensions at startup.
-
-### Option B: install from a local folder
-
-Use this while developing or before publishing.
-
-The selected folder must directly contain:
-
-```text
-README.md
-package.json
-.omp-plugin/
-plugin/
-```
-
-In OMP:
-
-```text
-/marketplace add <FULL_PATH_TO_INTENT_LAYER_OMP_FOLDER>
-/marketplace install --force intent-layer-omp@intent-layer-omp
-```
-
-Use the full path to the folder containing this README, not its parent and not the inner `plugin/` folder.
-
-Run `/reload-plugins` after a forced reinstall, then restart OMP so the confirmation gate extension reloads.
-
-All bundled workflow commands use the marketplace prefix `/intent-layer-omp:`. Bare filename-derived aliases are not part of the supported interface.
+---
 
 ## Commands
 
-| Command | Purpose | Writes product code? | May edit approved spec? |
-|---|---|---:|---:|
-| `/intent-layer-omp:intent-layer-setup [canonical-specification-root]` | Inspect and create/reconcile context plus docs ownership | No | No |
-| `/intent-layer-omp:intent-layer-research <question>` | Describe bounded brownfield current state from evidence | No | No |
-| `/intent-layer-omp:intent-layer-phase <phase>` | Create one traceable phase checklist with requirement closure | No | No |
-| `/intent-layer-omp:intent-layer-validate-phase-plan <phase>` | Validate matrix completeness and current repository reality | No | No |
-| `/intent-layer-omp:intent-layer-implement <phase>` | Implement one authorized phase with tests and proof | Yes | No |
-| `/intent-layer-omp:intent-layer-amend [change-or-amendment-id]` | Decide spec impact, propose first, and after exact approval coordinate a focused amendment and affected owners | No | Only after exact amendment approval |
-| `/intent-layer-omp:intent-layer-closeout <phase>` | Verify exit criteria and freeze phase evidence | No; report missing implementation proof | No |
-| `/intent-layer-omp:intent-layer-update-docs [change]` | Update changed canonical owners only | No | No |
-| `/intent-layer-omp:intent-layer-recover [task]` | Recover after interruption, compaction, or handoff | Continues the active authorized task when safe | No |
-| `/intent-layer-omp:delegate-task [work]` | Run at least two independent bounded slices | Yes | No |
+All commands are available directly inside Oh My Pi after installation.
 
-A command that discovers a possible requirement change decides and reports the specification-impact verdict. It does not ask the user to classify documentation treatment, automatically invoke Kavash, or treat command invocation as amendment authorization.
+### Project setup and research
 
-## What setup creates for a new spec-first project
-
-When no equivalent owners exist, the logical baseline is:
-
-```text
-.omp/
-  AGENTS.md
-  RULES.md
-  intent-layer.json        # optional document profile, spec root, equivalent owner, or absence waiver
-  rules/                    # optional small on-demand routers
-
-docs/
-  AGENTS.md
-  SPEC.md                   # conventional unified root; pre-existing
-  SPEC_INDEX.md             # optional routing aid for a comprehensive unified spec
-  ROADMAP.md
-  PROGRESS.md
-  CURRENT_TASK.md
-  SESSION_START.md
-  RULES.md
-  DESIGN.md                 # only when separate mutable visual design warrants it
-  DECISIONS.md
-  SCENARIOS.md              # when user/operator flows warrant it
-  GLOSSARY.md               # when domain terminology warrants it
-  PHASE1_IMPLEMENTATION_CHECKLIST.md  # created later, on demand
-  history/
-    PROGRESS_ARCHIVE.md      # when chronology exists
-```
-
-A coordinated modular specification may instead begin:
-
-```text
-docs/
-  AGENTS.md
-  spec/
-    SPEC.md                 # root manifest; pre-existing
-    foundation.md           # example only; actual registry decides modules
-    domains/
-      {domain}.md
-    delivery-phases.md
-    traceability.md
-  SPEC_INDEX.md             # optional derived task index, not a second registry
-  ROADMAP.md
-  PROGRESS.md
-  CURRENT_TASK.md
-  ...
-```
-
-Local source/test/package `AGENTS.md` files are proposed only at genuine semantic boundaries with distinct ownership, trust, lifecycle, package, or recurring-error contracts.
-
-For an established project, setup preserves valid equivalent filenames and systems. It must not create a second progress file, roadmap, decision log, design source, issue tracker, phase system, or archive beside an existing owner.
-
-Declare a non-default specification root, established equivalents, a genuinely small document profile, or a justified per-owner `ownerAbsenceWaivers` entry in `.omp/intent-layer.json`. The default `full` document profile keeps the complete serious spec-first baseline. The `small` document profile requires current progress, volatile checkpoint, and detailed engineering-rules roles; other owners remain conditional until their responsibilities exist. A full-document-profile waiver must name one known non-core owner and a 10-240 character reason. It cannot waive the three core roles, conflict with an equivalent, or remain after the owner appears.
-
-`documentProfile: full|small` controls Intent Layer's delivery owners. `specificationRoot` identifies the primary file or modular root manifest. Use `specificationFiles` for additional confirmed owners in a project without a modular registry. The old `profile` field remains accepted during v2.x, but must match `documentProfile` when both are present. Do not put `unified` or `modular` in either document-profile field.
-
-`DESIGN.md` is conditional, not a universal UI-project requirement. Preserve an established design system, mockups, or equivalent owner. Create it only when the approved specification, repository, or user calls for a separate mutable visual-design artifact. It owns cosmetic expression; the configured unified specification or owning modular module keeps flows, interaction states, data shown, accessibility, responsive/device constraints, permissions, and acceptance criteria.
-
-## What each file owns
-
-| Artifact | Canonical responsibility | Normal loading rule |
-|---|---|---|
-| `.omp/AGENTS.md` | Compact startup map, owner paths, loading order, stable invariants, workflow routes | OMP startup context; keep small |
-| `.omp/RULES.md` | Few non-negotiables intended to remain sticky | Keep very small; check regular `RULES@project.md`/`.mdc` collisions with the project sticky identity |
-| `<area>/AGENTS.md` | Local contracts, entry points, edit order, focused checks | Read the applicable ancestor-node lineage before editing |
-| `docs/AGENTS.md` | Docs ownership and editing/loading policy | Read for docs work or owner ambiguity |
-| Configured specification root | Approved desired product and technical behavior or modular manifest | Enter specification routing here; immutable ordinarily |
-| Declared modular modules | Approved semantic-domain requirements | Read affected module headings only; immutable ordinarily |
-| `docs/SPEC_INDEX.md` | Optional non-canonical task/topic routing aid | Use for a comprehensive unified file or when a derived modular task index materially helps |
-| `docs/ROADMAP.md` | Phase sequence and milestone summary | Read relevant phase; no current status |
-| `docs/PROGRESS.md` | Current phase, focus, blocker, latest material validation | Read at task start; replace stale snapshot |
-| `docs/CURRENT_TASK.md` | Volatile multi-step checkpoint and next exact action | Read only when active; overwrite/reset |
-| `docs/SESSION_START.md` | Recovery order | Read only after interruption/compaction/handoff/unclear state |
-| `docs/RULES.md` | Detailed stable engineering guardrails | Read relevant section for broad/sensitive work |
-| `docs/DESIGN.md` or established design source | Mutable colors, typography, spacing, tokens, styling, detailed layouts, motion, and assets | Read only for affected UI/visual work; never use as normative behavior or status |
-| `docs/DECISIONS.md` | Durable accepted rationale and supersession | Search relevant topic/date |
-| `docs/SCENARIOS.md` | Acceptance/regression flows and proof mapping | Read affected scenario only |
-| `docs/GLOSSARY.md` | Term lookup and spec pointers | Read affected term only |
-| Phase checklist | One phase's requirement matrix, validated plan, work packages, tests, evidence, closeout | Read current/affected phase; freeze after closeout |
-| `docs/history/` | Archived chronology | Never routine startup context |
-
-The root and sticky instructions contain only the compact specification-impact gate. The full decision table, Spec Impact Notice, approval contract, Kavash handoff, and downstream reconciliation live on demand in `references/spec-impact-gate.md` and `/intent-layer-omp:intent-layer-amend`.
-
-## Progressive disclosure in practice
-
-A normal implementation task should load:
-
-1. root map and sticky rules already supplied by OMP;
-2. current `PROGRESS.md`;
-3. `CURRENT_TASK.md` only when active;
-4. current phase checklist when relevant; on recovery, inspect headings and load global guardrails, validation, current package/rows, unmet dependencies and unresolved gates instead of completed-package history;
-5. applicable ancestor `AGENTS.md` lineage, including intermediate nodes;
-6. a unified index and exact heading range, or a modular root manifest and exact declared module headings or requirement IDs;
-7. only the affected roadmap phase, decision, scenario, glossary entry, detailed rule section, or design artifact;
-8. current source/tests plus capability-routed code graph, LSP, exact search, native mutation/testing/review, and configured durable-memory tools.
-
-It should not load all docs, a whole comprehensive unified file, every modular module, completed phase files, or history archive.
-
-`SESSION_START.md` is a recovery path, not another routine startup file.
-
-An active checkpoint never authorizes unrelated work. Match delivery identity, scope and recoverable user authorization to the latest request before resuming or replacing it. For an urgent follow-up, preserve the earlier checkpoint in its open checklist's fenced `Suspended execution` section and retain only a progress pointer. Resume suspended work only when requested. Full planning, formal validation and closeout still review complete required coverage.
-
-Read each target's applicable ancestor `AGENTS.md` lineage, including intermediate semantic nodes. The nearest node refines inherited constraints; it does not erase them. Fresh workers receive the effective root and ancestor paths.
-
-## Context-clean delegation
-
-OMP already supplies fresh child sessions, batched tasks, background execution, `agent://<id>` outputs, `history://<id>` transcripts, peer messaging, and optional isolation. Newer OMP (source-checked on 18.10.4) uses `write agent://<recipient-id>` for messages; older OMP exposing `hub`, including the supported 18.1.18 baseline, uses that tool's advertised send operation. Select the mechanism actually available in the session.
-
-Delegation rules:
-
-- at least two genuinely independent slices;
-- usually two to four writing agents in one dependency wave;
-- disjoint file or symbol ownership inside a wave;
-- main agent completes shared prerequisites first;
-- main agent owns shared schemas, central manifests, registries, progress/checkpoint/phase evidence, integration, and final proof;
-- every child receives only its relevant requirement-matrix rows and exact canonical closure;
-- fresh generic `intent-layer-builder` per slice;
-- no recursive child delegation;
-- child reads target context itself; source files are not pasted into the prompt;
-- frontmatter selects built-ins; MCP, extension, and custom tools remain additive by default, subject to session restrictions/configuration; parent verifies required capabilities or supplies an approved CLI fallback;
-- when advertised by the host schema, each task item includes `solutionSpace` beside `task` to describe its open choices for `auto` thinking; older hosts without that field omit it;
-- child self-reviews and runs focused validation;
-- parent reads concise result first and opens full artifact only for concern/failure;
-- corrections return to a resumable child; check whether an isolated worker is kept alive and whether its changes have been integrated before assigning corrections;
-- specialist reviewers are conditional on integrated risk;
-- parent always runs integrated tests and real smoke scenario.
-
-On OMP 18.22.2, `task.enableLsp: false` suppresses automatic LSP formatting/diagnostics during edits and writes; it does not by itself remove the on-demand tool. Discover actual child capabilities and respect parent/session restrictions instead of inferring a blocker from this setting. Completed isolated workers cannot be revived: correct inline or use a replacement with current files and remaining acceptance. One replacement may finish a previously authorized wave without creating a new fan-out or expanding scope.
-
-Child status contract:
-
-```text
-Status: DONE | DONE_WITH_CONCERNS | READY_FOR_VERIFICATION | NEEDS_CONTEXT | BLOCKED
-Files changed: <paths or none>
-Validation: <exact command or scenario and result>
-Concerns: <none or concise risk/context request>
-```
-
-Use configured isolation when available and useful. Without isolation, concurrent writers are allowed only on disjoint files.
-
-## External tools and memory
-
-Intent Layer and code tools have separate responsibilities:
-
-| Capability | Responsibility |
+| Command | Purpose |
 |---|---|
-| Intent Layer docs | Approved intent, stable policy, current delivery state, recovery, phase evidence |
-| Native language intelligence | Live definitions, references, diagnostics, safe symbol operations |
-| Repository-wide graph intelligence | Cross-file callers, dependencies, flows, impact, architecture when already configured |
-| Exact text/structural search | Literals, stale wording, paths, structural code shapes |
-| Native mutation/testing/Git/review | Ordinary editing, refactoring, gates, version-control inspection, and review |
-| Configured durable memory | Reusable cross-session decisions, lessons, rationale, and preferences; never authority over repository owners |
-| `CURRENT_TASK.md` | Exact repository-local execution checkpoint |
+| `/intent-layer-omp:intent-layer-setup` | Set up or reorganize project context |
+| `/intent-layer-omp:intent-layer-research` | Investigate how an existing project works |
 
-Intent Layer never writes configuration for any of these systems. If a target repository already requires one, its root/local rules may route agents to it.
+### Planning and implementation
 
-Measure total injected context from the complete stack, including root/sticky files, graph orientation, MCP instructions, memory, and other extensions. Remove duplicated workflow prose before cutting canonical intent. When an already-configured code-intelligence provider exposes agent-configuration audit, generated documentation, skill export, community summaries, or similar capabilities, treat their output as supporting evidence. It is never an Intent Layer dependency or canonical owner unless the user deliberately adopts and reconciles the material into the existing owner system.
+| Command | Purpose |
+|---|---|
+| `/intent-layer-omp:intent-layer-phase` | Create a development phase checklist |
+| `/intent-layer-omp:intent-layer-validate-phase-plan` | Validate a development plan |
+| `/intent-layer-omp:intent-layer-implement` | Implement an authorized phase |
+| `/intent-layer-omp:intent-layer-closeout` | Verify completion and record evidence |
 
-## Validation
+### Maintenance and recovery
 
-Bundled scripts run with Node.js because plugin itself is implemented as dependency-free OMP tooling. This is not target-project language requirement. Scripts inspect many ecosystems and never instruct a non-Node project to adopt npm, JavaScript, or TypeScript.
+| Command | Purpose |
+|---|---|
+| `/intent-layer-omp:intent-layer-recover` | Recover interrupted work |
+| `/intent-layer-omp:intent-layer-update-docs` | Update relevant project documentation |
+| `/intent-layer-omp:intent-layer-amend` | Propose and apply an explicitly approved specification change |
+| `/intent-layer-omp:delegate-task` | Coordinate independent tasks across subagents |
 
-From this repository:
+---
 
-```bash
-npm test
-node plugin/skills/intent-layer-omp/scripts/detect-state.mjs <TARGET_PROJECT>
-node plugin/skills/intent-layer-omp/scripts/analyze-structure.mjs <TARGET_PROJECT>
-node plugin/skills/intent-layer-omp/scripts/estimate-tokens.mjs <TARGET_PROJECT>
-node plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs <PHASE_CHECKLIST> --repository <TARGET_PROJECT> --check
-node plugin/skills/intent-layer-omp/scripts/validate-context.mjs <TARGET_PROJECT> --strict
-```
+## Practical examples
 
-The validator checks structural and freshness risks including:
+<details>
+<summary><strong>Continue after reaching a subscription usage limit</strong></summary>
 
-- missing, unreadable, or empty root/sticky/required document owners, malformed checkpoint status, and incomplete active checkpoint fields;
-- duplicate/backup nodes and every nested non-empty `.omp/` boundary in the project-owned tree, including boundaries under Git-ignored paths because OMP discovery is working-directory based rather than Git based; `node_modules/` and `vendor/` trees without tracked content are treated as dependencies and skipped;
-- potential regular-rule collisions with OMP sticky identities `RULES@project` (project) and `RULES` (user/profile); ordinary project and user sticky rules coexist;
-- hardcoded machine paths;
-- broken Markdown links and stale routed paths;
-- stale backticked paths in canonical delivery documents;
-- missing declared package-manager commands and task-runner commands that are mechanically explicit through inline code, fenced command blocks, shell prompts, or execution cues; Make targets and the Just recipe remain inspectable when positional arguments are present;
-- project-owned nodes inside generated/ignored output, excluding `node_modules/` and `vendor/` trees without tracked content;
-- repository and nested `.gitignore` handling, with Git preferred and a dependency-free cross-platform fallback that supports common wildcards, character classes, negation, and escaped leading `!`/`#` but does not claim full parity with Git's external exclude sources or every edge-case pattern semantic;
-- local nodes not routed from root/parent;
-- changing status copied into stable surfaces;
-- missing delegation/lifecycle command routes;
-- delegation mechanics copied into sticky rules;
-- missing configured specification roots, unsafe modular paths, malformed registry routing, and declared module files that do not exist;
-- incomplete spec-first document ownership for either specification profile;
-- missing/unrouted declared equivalents, controlled absence-waiver violations, and full/small document-profile requirements;
-- conflicting legacy `profile` and `documentProfile` values;
-- unknown `intent-layer.json` keys;
-- `alwaysApply: true` on an on-demand rule router;
-- malformed recognized provider-managed markers while preserving valid managed blocks;
-- execution-status sections inside any canonical file;
-- large unified spec without targeted index, while never requiring a second index for a modular manifest;
-- oversized checkpoint, progress chronology, roadmap status duplication;
-- recognized phase files (`docs/PHASE*IMPLEMENTATION.md`, `docs/PHASE*IMPLEMENTATION_CHECKLIST.md`, and `docs/phases/PHASE*.md`) without profile-aware traceability, acceptance, or evidence structure, plus recognized modern phase files with malformed requirement-matrix closure, planned-versus-current columns, work-package mappings, verification, or formal-validation fields; established phase files outside those paths require direct `phase-plan-state.mjs` and semantic review;
-- passing phase plans whose recorded digest no longer matches plan-bearing content, and fenced examples that impersonate validation headings or fields; literal checkbox and evidence-like edits inside fenced plan examples also invalidate readiness;
-- scenario/glossary files that do not point to the canonical unified range or modular module plus heading/requirement;
-- substantial duplicated instruction lines and suggested context budgets.
-
-For modular mode, scripts deliberately perform only routing-level checks and report `specification_integrity_scope: intent-layer-routing-only`. When Kavash is selected and available, run its `check_spec.py` against the configured root before phase planning and after authorized amendments for full dependency, lifecycle, version, cross-link, requirement-ID, and traceability validation.
-
-Automation cannot prove semantic truth. The workflow also compares claims against the approved specification, source, tests, configuration, and established owners.
-
-Path freshness checks treat fenced code as illustrative or quoted material: machine paths, Markdown links, and backticked repository paths inside fences are not hard errors. Active prose and inline-code references remain checked. Fenced execution-status headings and changing-status examples are also excluded consistently by both context helpers. Common Unix filesystem roots, including `/usr`, `/etc`, and `/srv`, remain identifiable as absolute paths independently of the host OS; URLs and slash commands stay separate. Slash-separated prose such as `read/write` is not assumed to be a path; use explicit `./` or `../`, a trailing `/`, a filename extension, or a known directory prefix for path checks. Inline Markdown links support optional titles and angle-bracket destinations. Reference definitions and full/collapsed/defined shortcut references are checked with case/whitespace-normalized labels and first-definition precedence. Unused definitions remain checked; used definitions follow the planned, current, or historical scope of the link. Explicit unresolved reference pairs are reported as likely broken documentation links. This is a focused Markdown check, not a full CommonMark renderer; nested blockquote/list definitions, HTML, and every escaping/entity edge case still require semantic review.
-
-Command freshness is different: unmarked fences, including the generated validation-gate block, remain checked. Mark illustrative commands with an `example` word in the fence info string, for example `text example` or `sh example`; those blocks are excluded from package, Cargo, Make, and Just command checks. Never mark a real required gate as an example. For Make/Just execution cues with additional arguments, use inline code or a command fence. Ambiguous unquoted sentences such as "Run make after each release" are reported for review instead of inventing targets from prose.
-
-Git-tracked source and ancestors remain inspectable even under default output names such as `dist`, `build`, or `logs`. Dependency-tree skipping uses a name-based approximation only for `node_modules` and `vendor` directories without tracked content. Tracked vendored trees are audited too; without Git, inspect first-party directories with these names manually. Lockfiles, minified/bundled files, Git metadata, and explicit scan exclusions remain excluded.
-
-## Suggested size limits
-
-These are warnings, not proof a file is useful:
-
-- root `.omp/AGENTS.md`: about 2,000 tokens or less;
-- sticky `.omp/RULES.md`: about 700 tokens or less;
-- one `.omp/rules/*.md` router: about 1,500 tokens or less;
-- local `AGENTS.md`: about 4,000 tokens or less;
-- `CURRENT_TASK.md`: fewer than 100 lines;
-- `PROGRESS.md`: short enough to read every task start.
-
-A directory receives a local node because it has hidden contracts, not because it is large.
-
-## Existing-project migration
-
-Use:
-
-```text
-/intent-layer-omp:intent-layer-setup Audit and reconcile the current repository. Preserve the configured specification set, valid owners, and filenames. Do not rewrite approved specifications or configure external systems.
-```
-
-Expected process:
-
-1. inspect existing instructions/docs/code/tests;
-2. identify canonical owners and duplicates;
-3. classify root, sticky, local, on-demand, current, volatile, phase, and historical facts;
-4. propose `keep`, `create`, `merge`, or `remove` per path;
-5. apply smallest coherent migration;
-6. exact-search stale names/status/paths;
-7. run strict structural validation;
-8. perform semantic comparison.
-
-Ask before destructive deletion of user-owned files. A short compatibility pointer may remain when another tool genuinely needs it.
-
-## Recovery after a long or interrupted session
-
-Run:
+Once your usage allowance has reset, open your project in OMP and run:
 
 ```text
 /intent-layer-omp:intent-layer-recover
 ```
 
-Recovery confirms working directory, reads current progress and active checkpoint, checks actual workspace state, loads one targeted owner, validates uncertain state, then continues the authorized task when safe. It does not load the history archive or trust an old absolute path.
+The agent checks the available progress records, current source files and outstanding tasks before resuming authorized work.
 
-## Safe documentation updates
-
-Run:
+For a read-only status report:
 
 ```text
-/intent-layer-omp:intent-layer-update-docs <what changed>
+/intent-layer-omp:intent-layer-recover Report the current progress and remaining work without modifying any files.
 ```
 
-The command updates only the owner of each changed fact. Examples:
+</details>
 
-- fresh full-gate evidence -> `PROGRESS.md`;
-- active files and next action -> `CURRENT_TASK.md`;
-- completed work package and proof -> current phase checklist;
-- durable rationale -> `DECISIONS.md`;
-- accepted test flow -> `SCENARIOS.md`;
-- approved sequence change -> `ROADMAP.md`;
-- approved term change -> `GLOSSARY.md`;
-- cosmetic visual preference -> `DESIGN.md` or established design owner; normative UX change -> separate spec amendment;
-- spec headings or module routing after separate amendment -> optional `SPEC_INDEX.md`.
+<details>
+<summary><strong>Understand an unfamiliar codebase</strong></summary>
 
-It never edits an approved specification set, decides that a code change should become approved intent, or rewrites all docs after ordinary code changes. Possible normative drift is classified through the specification-impact gate and routed to `/intent-layer-omp:intent-layer-amend`.
+```text
+/intent-layer-omp:intent-layer-research Explain the architecture, entry points, dependencies and main execution flow of this project.
+```
+
+The agent investigates the actual implementation and distinguishes verified findings from assumptions.
+
+</details>
+
+<details>
+<summary><strong>Change an approved requirement</strong></summary>
+
+```text
+/intent-layer-omp:intent-layer-amend Add support for exporting reports as PDF files.
+```
+
+The agent identifies affected requirements and proposes the necessary specification changes.
+
+You review the proposed changes before approving them.
+
+Approval of a specification amendment does not automatically authorize its implementation.
+
+</details>
+
+<details>
+<summary><strong>Update outdated documentation</strong></summary>
+
+```text
+/intent-layer-omp:intent-layer-update-docs Update the documentation affected by the recently completed authentication changes.
+```
+
+The agent updates relevant documentation while preserving the approved specification.
+
+</details>
+
+<details>
+<summary><strong>Delegate independent work to multiple agents</strong></summary>
+
+```text
+/intent-layer-omp:delegate-task Investigate the frontend and backend test failures independently and report their root causes.
+```
+
+The main agent coordinates independent investigations and reviews the combined findings.
+
+</details>
+
+<details>
+<summary><strong>Recover after context compaction</strong></summary>
+
+```text
+/intent-layer-omp:intent-layer-recover Identify the last verified checkpoint and continue the current authorized task.
+```
+
+The agent checks the latest project state and continues only when the available evidence supports doing so.
+
+</details>
+
+---
+
+## How context management works
+
+Traditional coding-agent workflows can accumulate large amounts of information as a project grows.
+
+Intent Layer separates project information according to its purpose.
+
+| Information | When the agent needs it |
+|---|---|
+| Essential project instructions | During ordinary project work |
+| Current progress | When determining the next task |
+| Active task checkpoint | When continuing unfinished work |
+| Product specification | When relevant requirements apply |
+| Design documentation | When working on visual features |
+| Engineering rules | When applicable to the current task |
+| Historical decisions | When their reasoning becomes relevant |
+| Completed phase records | When historical evidence is needed |
+| Recovery instructions | After an interruption or handoff |
+
+This approach is known as **progressive disclosure**.
+
+The agent starts with a compact overview and expands its knowledge when the task requires additional detail.
+
+### Example
+
+Imagine a project containing 500 pages of documentation.
+
+A small change to a login button may require only:
+
+- The applicable project instructions
+- The relevant design requirements
+- The authentication component
+- The associated tests
+
+Intent Layer guides the agent toward those specific sources while preserving any additional requirements needed for a correct implementation.
+
+---
+
+## Frequently asked questions
+
+<details>
+<summary><strong>Do I need programming knowledge?</strong></summary>
+
+You can use the guided commands without writing the plugin's internal scripts yourself.
+
+You should understand your product requirements and review the changes and decisions proposed by the coding agent.
+
+</details>
+
+<details>
+<summary><strong>Does Intent Layer work with existing projects?</strong></summary>
+
+Yes. Intent Layer inspects existing project structures, instructions, documentation and development conventions.
+
+It attempts to reuse established sources of information and avoid creating duplicate documentation.
+
+</details>
+
+<details>
+<summary><strong>Does it work with new projects?</strong></summary>
+
+Yes. You can begin with an approved specification and use Intent Layer to organize your development workflow from the beginning.
+
+</details>
+
+<details>
+<summary><strong>Does it reduce token consumption?</strong></summary>
+
+Intent Layer is designed to reduce unnecessary context loading, repeated research and duplicated information.
+
+The additional planning and verification steps also consume tokens. The overall benefit depends on the complexity and duration of the project.
+
+Controlled comparisons are needed to establish measurable savings.
+
+</details>
+
+<details>
+<summary><strong>Does it work with Claude, GPT, Kimi, DeepSeek and other models?</strong></summary>
+
+Intent Layer is designed to be provider-independent.
+
+It uses the model configured in Oh My Pi. Actual results depend on the model's capabilities, instruction following, tool support and available context window.
+
+Individual models and providers may require separate compatibility testing.
+
+</details>
+
+<details>
+<summary><strong>Does it require additional subscriptions or API keys?</strong></summary>
+
+Intent Layer itself is free and does not require a separate subscription or API key.
+
+You still need the appropriate access to the AI model you use through OMP.
+
+</details>
+
+<details>
+<summary><strong>Does it replace memory systems, MCP servers or code intelligence tools?</strong></summary>
+
+No. Intent Layer can work alongside existing tools, including:
+
+- Persistent memory systems
+- MCP servers
+- Language servers
+- Code graphs
+- Symbol search tools
+- Testing and debugging tools
+
+These systems must be installed and configured separately.
+
+</details>
+
+<details>
+<summary><strong>Does it automatically modify my approved requirements?</strong></summary>
+
+No. Changes to approved specifications require the dedicated amendment workflow and explicit approval.
+
+Ordinary implementation, recovery and documentation commands do not authorize changes to the approved specification.
+
+</details>
+
+<details>
+<summary><strong>Do I need Kavash Spec Kit?</strong></summary>
+
+No. Kavash Spec Kit is optional.
+
+Intent Layer supports approved specifications created through other compatible workflows, including specifications maintained in a single Markdown file or coordinated across multiple modules.
+
+</details>
+
+<details>
+<summary><strong>Do I need to run setup every time?</strong></summary>
+
+No. Setup is generally performed once per project.
+
+Run it again when you need to reconcile major structural changes, migrate an existing project or review its context organization.
+
+</details>
+
+<details>
+<summary><strong>Will uninstalling the plugin delete my project documentation?</strong></summary>
+
+No. Removing the plugin leaves previously generated project documentation and instructions in place.
+
+If you permanently stop using Intent Layer, review and update the remaining workflow instructions separately.
+
+</details>
+
+---
+
+## Updating Intent Layer
+
+To update an existing GitHub marketplace installation, run these commands inside OMP.
+
+```text
+/marketplace update intent-layer-omp
+```
+
+```text
+/marketplace upgrade intent-layer-omp@intent-layer-omp
+```
+
+```text
+/reload-plugins
+```
+
+Restart OMP to load the updated confirmation extension.
+
+> [!IMPORTANT]
+> The marketplace update command refreshes the available plugin information. The marketplace upgrade command installs the updated plugin. Both steps are necessary for the documented update procedure.
+
+See the [Changelog](CHANGELOG.md) for version history and improvements.
+
+---
 
 ## Troubleshooting
 
-### Commands do not appear
+| Problem | Recommended action |
+|---|---|
+| Commands are missing | Reload plugins and restart OMP |
+| An older version is still installed | Run the complete update procedure |
+| Setup cannot find the specification | Provide the correct specification path |
+| A development phase cannot begin | Check its validation status and outstanding requirements |
+| A development phase cannot close | Review missing tests and completion evidence |
+| The agent loses track of progress | Run the recovery command |
+| The agent reports a specification conflict | Review the affected requirement and proposed amendment |
+| Subagents are not being used | Check whether the tasks can be completed independently |
+| Project instructions are missing | Start OMP from the project's root directory |
 
-1. Confirm marketplace folder/repository contains `.omp-plugin/marketplace.json`.
-2. Confirm plugin source is `./plugin`.
-3. Reinstall:
+<details>
+<summary><strong>Force a plugin reinstallation</strong></summary>
 
 ```text
 /marketplace install --force intent-layer-omp@intent-layer-omp
 ```
 
-4. Run `/reload-plugins`.
-5. Restart OMP to load the extension.
-
-### Local marketplace path fails
-
-Point to the outer repository folder containing `README.md`, `package.json`, `.omp-plugin/`, and `plugin/`. Do not point to `plugin/` itself.
-
-### Strict validation reports warnings
-
-Strict mode fails on errors and structural warnings. Token budget advisories and review notes do not change the exit code. The default report groups repeated historical closeout gaps by unsealed legacy checklist. Add `--verbose` to see every detail. Both views count all findings.
-
-Use full Git history for strict audits in CI. For GitHub Actions, set `fetch-depth: 0` on the checkout step. A shallow checkout cannot rule out earlier deletions or changes to a completed checklist. It can therefore report a missing path as an error or a legacy row annotation as a warning even when a full checkout reports a review note. The audit never fetches history itself.
-
-In project guides, put `Generated output:` or `Local prerequisite:` immediately before the backticked path. The label can be bold. Use `./` to make a path explicitly guide-relative. The audit looks for unqualified paths at both the project root and the guide. If a path is missing, a tracked file or past deletion at either location prevents an exemption. A single directory such as `.temp/` can use the guide’s committed ignore rule. An ambiguous longer path must be ignored at both locations. Ordinary missing inputs and broken Markdown links remain errors. Provision local prerequisites before running the dependent command.
-
-When resolving warnings, follow these steps.
-
-- fix real structural/freshness risk;
-- preserve an established equivalent owner when warning assumes a default;
-- document the equivalent clearly in root/docs map;
-- rerun validator;
-- still perform semantic review.
-
-### Setup reports spec integrity conflict
-
-Do not ask setup to clean a specification set automatically. Use the specification workflow's explicit amendment/cleanup protocol. Move execution state to progress/phase/history owners only after authorization.
-
-### Phase will not close
-
-A required exit criterion lacks fresh evidence. Run the named check/smoke flow, fix the defect, or obtain explicit deferral authorization with owner/reason/trigger. Do not mark incomplete work complete.
-
-### Delegation is not used
-
-That can be correct. Small, sequential, shared-file, or tightly coupled work should stay in the main agent. Parallelism is not a goal by itself.
-
-## Updating or uninstalling
-
-For an existing GitHub marketplace installation, use this sequence after every published release:
-
 ```text
-/marketplace update intent-layer-omp
-/marketplace upgrade intent-layer-omp@intent-layer-omp
 /reload-plugins
 ```
 
-These commands perform separate steps:
+Restart OMP after reinstalling.
 
-1. `/marketplace update intent-layer-omp` refreshes the marketplace from GitHub.
-2. `/marketplace upgrade intent-layer-omp@intent-layer-omp` reinstalls the plugin from the refreshed marketplace source.
-3. On OMP 19.7.0, `/reload-plugins` rediscovers plugin resources. Apply pending session changes with `/refresh` when prompted or restart OMP.
+</details>
 
-Do not use `/marketplace install intent-layer-omp@intent-layer-omp` by itself as the update procedure. That command is for the initial installation and can reuse an older cached marketplace copy. Restart OMP after an upgrade so the updated confirmation gate extension loads.
+<details>
+<summary><strong>Understanding repeated validation failures</strong></summary>
 
-### Confirmation gate
+If validation repeatedly fails, check for:
 
-The user must confirm scope approval based on a decision record and migration decisions for unverified legacy prerequisites or affected origins. For these the phase helper prints `confirmation_required` and accepts `--user-confirmed=<token>`. The plugin ships one small extension, `plugin/extensions/confirmation-gate.mjs`, so that this confirmation comes from you:
+- Missing or outdated requirements
+- Incorrect file paths
+- Missing evidence
+- Changes made after plan validation
+- Conflicting project instructions
+- Unsupported validation commands
+- Incomplete development checklists
 
-- A literal token unreported by the helper in this session is blocked. Run the original check without the flag first. When a command passes a reported `--user-confirmed=<token>`, OMP shows you an approval dialog with the command and the reason the helper printed for that token.
-- Each token is asked once per conversation; it is asked again after `/new`, `/clear` or a branch. A value the shell computes when the command runs is asked every time.
-- If you decline, or nobody can answer (a subagent, print mode or a headless run), the command is blocked.
-- The extension never edits a tool call. Commands that do not pass the flag, file edits and plain mentions of the flag go straight through.
-- The helper prints `confirmation_gate: active` when it runs under the gate. Otherwise it prints `confirmation_gate: not detected`, and the commands require your explicit confirmation in the conversation instead.
+Resolve the underlying issue before attempting to continue implementation.
 
-The extension is an interactive safeguard. It cannot stop an agent that deliberately hides the flag, for example inside a script file it writes first. The commands forbid that, and the gate removes the easy path of passing the token unasked.
+</details>
 
-Use OMP marketplace management to disable or uninstall the plugin. Removing the plugin does not delete context/docs already created in target projects.
+---
 
-Structural workflow-route checks inspect the committed `.omp/AGENTS.md` text; they do not query plugin installation. Collaborators can run a retained copy of the dependency-free validator without installing the plugin. Executing the namespaced commands still requires marketplace installation. If a project stops using Intent Layer entirely, migrating its workflow guidance is separate work; uninstalling alone does not remove those routes.
+## Advanced documentation
 
-## Repository layout
+The following sections are intended for experienced users, maintainers and developers who want to understand the internal workflow.
+
+<details>
+<summary><strong>Project structure and generated documentation</strong></summary>
+
+Intent Layer adapts to existing project conventions.
+
+A new specification-driven project may use the following structure.
 
 ```text
-.omp-plugin/marketplace.json
-plugin/package.json
-plugin/commands/
-plugin/agents/intent-layer-builder.md
-plugin/extensions/confirmation-gate.mjs
-plugin/skills/intent-layer-omp/
-  SKILL.md
-  references/
-  scripts/
-tests/intent-layer.test.mjs
-tests/omp-command-e2e.mjs
-tests/omp-confirmation-e2e.mjs
-tests/omp-workflow-e2e.mjs
-tests/omp-behavior-e2e.mjs
-tests/omp-domain-e2e.mjs
-tests/skill-eval-cases.json
-tests/evaluate-skill.mjs
+.omp/
+  AGENTS.md
+  RULES.md
+  intent-layer.json
+  rules/
+
+docs/
+  AGENTS.md
+  SPEC.md
+  SPEC_INDEX.md
+  ROADMAP.md
+  PROGRESS.md
+  CURRENT_TASK.md
+  SESSION_START.md
+  RULES.md
+  DESIGN.md
+  DECISIONS.md
+  SCENARIOS.md
+  GLOSSARY.md
+  PHASE1_IMPLEMENTATION_CHECKLIST.md
+  history/
+    PROGRESS_ARCHIVE.md
 ```
 
-The plugin package exposes `agents/`, `commands/`, `skills/` and one extension entry, `extensions/confirmation-gate.mjs`, declared in `plugin/package.json` under `omp.extensions`.
+Some files are optional and created only when relevant. The approved specification must exist independently before specification-driven delivery.
 
-## Development
+| File | Responsibility |
+|---|---|
+| `AGENTS.md` | Project navigation and essential instructions |
+| `RULES.md` | Applicable development constraints |
+| `SPEC.md` | Approved product requirements |
+| `SPEC_INDEX.md` | Navigation for large specifications |
+| `ROADMAP.md` | Development phases and direction |
+| `PROGRESS.md` | Current implementation status |
+| `CURRENT_TASK.md` | Active task checkpoint |
+| `SESSION_START.md` | Session recovery guidance |
+| `DESIGN.md` | Visual and design decisions |
+| `DECISIONS.md` | Important engineering decisions |
+| `SCENARIOS.md` | Relevant user and operational scenarios |
+| `GLOSSARY.md` | Project-specific terminology |
 
-Commands below develop this plugin repository only; they are not generated as target-project validation commands.
-`npm run eval:skill` and `npm run test:e2e:omp` require a working `omp` executable on `PATH`; both fail with an explicit preflight error when it is unavailable. The evaluation harness is synthetic model-routing/behavior coverage. The model-free end-to-end test verifies real OMP command/agent discovery, native context/sticky boundaries, targeted retrieval of provider guidance, all six CLI helpers through resolved installed paths, same-name skill and agent collisions, four batch/steps schema combinations, quoted paths and timeout cleanup. The offline tests retry temporary directory removal after child shutdown and report any remaining locked path.
+Further reading:
+
+- [Document system](plugin/skills/intent-layer-omp/references/document-system.md)
+- [Documentation templates](plugin/skills/intent-layer-omp/references/templates.md)
+- [Configuration reference](plugin/skills/intent-layer-omp/references/templates/configuration.md)
+
+</details>
+
+<details>
+<summary><strong>Configuration and specification profiles</strong></summary>
+
+Custom project configuration belongs in `.omp/intent-layer.json`.
+
+Supported configuration concepts include:
+
+- `documentProfile` for choosing the appropriate documentation structure.
+- `specificationRoot` for locating the configured specification root.
+- `specificationFiles` for additional independent specification sources.
+- `ownerAbsenceWaivers` for justified exceptions to documentation requirements.
+
+The default `full` document profile provides comprehensive project documentation.
+
+The `small` profile supports projects that require a reduced documentation structure while retaining essential progress, checkpoint and engineering-rule responsibilities.
+
+Specification organization is independent of the document profile.
+
+| Specification profile | Structure |
+|---|---|
+| Unified | One primary specification file |
+| Modular | A coordinated specification root with individual modules |
+
+Example unified specification:
+
+```text
+docs/SPEC.md
+```
+
+Example modular specification:
+
+```text
+docs/spec/SPEC.md
+```
+
+Listing a specification file in the configuration does not establish approval.
+
+Intent Layer's internal scripts perform routing-level checks for modular specifications. Where applicable, use the selected specification workflow's own validation procedure for complete integrity checks.
+
+Further reading:
+
+- [Specification routing](plugin/skills/intent-layer-omp/references/specification-routing.md)
+- [Specification integrity](plugin/skills/intent-layer-omp/references/spec-integrity.md)
+- [Specification impact and amendments](plugin/skills/intent-layer-omp/references/spec-impact-gate.md)
+
+</details>
+
+<details>
+<summary><strong>Development phases and verification</strong></summary>
+
+Each development phase maintains traceability between approved requirements, implementation work, dependencies, tests and completion evidence.
+
+A validated phase becomes eligible for implementation when its current content and recorded validation state agree.
+
+Changes to an approved plan may require revalidation.
+
+The validation workflow detects conditions including:
+
+- A recorded digest no longer matches plan-bearing content.
+- Fenced examples that impersonate validation headings or fields.
+- Missing requirements or work packages.
+- Invalid dependencies or unavailable source references.
+- Missing automated or real-world verification.
+- Incomplete or contradictory completion evidence.
+
+Completed checklists remain historical records. Preserve their existing evidence and integrity seals during upgrades.
+
+New closeouts use v3 seals. Older open plans may require migration and formal revalidation. Use full Git history when performing history-dependent validation.
+
+Further reading:
+
+- [Phased delivery](plugin/skills/intent-layer-omp/references/phased-delivery.md)
+- [Phase plan validation](plugin/skills/intent-layer-omp/references/phase-plan-validation.md)
+- [Phase checklist template](plugin/skills/intent-layer-omp/references/templates/phase-checklist.md)
+- [Closeout procedure](plugin/skills/intent-layer-omp/references/closeout-procedure.md)
+
+</details>
+
+<details>
+<summary><strong>Context loading and recommended token budgets</strong></summary>
+
+Intent Layer keeps commonly loaded instructions compact and retrieves detailed guidance when relevant.
+
+| Context source | Suggested size |
+|---|---:|
+| Root `.omp/AGENTS.md` | 2,000 tokens or less |
+| Sticky `.omp/RULES.md` | 700 tokens or less |
+| Individual context router | 1,500 tokens or less |
+| Local `AGENTS.md` | 4,000 tokens or less |
+
+These are recommendations. Actual requirements depend on repository complexity.
+
+Raw token estimates exclude additional provider instructions, memory, imported context and loaded workflow references.
+
+Structural validation alone cannot establish what the model received. Without direct inspection of the effective system prompt, report `effective_prompt: unverified`.
+
+Validation also checks for potential collisions involving OMP sticky identities `RULES@project` and `RULES`.
+
+Further reading:
+
+- [OMP context integration](plugin/skills/intent-layer-omp/references/omp-surfaces.md)
+- [Evidence routing](plugin/skills/intent-layer-omp/references/evidence-routing.md)
+- [Staleness controls](plugin/skills/intent-layer-omp/references/staleness-controls.md)
+
+</details>
+
+<details>
+<summary><strong>Session recovery and multi-agent delegation</strong></summary>
+
+Recovery verifies current project state against recorded checkpoints and previously authorized work.
+
+Unexpected changes, conflicting evidence or invalid plans may require further investigation before execution continues.
+
+Delegation is appropriate when at least two independent tasks can be assigned without conflicting ownership.
+
+The main agent retains responsibility for shared contracts, integration and final verification.
+
+Existing repository-wide graph intelligence, configured durable memory, language servers, linters and formatters can be used when available.
+
+Further reading:
+
+- [Execution continuity](plugin/skills/intent-layer-omp/references/execution-continuity.md)
+- [Delegation workflow](plugin/skills/intent-layer-omp/references/delegation-workflow.md)
+- [Delegation procedure](plugin/skills/intent-layer-omp/references/delegation-procedure.md)
+- [Progressive debugging](plugin/skills/intent-layer-omp/references/progressive-debugging.md)
+
+</details>
+
+<details>
+<summary><strong>Specification changes and confirmation safeguards</strong></summary>
+
+Unexpected implementation findings are classified using three outcomes.
+
+| Outcome | Action |
+|---|---|
+| `NO_AMENDMENT` | Continue within the approved requirements |
+| `AMENDMENT_REQUIRED` | Pause affected work and propose a specification amendment |
+| `NEEDS_PRODUCT_DECISION` | Request the necessary product decision |
+
+The amendment workflow begins with a read-only assessment and presents the proposed changes for explicit approval.
+
+Only approved sections and affected documentation are updated. Materially affected open plans require revalidation.
+
+The bundled confirmation extension provides interactive safeguards for certain sensitive workflow decisions.
+
+- Confirmation tokens must originate from the relevant helper.
+- Declined confirmation blocks the protected operation.
+- Interactive confirmation requires an available user.
+- A new conversation requires fresh confirmation when applicable.
+
+The extension is an interactive safeguard with a limited scope. It cannot prevent every possible method of bypassing confirmation.
+
+See the [confirmation extension](plugin/extensions/confirmation-gate.mjs) for implementation details.
+
+</details>
+
+<details>
+<summary><strong>Manual validation and diagnostic tools</strong></summary>
+
+The following commands are intended for use from a local checkout of this plugin repository.
+
+Replace the example paths with the appropriate project or checklist paths.
+
+**Detect project state**
+
+```bash
+node plugin/skills/intent-layer-omp/scripts/detect-state.mjs <TARGET_PROJECT>
+```
+
+**Analyze project structure**
+
+```bash
+node plugin/skills/intent-layer-omp/scripts/analyze-structure.mjs <TARGET_PROJECT>
+```
+
+**Estimate context token usage**
+
+```bash
+node plugin/skills/intent-layer-omp/scripts/estimate-tokens.mjs <TARGET_PROJECT>
+```
+
+**Validate project context**
+
+```bash
+node plugin/skills/intent-layer-omp/scripts/validate-context.mjs <TARGET_PROJECT> --strict
+```
+
+**Check phase readiness**
+
+```bash
+node plugin/skills/intent-layer-omp/scripts/phase-plan-state.mjs <PHASE_CHECKLIST> --repository <TARGET_PROJECT> --check
+```
+
+Strict validation reports structural problems and warnings. Token budget recommendations are advisory.
+
+Use `--verbose` when detailed historical validation findings are required.
+
+See the [script execution guide](plugin/skills/intent-layer-omp/references/script-execution.md).
+
+</details>
+
+## Invocation model
+
+Intent Layer is designed for on-demand use. The full skill is not an always-on coding policy.
+
+Ordinary development follows the project's compact instructions and applicable local guidance.
+
+Detailed workflows are loaded when you explicitly invoke the associated command or request the relevant Intent Layer operation.
+
+Avoid copying entire skill definitions, command procedures or reference documents into permanently loaded project instructions.
+
+---
+
+## Compatibility
+
+| Component | Details |
+|---|---|
+| Current development version | `2.4.0-dev.14` |
+| Latest tagged release | `2.3.0` |
+| Supported OMP baseline | `18.1.18` |
+| Development runtime target | `19.7.0` |
+| Minimum Node.js version | `18` |
+| Development Node.js target | `24.19.0` |
+| External npm dependencies | None |
+| License | MIT |
+
+Marketplace installation is the supported distribution contract. It preserves the documented namespaced commands.
+
+Recheck plugin discovery, commands and extension behavior when upgrading OMP.
+
+Version 2.3.0 adds proportional runtime observation, progressive debugging and repeated-failure safeguards.
+
+See the [complete version history](CHANGELOG.md) for subsequent improvements.
+
+---
+
+## Developer information
+
+<details>
+<summary><strong>Repository structure</strong></summary>
+
+```text
+.github/ISSUE_TEMPLATE/
+.omp-plugin/marketplace.json
+plugin/
+  package.json
+  agents/
+  commands/
+  extensions/
+  skills/
+    intent-layer-omp/
+      SKILL.md
+      references/
+      scripts/
+tests/
+  intent-layer.test.mjs
+  omp-command-e2e.mjs
+  omp-confirmation-e2e.mjs
+  omp-workflow-e2e.mjs
+  omp-behavior-e2e.mjs
+  omp-domain-e2e.mjs
+CHANGELOG.md
+LICENSE
+README.md
+```
+
+| Directory | Purpose |
+|---|---|
+| [Commands](plugin/commands/) | User-facing workflows |
+| [Agents](plugin/agents/) | Specialized subagent definitions |
+| [Extensions](plugin/extensions/) | Interactive confirmation safeguards |
+| [Skills](plugin/skills/intent-layer-omp/) | Core skill and instructions |
+| [References](plugin/skills/intent-layer-omp/references/) | Detailed workflow documentation |
+| [Scripts](plugin/skills/intent-layer-omp/scripts/) | Validation and diagnostic utilities |
+| [Tests](tests/) | Automated and integration tests |
+
+</details>
+
+<details>
+<summary><strong>Running tests</strong></summary>
+
+Run the following commands from a local checkout of this repository.
+
+**Automated tests**
 
 ```bash
 npm test
-npm run eval:skill -- --model=anthropic/claude-haiku-4-5
+```
+
+**OMP installation and command discovery**
+
+```bash
 npm run test:e2e:omp
+```
+
+**Confirmation extension**
+
+```bash
 npm run test:confirmation:omp
+```
+
+**Workflow and session recovery**
+
+```bash
 npm run test:workflow:omp
+```
+
+**Subagent behavior and isolation**
+
+```bash
 npm run test:domain:omp
 ```
 
-`npm run test:confirmation:omp` installs the plugin through OMP's own marketplace commands into an isolated home, then checks the confirmation gate with a scripted provider: one dialog per token, approve, decline, an unreadable value and a refused headless run. It uses no model and no network.
+**Offline behavior evaluation**
 
-`test:domain:omp` exercises the OMP parent, actual builder and a nested launch with isolated skills, role-filtered rules and a scripted offline provider.
+```bash
+npm run test:behavior:harness
+```
 
-`test:workflow:omp` runs an installed marketplace payload in three real OMP processes. It interrupts implementation after a checkpoint, resumes the same session, tests the changed caller, and revalidates a dependent open phase. It verifies the closed checklists byte for byte. The default provider scripts the model's tool calls and needs no credentials. To exercise model judgment on the same disposable project, set `ANTHROPIC_API_KEY` and pass `-- --model=anthropic/<model-id>` to the npm command. This opt-in mode sends the fixture and workflow instructions to Anthropic and uses paid API calls.
+The integration test in `tests/omp-command-e2e.mjs` checks plugin discovery, installed command behavior and context integration.
 
-For actual tool-enabled model evaluation, run `npm run test:behavior:omp -- --model=anthropic/<model-id>`. It checks read-only recovery, configured graph/memory/symbol-capability routing with source verification, source conflicts with stale graph and historical memory, a real worker without a required capability, cross-phase task suspension, inherited instructions, recovery after real RPC compaction, bounded evidence loading, and correction after a non-resumable isolated-worker result. Assertions inspect tool calls and file outcomes, not model promises. Provider doubles test routing contracts; they do not establish compatibility with a live third-party service. The default per-process cost cap is USD 0.50 and each case has a time limit; a run can launch several processes. Use `--case=<name>` for a focused case. These tests require API connectivity and environment credentials, use isolated settings, and never use the operator's saved login or default model.
+Some integration tests require a working OMP executable on `PATH`.
 
-`npm run test:behavior:harness` uses a scripted offline provider to check that evaluator's observers, assertions and real OMP compaction/session plumbing. It is not evidence of model judgment. `eval:skill` remains a lightweight routing/intended-action comparison and now also requires an explicit `--model=anthropic/<model-id>` and isolated environment credentials. Report unavailable live evaluations separately; passing offline replay does not establish model continuity or context efficiency.
+Live model evaluations require separate credentials and may incur API charges.
 
-Requirement-ID pins resolve definitions rather than every mention. Use an exact heading-qualified locator for unfamiliar formats. A canonical requirement ID has one matrix row, which may name several packages; separate constraints can share a heading. Closeout checks every unfenced plan checkbox. Use numbered prose for administrative steps performed after the gate; revise and revalidate older open plans if those steps were previously pending checkboxes, while keeping completed archives frozen.
+```bash
+npm run eval:skill -- --model=anthropic/<model-id>
+npm run test:behavior:omp -- --model=anthropic/<model-id>
+```
 
-Follow-up checklists include a compact impact record for actual consumers, shared contracts, stored-data transitions, regression surfaces, affected open plans/future dependencies and justified exclusions. Multi-session amendment proposals can list an optional review-record path in their approval scope; exact approval of that scope authorizes persistence without another prompt. The record preserves the diff, digest, preimages, workflow and original approval locator, but its editable assertion alone never constitutes consent.
+Passing offline tests establishes specific workflow behavior within the tested environment. Live model performance and token efficiency require separate evaluation.
 
-For missing backticked paths in completed checklists, the audit checks only the committed ignore rules at the relevant evidence or baseline revision in a temporary Git repository. It reports historically ignored paths as unverified when complete history shows no tracked deletion. Current exclusions and locally generated files cannot establish historical evidence.
+</details>
 
-Git ignore/tracking queries run before fallback `.gitignore` discovery, and each audit shares one directory inventory across its passes. Bun source-file execution is recognized; unresolved Bun/Yarn executable resolution is reported for semantic review rather than falsely labelled a missing package script.
+<details>
+<summary><strong>Detailed technical reference and migration guidance</strong></summary>
 
-The suite verifies packaging metadata, command discovery, installed helper resolution and byte-preserving copies, generic builder restrictions, agent-owned specification-impact verdicts, approval-gated Kavash handoff, unified and modular immutable-spec protection, complete docs templates, external-system boundary, strict Rust/Python/JavaScript fixture behavior, profile-aware phase traceability, modular registry routing, spec execution-status rejection, cross-language path and declared-command freshness, routing, sticky-rule hygiene, fenced plan-digest integrity, state detection, and script syntax.
+Developers maintaining older installations can consult the detailed technical reference for version-specific migration procedures, validation behavior, historical evidence handling and compatibility considerations.
 
-## Attribution
+- [Detailed technical reference for 2.4.0-dev.14](https://github.com/kevinkavi2001/intent-layer-omp/blob/95797cbd5d918a75bced41c0fc6ede8aa20ce4e5/README.md)
+- [Core skill definition](plugin/skills/intent-layer-omp/SKILL.md)
+- [Changelog](CHANGELOG.md)
 
-- OMP-native adaptation of [Crafter Station Intent Layer](https://github.com/crafter-station/skills/tree/main/context-engineering/intent-layer), MIT licensed.
-- Delegation concepts adapted from [Superpowers subagent-driven development](https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md), MIT licensed.
-- Approved-spec lifecycle and amendment boundary follows Kavash Spec Kit's canonical specification integrity workflow.
-- Runtime observation, progressive diagnosis, and repeated-failure disclosure concepts adapted from [Fablize](https://github.com/fivetaku/fablize), MIT licensed, with proportional Intent Layer activation.
+</details>
+
+---
+
+## Support and feedback
+
+Found a problem? Have an idea for an improvement? Need help getting started?
+
+Choose the appropriate option below.
+
+<div align="center">
+
+  <a href="https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=bug_report.yml">
+    <img src="https://img.shields.io/badge/Report_a_Bug-DC2626?style=for-the-badge&logo=github&logoColor=white" alt="Report a Bug" />
+  </a>
+  <a href="https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=feature_request.yml">
+    <img src="https://img.shields.io/badge/Request_a_Feature-7C3AED?style=for-the-badge&logo=github&logoColor=white" alt="Request a Feature" />
+  </a>
+  <a href="https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=question.yml">
+    <img src="https://img.shields.io/badge/Ask_a_Question-0284C7?style=for-the-badge&logo=github&logoColor=white" alt="Ask a Question" />
+  </a>
+
+</div>
+
+<br>
+
+| Category | When to use it |
+|---|---|
+| [Bug Report](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=bug_report.yml) | Something is broken or behaving unexpectedly |
+| [Feature Request](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=feature_request.yml) | You would like a new capability or improvement |
+| [Question](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=question.yml) | You need help with installation, configuration or usage |
+
+Please search [existing issues](https://github.com/kevinkavi2001/intent-layer-omp/issues) before submitting a new report.
+
+> [!WARNING]
+> GitHub issues are public. Remove API keys, passwords, authentication tokens, personal information and confidential project details before sharing screenshots or logs.
+
+### Contribution policy
+
+Bug reports, feature suggestions, questions and constructive feedback are welcome.
+
+Development is currently maintained by the repository owner. External pull requests are restricted to invited collaborators.
+
+---
+
+## Acknowledgements
+
+Intent Layer OMP builds upon ideas and techniques from the following projects.
+
+| Project | Contribution |
+|---|---|
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | Coding agent platform |
+| [Crafter Station Intent Layer](https://github.com/crafter-station/skills/tree/main/context-engineering/intent-layer) | Original Intent Layer skill and context organization concepts |
+| [Superpowers](https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md) | Subagent-driven development and delegation concepts |
+| [Fablize](https://github.com/fivetaku/fablize) | Runtime observation, progressive diagnosis and repeated-failure handling |
+| Kavash Spec Kit | Specification integrity and approved amendment workflow |
+
+Intent Layer OMP is an independent community-maintained project for Oh My Pi.
+
+---
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Released under the [MIT License](LICENSE).
+
+Original Intent Layer skill copyright belongs to Crafter Station.
+
+OMP adaptation copyright belongs to the Intent Layer OMP contributors.
+
+---
+
+<div align="center">
+
+  <h3>Build with clarity. Continue with confidence.</h3>
+
+  <p>
+    If Intent Layer OMP improves your development workflow,<br>
+    consider giving the repository a star.
+  </p>
+
+  <a href="https://github.com/kevinkavi2001/intent-layer-omp/stargazers">
+    <img src="https://img.shields.io/github/stars/kevinkavi2001/intent-layer-omp?style=for-the-badge&logo=github&color=EAB308&labelColor=1E293B" alt="GitHub Stars" />
+  </a>
+  <a href="https://github.com/kevinkavi2001/intent-layer-omp/issues">
+    <img src="https://img.shields.io/github/issues/kevinkavi2001/intent-layer-omp?style=for-the-badge&logo=github&color=2563EB&labelColor=1E293B" alt="GitHub Issues" />
+  </a>
+
+  <br><br>
+
+  <strong>Maintained by <a href="https://github.com/kevinkavi2001">Kavin Vikraman</a></strong>
+
+  <br><br>
+
+  <a href="#quick-start">Quick Start</a> &nbsp; | &nbsp;
+  <a href="#commands">Commands</a> &nbsp; | &nbsp;
+  <a href="#frequently-asked-questions">FAQ</a> &nbsp; | &nbsp;
+  <a href="CHANGELOG.md">Changelog</a> &nbsp; | &nbsp;
+  <a href="LICENSE">License</a>
+
+</div>
