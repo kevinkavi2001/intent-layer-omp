@@ -8,14 +8,16 @@
   <a href="#install">Install</a> &nbsp; / &nbsp;
   <a href="#upgrade">Upgrade</a> &nbsp; / &nbsp;
   <a href="#commands">Commands</a> &nbsp; / &nbsp;
+  <a href="#do-i-need-a-specification">Spec</a><br>
+  <a href="#phase-1">Example</a> &nbsp; / &nbsp;
   <a href="#model-roles">Models</a> &nbsp; / &nbsp;
-  <a href="TOOLS.md">Recommended tools</a> &nbsp; / &nbsp;
-  <a href="https://github.com/kevinkavi2001/intent-layer-omp/issues/new/choose">Get help</a>
+  <a href="#recommended-tools">Tools</a> &nbsp; / &nbsp;
+  <a href="#help-and-feedback">Help</a>
 </p>
 
 **Intent Layer helps [Oh My Pi](https://github.com/can1357/oh-my-pi) pick up where you left off.** It points the agent to relevant files, turns approved requirements into a checklist and records which tests passed. You can use it to understand an existing project before changing anything.
 
-## Install
+## <a name="install"></a><img src="assets/il-install.svg" alt="Install">
 
 Open OMP in your project's top-level folder. The plugin needs **Node.js 18+**. Your project can use any language. Run these commands **one at a time inside OMP**, then restart OMP to load the confirmation extension.
 
@@ -31,7 +33,7 @@ Open OMP in your project's top-level folder. The plugin needs **Node.js 18+**. Y
 /intent-layer-omp:intent-layer-research Where does this app start, and which files should I read first?
 ```
 
-## Upgrade
+## <a name="upgrade"></a><img src="assets/il-upgrade.svg" alt="Upgrade">
 
 Already installed? Run these in order, then restart OMP.
 
@@ -41,70 +43,98 @@ Already installed? Run these in order, then restart OMP.
 /reload-plugins
 ```
 
-## Commands
+## <a name="commands"></a><img src="assets/il-commands.svg" alt="Commands">
 
-Replace `<required>` and `[optional]` with your own values, leaving out the brackets. For `<phase>`, use a number like `1`, a phase name from your roadmap or a follow-up ID.
+The ten commands below cover a typical project. **Steps 1-6** show the usual order. Use **7-10** only when needed. A phase is a unit of project work, such as adding CSV export.
 
-| Command | When to use it |
-|---|---|
-| `/intent-layer-omp:intent-layer-research <question>` | Find out how existing code works. |
-| `/intent-layer-omp:intent-layer-setup [spec-path]` | Organize project instructions and progress files. Usually run once per project. |
-| `/intent-layer-omp:intent-layer-phase <phase>` | Turn approved requirements into a checklist. |
-| `/intent-layer-omp:intent-layer-validate-phase-plan <phase>` | Check the plan against the requirements and current code. |
-| `/intent-layer-omp:intent-layer-implement <phase>` | Start the validated work and run checks. |
-| `/intent-layer-omp:intent-layer-closeout <phase>` | Verify remaining evidence and close a finished phase. |
-| `/intent-layer-omp:intent-layer-recover [task]` | Check progress after an interruption and resume authorized work when safe. |
-| `/intent-layer-omp:intent-layer-amend [change-or-amendment-id]` | Review a proposed requirement change before approving it. |
-| `/intent-layer-omp:intent-layer-update-docs [change]` | Update project documentation affected by a change. |
-| `/intent-layer-omp:delegate-task <work>` | Split independent tasks between agents. |
+Replace `<required>` and `[optional]` with your values. Omit the brackets. For `<phase>`, use a number, a phase name from your roadmap or a follow-up ID.
 
-## Do I need a specification?
+| # | Usual order |
+|:--:|:--|
+| **1** | `/intent-layer-omp:intent-layer-research <question>`<br>Research existing code. Skip this on an empty project. |
+| **2** | `/intent-layer-omp:intent-layer-setup [spec-path]`<br>Organize project instructions and progress files, usually once per project. |
+| **3** | `/intent-layer-omp:intent-layer-phase <phase>`<br>Turn approved requirements into a checklist. |
+| **4** | `/intent-layer-omp:intent-layer-validate-phase-plan <phase>`<br>Check the plan against the requirements and current code. |
+| **5** | `/intent-layer-omp:intent-layer-implement <phase>`<br>Authorize implementation of a validated plan and run checks. |
+| **6** | `/intent-layer-omp:intent-layer-closeout <phase>`<br>Verify outstanding evidence if implementation left the phase open. |
+
+| # | As needed |
+|:--:|:--|
+| **7** | `/intent-layer-omp:intent-layer-recover [task]`<br>Check progress after an interruption and resume authorized work when safe. |
+| **8** | `/intent-layer-omp:intent-layer-amend [change-or-amendment-id]`<br>Review a proposed requirement change before approving it. |
+| **9** | `/intent-layer-omp:intent-layer-update-docs [change]`<br>Update project documentation affected by a change. |
+| **10** | `/intent-layer-omp:delegate-task <work>`<br>Delegate independent tasks to subagents. |
+
+## <a name="do-i-need-a-specification"></a><img src="assets/il-spec.svg" alt="Do I need a specification?">
 
 A **specification** describes what your software should do and how you will know it works. **Intent Layer does not write the initial specification for new or existing projects.** You need an approved spec to plan and implement phases.
 
-| Starting point | What to do first |
-|---|---|
-| New project | Write the requirements yourself or use a spec-writing tool. Group them into phases with a clear outcome and a test for each. |
-| Existing code, no spec | Use research to understand current behavior. Decide what to keep or change, then write and approve the requirements separately. Setup can organize guidance where safe without a spec. |
-| Approved spec ready | Run setup with the path to your main document, such as `docs/SPEC.md` or the root of a multi-file spec. |
+**New project**
 
-**Example phase outcome** "Users can export a CSV. When they open the file, its headers and rows match the filtered table."
+Write the requirements yourself or use a spec-writing tool. A good spec is one which has instructions for the app/software development divided into phases with a clear outcome and a test for each.
 
-<details>
-<summary><strong>Walk through Phase 1 with an approved spec</strong></summary>
+**Existing code, no spec**
 
-Run one command at a time. Review the files setup creates or changes, then review the plan before implementation.
+Use '`/intent-layer-omp:intent-layer-research <question>`' command to understand current behavior. Decide what to keep or change, then write and approve the requirements separately. Setup can organize guidance where safe without a spec.
+
+**Approved spec ready**
+
+Run setup with the path to your main document, such as '`/intent-layer-omp:intent-layer-setup docs/SPEC.md`' or the root of a multi-file spec.
+
+## <a name="phase-1"></a><img src="assets/il-walkthrough.svg" alt="EXAMPLE: Walk through 'Phase 1' of an approved spec">
+
+**Phase 1 goal** - Export a CSV whose headers and rows match the filtered table. Run each command separately inside OMP.
+
+**1. Set up the project** - Point OMP to the approved spec. Review the files it creates or changes.
 
 ```text
 /intent-layer-omp:intent-layer-setup docs/SPEC.md
+```
+
+**2. Plan Phase 1** - Check that the plan covers the CSV headers, filtered rows and tests.
+
+```text
 /intent-layer-omp:intent-layer-phase 1
+```
+
+**3. Validate the plan** - Resolve blockers and review any warnings. Continue only after `PASS` or `PASS_WITH_WARNINGS`.
+
+```text
 /intent-layer-omp:intent-layer-validate-phase-plan 1
 ```
 
-After `PASS` or `PASS_WITH_WARNINGS`, review any warnings. Run the next command when you are ready to authorize coding.
+**4. Implement and test** - Run this when you are ready to authorize coding. Compare the exported file with the filtered table.
 
 ```text
 /intent-layer-omp:intent-layer-implement 1
 ```
 
-If implementation already closed the phase, you're done. Otherwise, complete any outstanding checks and run the closeout command.
+**5. Close Phase 1 if needed** - Skip this command if implementation already closed the phase. Otherwise, complete any outstanding checks first.
 
 ```text
 /intent-layer-omp:intent-layer-closeout 1
 ```
 
-If requirements change, review the proposed amendment and approve its exact changes separately. Revalidate affected plans before continuing.
+**Ready for Phase 2?** Repeat steps 2-5 with `2` as the phase number. If a requirement changes, approve the exact amendment separately and revalidate affected plans.
 
-</details>
+**How all ten commands fit together**
 
-## Model roles
+The numbers match the [command list](#commands). Solid arrows show the usual sequence. Dotted arrows show when to use an optional command and where to continue. For example, if you stop after planning (3), recover your progress (7) before validating the plan (4).
+
+<p align="center">
+  <img src="assets/phase-flow.gif" width="720" alt="Research existing code if needed. Supply an approved spec, set up once, then plan, validate, implement and check closeout for each phase. Use recover, amend, update-docs and delegate-task as needed.">
+  <br>
+  <a href="assets/phase-flow.png">View the still diagram</a>
+</p>
+
+## <a name="model-roles"></a><img src="assets/il-models.svg" alt="Model roles">
 
 OMP can choose models automatically. For more control, assign different models to planning, implementation and review. You can use a single provider or mix models across roles. Examples include **Claude, OpenAI's GPT models, Kimi, DeepSeek, GLM, Grok and Muse**, depending on what you have configured in OMP.
 
 <details>
-<summary><strong>Recommended starting configuration for Anthropic users</strong></summary>
+<summary><img src="assets/il-yaml.svg" align="absmiddle" alt="View YAML"> &nbsp; <strong>Anthropic starter setup</strong></summary>
 
-This setup favors quality over cost. Open `/model` in OMP to check available models. Merge the roles you want into `~/.omp/agent/config.yml`. Keep only one `modelRoles` section.
+This recommended starting configuration for Anthropic users favors quality over cost. Open `/model` in OMP to check available models. Merge the roles you want into `~/.omp/agent/config.yml`. Keep only one `modelRoles` section.
 
 ```yaml
 modelRoles:
@@ -128,18 +158,18 @@ To reduce cost, try a smaller model for `smol` and `widget` first. See [OMP mode
 
 </details>
 
-## Recommended tools
+## <a name="recommended-tools"></a><img src="assets/il-tools.svg" alt="Recommended tools">
 
 Start with a language server for code navigation. Add one code graph to trace dependencies across files and a memory service if you want to recall decisions across sessions.
 
 [Compare tools and see OMP setup instructions](TOOLS.md). All integrations are optional and configured separately.
 
-## Invocation model
+<details>
+<summary><img src="assets/il-guide.svg" align="absmiddle" alt="View guide"> &nbsp; <strong>Setup and fixes</strong></summary>
+
+### Invocation model
 
 The full skill is not an always-on coding policy. Ordinary work uses short project instructions. Detailed procedures load on demand, which can reduce repeated reading. Token savings vary by task and model.
-
-<details>
-<summary><strong>Configuration, troubleshooting and developer notes</strong></summary>
 
 - **Commands missing?** Restart OMP in the project root. Marketplace installation is the supported distribution contract.
 - **Only want this project?** Use `/marketplace install --scope project intent-layer-omp@intent-layer-omp` for the install step.
@@ -169,14 +199,14 @@ Run `npm test` in this repository. The OMP discovery test is in `tests/omp-comma
 
 </details>
 
-## Help and feedback
+## <a name="help-and-feedback"></a><img src="assets/il-help.svg" alt="Help and feedback">
 
 [Report a bug](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=bug_report.yml) &nbsp; / &nbsp; [Request a feature](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=feature_request.yml) &nbsp; / &nbsp; [Ask a question](https://github.com/kevinkavi2001/intent-layer-omp/issues/new?template=question.yml)
 
 Issues are public. Remove secrets and private project details before sharing logs. Pull requests are limited to collaborators.
 
 <details>
-<summary>Credits and license</summary>
+<summary><img src="assets/il-credits.svg" align="absmiddle" alt="View credits"> &nbsp; <strong>License and sources</strong></summary>
 
 Adapted from [Crafter Station's Intent Layer](https://github.com/crafter-station/skills/tree/main/context-engineering/intent-layer), with delegation ideas from [Superpowers](https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md) and debugging ideas from [Fablize](https://github.com/fivetaku/fablize). Kavash Spec Kit is a private, optional skill for writing specifications.
 
