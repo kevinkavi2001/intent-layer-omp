@@ -1,0 +1,92 @@
+name: Bug Report
+description: Report unexpected behavior, a failed command or a regression.
+labels:
+- bug
+body:
+- type: markdown
+  attributes:
+    value: Search [existing issues](https://github.com/kevinkavi2001/intent-layer-omp/issues?q=is%3Aissue) first.
+      This report will be public. Remove API keys, account details, private code and personal paths from examples
+      and screenshots.
+- type: textarea
+  id: actual
+  attributes:
+    label: What happened?
+    description: Describe the failure and how it affected your work.
+  validations:
+    required: true
+- type: dropdown
+  id: area
+  attributes:
+    label: Workflow area
+    options:
+    - Installation or updates
+    - Setup or existing project migration
+    - Context loading or token usage
+    - Research or documentation
+    - Phase planning or validation
+    - Implementation or testing
+    - Specification changes or approvals
+    - Phase closeout
+    - Session recovery or compaction
+    - Subagent delegation
+    - Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: Start with the smallest example you can share. Include the exact command or prompt and whether
+      this was a fresh, resumed or compacted session.
+    placeholder: '1. Open a project with an active phase.
+
+      2. Resume the session.
+
+      3. Run /intent-layer-omp:intent-layer-recover'
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: What did you expect?
+    description: Describe the result that would count as a fix.
+  validations:
+    required: true
+- type: input
+  id: plugin-version
+  attributes:
+    label: Intent Layer OMP version
+    description: Enter the installed plugin version or commit ID. If you cannot find it, enter unknown.
+  validations:
+    required: true
+- type: input
+  id: omp-version
+  attributes:
+    label: Oh My Pi version
+    description: Run `omp --version` in your terminal. If unavailable, enter unknown.
+  validations:
+    required: true
+- type: dropdown
+  id: platform
+  attributes:
+    label: Operating system
+    options:
+    - Windows (native)
+    - Windows (WSL)
+    - macOS
+    - Linux
+    - Other
+  validations:
+    required: true
+- type: input
+  id: runtime
+  attributes:
+    label: Node.js version and model
+    description: If relevant, include the output of `node --version` and the model or provider used.
+- type: textarea
+  id: evidence
+  attributes:
+    label: Error messages or supporting evidence
+    description: Paste a short redacted excerpt or attach a cropped screenshot. For token usage, include the task,
+      model and comparable measurements if available.

@@ -1,0 +1,52 @@
+name: Feature Request
+description: Suggest an improvement to an Intent Layer OMP workflow.
+labels:
+- enhancement
+body:
+- type: markdown
+  attributes:
+    value: Search [existing issues](https://github.com/kevinkavi2001/intent-layer-omp/issues?q=is%3Aissue) first.
+      This report will be public. Remove API keys, account details, private code and personal paths from examples
+      and screenshots.
+- type: textarea
+  id: problem
+  attributes:
+    label: What problem are you trying to solve?
+    description: Describe a real task and where the current workflow gets in your way.
+  validations:
+    required: true
+- type: dropdown
+  id: area
+  attributes:
+    label: Workflow area
+    options:
+    - Installation or updates
+    - Setup or existing project migration
+    - Context loading or token usage
+    - Research or documentation
+    - Phase planning or validation
+    - Implementation or testing
+    - Specification changes or approvals
+    - Phase closeout
+    - Session recovery or compaction
+    - Subagent delegation
+    - Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: outcome
+  attributes:
+    label: What should change?
+    description: Give an example of what you would do and what the agent should do next.
+  validations:
+    required: true
+- type: textarea
+  id: workaround
+  attributes:
+    label: Current workaround
+    description: What have you tried, and what still takes extra effort?
+- type: textarea
+  id: success
+  attributes:
+    label: How could we verify the improvement?
+    description: Suggest a test, an example result or a specific way to measure the change.

@@ -1,0 +1,56 @@
+name: Question
+description: Ask how to install, configure or use Intent Layer OMP.
+labels:
+- question
+body:
+- type: markdown
+  attributes:
+    value: Search [existing issues](https://github.com/kevinkavi2001/intent-layer-omp/issues?q=is%3Aissue) first.
+      This report will be public. Remove API keys, account details, private code and personal paths from examples
+      and screenshots.
+- type: textarea
+  id: question
+  attributes:
+    label: What would you like to know?
+    description: Include the goal you are trying to achieve.
+    placeholder: How do I resume an unfinished phase after OMP compacts a session?
+  validations:
+    required: true
+- type: dropdown
+  id: area
+  attributes:
+    label: Workflow area
+    options:
+    - Installation or updates
+    - Setup or existing project migration
+    - Context loading or token usage
+    - Research or documentation
+    - Phase planning or validation
+    - Implementation or testing
+    - Specification changes or approvals
+    - Phase closeout
+    - Session recovery or compaction
+    - Subagent delegation
+    - Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: context
+  attributes:
+    label: What have you tried?
+    description: Include the relevant command, how you installed the plugin or a link to the documentation you followed.
+- type: input
+  id: versions
+  attributes:
+    label: Intent Layer OMP and Oh My Pi versions
+    description: Include both versions if your question depends on your setup.
+- type: dropdown
+  id: platform
+  attributes:
+    label: Operating system
+    options:
+    - Windows (native)
+    - Windows (WSL)
+    - macOS
+    - Linux
+    - Other
