@@ -79,7 +79,7 @@ Use '`/intent-layer-omp:intent-layer-research <question>`' command to understand
 
 **Approved spec ready**
 
-Run setup with the path to your main document, such as '`/intent-layer-omp:intent-layer-setup docs/SPEC.md`' or the root of a multi-file spec.
+Run setup command with the path to your main document as the argument, such as '`/intent-layer-omp:intent-layer-setup docs/SPEC.md`' or the root of a multi-file spec as the argument.
 
 ## <a name="phase-1"></a><img src="assets/il-walkthrough.svg" alt="EXAMPLE: Walk through 'Phase 1' of an approved spec">
 
